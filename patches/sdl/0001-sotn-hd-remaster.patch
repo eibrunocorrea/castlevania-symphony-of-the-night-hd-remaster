@@ -1,0 +1,131 @@
+--- a/src/gpu/metal/SDL_gpu_metal.m
++++ b/src/gpu/metal/SDL_gpu_metal.m
+@@ -3399,13 +3399,17 @@
+     SDL_GPURenderer *driverData,
+     SDL_GPUFence *fence)
+ {
++    MetalRenderer *renderer = (MetalRenderer *)driverData;
+     MetalFence *metalFence = (MetalFence *)fence;
+-    metalFence->commandBuffer = nil;
+-    if (SDL_AtomicDecRef(&metalFence->referenceCount)) {
+-        METAL_INTERNAL_ReleaseFenceToPool(
+-            (MetalRenderer *)driverData,
+-            (MetalFence *)fence);
++
++    // SOTN port: METAL_Submit in another thread reads the command buffer of
++    // the fences in its list, and whoever else has a reference can be waiting.
++    SDL_LockMutex(renderer->submitLock);
++    if (SDL_AtomicDecRef(&metalFence->referenceCount)) {
++        metalFence->commandBuffer = nil;
++        METAL_INTERNAL_ReleaseFenceToPool(renderer, metalFence);
+     }
++    SDL_UnlockMutex(renderer->submitLock);
+ }
+ 
+ // Cleanup
+@@ -4127,11 +4131,18 @@
+     SDL_GPUCommandBuffer *commandBuffer)
+ {
+     MetalCommandBuffer *metalCommandBuffer = (MetalCommandBuffer *)commandBuffer;
+-    metalCommandBuffer->autoReleaseFence = false;
+-    if (!METAL_Submit(commandBuffer)) {
+-        return NULL;
++    MetalRenderer *renderer = metalCommandBuffer->renderer;
++    SDL_GPUFence *fence = NULL;
++
++    metalCommandBuffer->autoReleaseFence = false;
++    // SOTN port: once it is submitted, another thread can clean it and submit
++    // it again with another fence.
++    SDL_LockMutex(renderer->submitLock);
++    if (METAL_Submit(commandBuffer)) {
++        fence = (SDL_GPUFence *)metalCommandBuffer->fence;
+     }
+-    return (SDL_GPUFence *)metalCommandBuffer->fence;
++    SDL_UnlockMutex(renderer->submitLock);
++    return fence;
+ }
+ 
+ static bool METAL_Cancel(
+@@ -4159,13 +4170,12 @@
+          * Wait for all submitted command buffers to complete.
+          * Sort of equivalent to vkDeviceWaitIdle.
+          */
++        SDL_LockMutex(renderer->submitLock); // SOTN port: for the list as well
+         for (Uint32 i = 0; i < renderer->submittedCommandBufferCount; i += 1) {
+             SDL_GPUFence *opaqueFence = (SDL_GPUFence *)renderer->submittedCommandBuffers[i]->fence;
+             METAL_WaitForFences(driverData, true, &opaqueFence, 1);
+         }
+ 
+-        SDL_LockMutex(renderer->submitLock);
+-
+         for (Sint32 i = renderer->submittedCommandBufferCount - 1; i >= 0; i -= 1) {
+             commandBuffer = renderer->submittedCommandBuffers[i];
+             METAL_INTERNAL_CleanCommandBuffer(renderer, commandBuffer, false);
+--- a/src/gpu/vulkan/SDL_gpu_vulkan.c
++++ b/src/gpu/vulkan/SDL_gpu_vulkan.c
+@@ -68,6 +68,7 @@
+ #define SMALL_ALLOCATION_THRESHOLD    2097152  // 2   MiB
+ #define SMALL_ALLOCATION_SIZE         16777216 // 16  MiB
+ #define LARGE_ALLOCATION_INCREMENT    67108864 // 64  MiB
++#define MAX_SUBMITS_WITHOUT_CLEANUP   32
+ #define MAX_UBO_SECTION_SIZE          4096     // 4   KiB
+ #define DESCRIPTOR_POOL_SIZE          128
+ #define WINDOW_PROPERTY_DATA          "SDL.internal.gpu.vulkan.data"
+@@ -1143,6 +1144,9 @@
+     VulkanMemoryAllocator *memoryAllocator;
+     VkPhysicalDeviceMemoryProperties memoryProperties;
+     bool checkEmptyAllocations;
++    // SOTN port: without a swapchain, as with the window hidden or minimized,
++    // nothing was given back and the memory kept growing
++    Uint32 submitsWithoutCleanup;
+ 
+     WindowData **claimedWindows;
+     Uint32 claimedWindowCount;
+@@ -10790,11 +10794,18 @@
+     SDL_GPUCommandBuffer *commandBuffer)
+ {
+     VulkanCommandBuffer *vulkanCommandBuffer = (VulkanCommandBuffer *)commandBuffer;
++    VulkanRenderer *renderer = vulkanCommandBuffer->renderer;
++    SDL_GPUFence *fence = NULL;
++
+     vulkanCommandBuffer->autoReleaseFence = false;
+-    if (!VULKAN_Submit(commandBuffer)) {
+-        return NULL;
++    // SOTN port: once it is submitted, another thread can clean it and submit
++    // it again with another fence.
++    SDL_LockMutex(renderer->submitLock);
++    if (VULKAN_Submit(commandBuffer)) {
++        fence = (SDL_GPUFence *)vulkanCommandBuffer->inFlightFence;
+     }
+-    return (SDL_GPUFence *)vulkanCommandBuffer->inFlightFence;
++    SDL_UnlockMutex(renderer->submitLock);
++    return fence;
+ }
+ 
+ static void VULKAN_INTERNAL_ReleaseCommandBuffer(VulkanCommandBuffer *vulkanCommandBuffer)
+@@ -10826,11 +10837,15 @@
+     Uint32 swapchainImageIndex;
+     VulkanTextureSubresource *swapchainTextureSubresource;
+     VulkanMemorySubAllocator *allocator;
+-    bool performCleanups =
++    bool performDefrag =
+         (renderer->claimedWindowCount > 0 && vulkanCommandBuffer->swapchainRequested) ||
+         renderer->claimedWindowCount == 0;
++    bool performCleanups;
+ 
+     SDL_LockMutex(renderer->submitLock);
++
++    performCleanups = performDefrag || renderer->submitsWithoutCleanup >= MAX_SUBMITS_WITHOUT_CLEANUP;
++    renderer->submitsWithoutCleanup = performCleanups ? 0 : renderer->submitsWithoutCleanup + 1;
+ 
+     // FIXME: Can this just be permanent?
+     for (Uint32 i = 0; i < MAX_PRESENT_COUNT; i += 1) {
+@@ -10851,7 +10866,7 @@
+             swapchainTextureSubresource);
+     }
+ 
+-    if (performCleanups &&
++    if (performDefrag &&
+         renderer->allocationsToDefragCount > 0 &&
+         !renderer->defragInProgress) {
+         if (!VULKAN_INTERNAL_DefragmentMemory(renderer, vulkanCommandBuffer))
