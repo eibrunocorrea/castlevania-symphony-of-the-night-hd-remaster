@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/sitemap.xml

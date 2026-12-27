@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symphony of the Night HD Remaster (unofficial fan project)</title>
+<meta name="description" content="Castlevania: Symphony of the Night running natively on Mac and Linux (beta), with new HD art over the original 1997 game. Fan project. Needs your own disc.">
+<link rel="canonical" href="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/">
+<link rel="alternate" hreflang="en" href="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/">
+<link rel="alternate" hreflang="pt-BR" href="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/pt-br/">
+<link rel="alternate" hreflang="es" href="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/es/">
+<link rel="alternate" hreflang="fr" href="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/fr/">
+<link rel="alternate" hreflang="de" href="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/de/">
+<link rel="alternate" hreflang="it" href="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/it/">
+<link rel="alternate" hreflang="ja" href="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/ja/">
+<link rel="alternate" hreflang="x-default" href="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Symphony of the Night HD Remaster">
+<meta property="og:title" content="Symphony of the Night HD Remaster (unofficial fan project)">
+<meta property="og:description" content="Castlevania: Symphony of the Night running natively on Mac and Linux (beta), with new HD art over the original 1997 game. Fan project. Needs your own disc.">
+<meta property="og:url" content="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:image" content="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/img/social.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Symphony of the Night HD Remaster: Alucard, 1997 / HD">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Symphony of the Night HD Remaster (unofficial fan project)">
+<meta name="twitter:description" content="Castlevania: Symphony of the Night running natively on Mac and Linux (beta), with new HD art over the original 1997 game. Fan project. Needs your own disc.">
+<meta name="twitter:image" content="https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/img/social.jpg">
+<meta name="theme-color" content="#17151c">
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="preload" href="fontes/bodoni.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareSourceCode",
+   "@id": "https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/#codigo",
+   "name": "Symphony of the Night HD Remaster",
+   "alternateName": "SOTN HD Remaster",
+   "description": "Castlevania: Symphony of the Night running natively on Mac and Linux (beta), with new HD art over the original 1997 game. Fan project. Needs your own disc.",
+   "url": "https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/",
+   "inLanguage": "en",
+   "codeRepository": "https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster",
+   "programmingLanguage": "C",
+   "version": "0.1.0",
+   "runtimePlatform": [
+    "macOS (Apple Silicon)",
+    "Linux x86-64 (beta)"
+   ],
+   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+   "isAccessibleForFree": true,
+   "image": "https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/img/social.jpg",
+   "author": {
+    "@type": "Person",
+    "name": "Bruno Correa",
+    "url": "https://github.com/eibrunocorrea"
+   },
+   "isBasedOn": "https://github.com/Xeeynamo/sotn-decomp",
+   "dateModified": "2026-12-27",
+   "about": {
+    "@type": "VideoGame",
+    "name": "Castlevania: Symphony of the Night",
+    "sameAs": "https://en.wikipedia.org/wiki/Castlevania:_Symphony_of_the_Night"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/#faq",
+   "inLanguage": "en",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Is there a Symphony of the Night remake?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Not an official one: as of December 2026, Konami has not announced any. This project is not a remake either. It is the original game, with its code rebuilt and its art repainted on top."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is this an emulator, a decompilation or a recompilation?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "It is a native port made from a decompilation: the machine code of the disc was turned back into C, and that C is compiled for your computer. A recompilation translates the machine code automatically. An emulator imitates the console while you play."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which computers does it run on?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Macs with Apple Silicon, where it is played every day. Linux on x86-64 is a beta, tested without a graphics card. There is no Windows version yet."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Do I need the original game?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, your own disc of the United States version for PlayStation, SLUS-00067. There are no game files here, and please do not ask for them."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I play as Maria?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, if you also have the European PSP disc of The Dracula X Chronicles (ULES-00841), because she comes from there. Without it, you play with Alucard and Richter."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I use the new art in an emulator, as an HD texture pack?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. It is made for this port, frame by frame, and emulators do not read it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is this official?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. It is a fan project, not made or approved by Konami, and not part of sotn-decomp. The rights are Konami's."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="bar"><div class="bar-inner">
+      <a class="brand" href="./" aria-label="Symphony of the Night HD Remaster"><img src="img/icone.svg" width="36" height="36" alt=""><span>SOTN HD Remaster</span></a>
+      <nav class="sections"><a href="#heroes">Three heroes</a><a href="#castle">The castle</a><a href="#play">How to play</a></nav>
+      <div class="switch" role="group" aria-label="Art" aria-describedby="sw-help">
+        <span aria-hidden="true">Art</span>
+        <div class="buttons"><button type="button" data-era="1997" aria-pressed="false">1997</button>
+        <button type="button" data-era="hd" aria-pressed="true">HD</button></div>
+        <span class="tooltip" id="sw-help">Changes every picture on this page. In the game, it is one key.</span>
+      </div>
+      <noscript><fieldset class="static-switch"><legend>Art</legend>
+      <label for="static-original"><input type="radio" name="static-era" id="static-original"><span>1997</span></label><label for="static-hd"><input type="radio" name="static-era" id="static-hd"><span>HD</span></label></fieldset></noscript>
+    </div></header><main id="main">
+      <div class="premiere"><div class="wrap opening">
+        <div class="intro"><h1>Symphony <em>of the Night</em> <small>HD Remaster</small></h1>
+        <p class="tag">Unofficial fan project</p>
+        <p class="lead">The PlayStation game of 1997, running natively on Mac and Linux (beta), with its heroes, first bosses and first rooms repainted in HD. No emulator: it is the original game code, rebuilt in C.</p>
+        <div class="actions"><a class="primary" href="https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster">Get it on GitHub<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
+        <a class="secondary" href="#play">What you need<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v11M3 8l5 5 5-5"/></svg></a></div></div>
+        <figure class="exhibit compare" style="--cut:50%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/opening-hd-400.webp 400w, img/opening-hd-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/opening-hd-1600.webp" srcset="img/opening-hd-960.webp 960w, img/opening-hd-1600.webp 1600w" sizes="(min-width: 1280px) 760px, 60vw" alt="Richter runs into the throne room, where Dracula waits."
+          width="1600" height="1035" fetchpriority="high" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/opening-1997-400.webp 400w, img/opening-1997-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/opening-1997-1600.webp" srcset="img/opening-1997-960.webp 960w, img/opening-1997-1600.webp 1600w" sizes="(min-width: 1280px) 760px, 60vw" alt=""
+          width="1600" height="1035" fetchpriority="high" decoding="async"></picture><span class="guide" aria-hidden="true"><i></i></span><input dir="rtl" type="range" min="0" max="100" step="1" value="50" aria-label="Drag the line to compare 1997 and HD · Richter runs into the throne room, where Dracula waits."></div></div><noscript><div class="static-pair"><a href="img/opening-1997-1600.webp">1997</a><a href="img/opening-hd-1600.webp">HD</a></div></noscript><figcaption><span class="scene-caption">Richter runs into the throne room, where Dracula waits.</span><span class="drag-help">Drag the line to compare 1997 and HD</span></figcaption></figure></div></div>
+      <section id="heroes" class="wrap section heroes"><h2>Three heroes</h2><article class="person">
+          <figure class="exhibit compare" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/alucard-hd-400.webp 400w, img/alucard-hd-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/alucard-hd-1600.webp" srcset="img/alucard-hd-960.webp 960w, img/alucard-hd-1600.webp 1600w" sizes="(min-width: 1280px) 736px, 60vw" alt="Alucard cuts down a giant wolf in the entrance corridor of the castle."
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/alucard-1997-400.webp 400w, img/alucard-1997-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/alucard-1997-1600.webp" srcset="img/alucard-1997-960.webp 960w, img/alucard-1997-1600.webp 1600w" sizes="(min-width: 1280px) 736px, 60vw" alt=""
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><span class="guide" aria-hidden="true"><i></i></span><input dir="rtl" type="range" min="0" max="100" step="1" value="0" aria-label="Drag the line to compare 1997 and HD · Alucard"></div></div><noscript><div class="static-pair"><a href="img/alucard-1997-1600.webp">1997</a><a href="img/alucard-hd-1600.webp">HD</a></div></noscript></figure>
+          <div class="credit"><h3>Alucard</h3><p>Every move and every shape has new art: the wolf, the bat, the mist and the Axe Armor. Here, the Crissaegrim against a Warg.</p></div></article>
+        <div class="duet"><article class="person">
+          <figure class="exhibit compare" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/richter-hd-400.webp 400w, img/richter-hd-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/richter-hd-1600.webp" srcset="img/richter-hd-960.webp 960w, img/richter-hd-1600.webp 1600w" sizes="(min-width: 1280px) 560px, 45vw" alt="Richter cracks the Vampire Killer against a giant wolf."
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/richter-1997-400.webp 400w, img/richter-1997-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/richter-1997-1600.webp" srcset="img/richter-1997-960.webp 960w, img/richter-1997-1600.webp 1600w" sizes="(min-width: 1280px) 560px, 45vw" alt=""
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><span class="guide" aria-hidden="true"><i></i></span><input dir="rtl" type="range" min="0" max="100" step="1" value="0" aria-label="Drag the line to compare 1997 and HD · Richter"></div></div><noscript><div class="static-pair"><a href="img/richter-1997-1600.webp">1997</a><a href="img/richter-hd-1600.webp">HD</a></div></noscript></figure>
+          <div class="credit"><h3>Richter</h3><p>The whole move set. The Vampire Killer is now a braided rope from the handle to the star, and it bends through the same points as the original.</p></div></article><article class="person">
+          <figure class="exhibit compare" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/maria-hd-400.webp 400w, img/maria-hd-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/maria-hd-1600.webp" srcset="img/maria-hd-960.webp 960w, img/maria-hd-1600.webp 1600w" sizes="(min-width: 1280px) 560px, 45vw" alt="Maria sends her white owl against a giant wolf."
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/maria-1997-400.webp 400w, img/maria-1997-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/maria-1997-1600.webp" srcset="img/maria-1997-960.webp 960w, img/maria-1997-1600.webp 1600w" sizes="(min-width: 1280px) 560px, 45vw" alt=""
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><span class="guide" aria-hidden="true"><i></i></span><input dir="rtl" type="range" min="0" max="100" step="1" value="0" aria-label="Drag the line to compare 1997 and HD · Maria"></div></div><noscript><div class="static-pair"><a href="img/maria-1997-1600.webp">1997</a><a href="img/maria-hd-1600.webp">HD</a></div></noscript></figure>
+          <div class="credit"><h3>Maria</h3><p>She is playable. She comes from the PSP version, so you also need the files of your own European PSP disc.</p></div></article></div></section>
+      <section id="castle" class="castle"><div class="wrap feature">
+        <div><h2>The castle</h2><p>The prologue, the whole castle entrance and the save rooms are ready. They are painted layer by layer over the same walls and doors, so the windows still open and the lightning still lights the stone.</p></div><figure class="exhibit compare" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/corridor-hd-400.webp 400w, img/corridor-hd-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/corridor-hd-1600.webp" srcset="img/corridor-hd-960.webp 960w, img/corridor-hd-1600.webp 1600w" sizes="(min-width: 1280px) 736px, 60vw" alt="Alucard stands in the entrance corridor, between tall windows and red curtains."
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/corridor-1997-400.webp 400w, img/corridor-1997-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/corridor-1997-1600.webp" srcset="img/corridor-1997-960.webp 960w, img/corridor-1997-1600.webp 1600w" sizes="(min-width: 1280px) 736px, 60vw" alt=""
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><span class="guide" aria-hidden="true"><i></i></span><input dir="rtl" type="range" min="0" max="100" step="1" value="0" aria-label="Drag the line to compare 1997 and HD · Alucard stands in the entrance corridor, between tall windows and red curtains."></div></div><noscript><div class="static-pair"><a href="img/corridor-1997-1600.webp">1997</a><a href="img/corridor-hd-1600.webp">HD</a></div></noscript></figure></div></section>
+      <section class="wrap section bosses"><h2>The bosses</h2><div class="duet"><article class="person">
+          <figure class="exhibit compare" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/dracula-hd-400.webp 400w, img/dracula-hd-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/dracula-hd-1600.webp" srcset="img/dracula-hd-960.webp 960w, img/dracula-hd-1600.webp 1600w" sizes="(min-width: 1280px) 560px, 45vw" alt="Dracula stands before his throne and talks to Richter, with his portrait beside the text."
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/dracula-1997-400.webp 400w, img/dracula-1997-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/dracula-1997-1600.webp" srcset="img/dracula-1997-960.webp 960w, img/dracula-1997-1600.webp 1600w" sizes="(min-width: 1280px) 560px, 45vw" alt=""
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><span class="guide" aria-hidden="true"><i></i></span><input dir="rtl" type="range" min="0" max="100" step="1" value="0" aria-label="Drag the line to compare 1997 and HD · Dracula"></div></div><noscript><div class="static-pair"><a href="img/dracula-1997-1600.webp">1997</a><a href="img/dracula-hd-1600.webp">HD</a></div></noscript></figure>
+          <div class="credit"><h3>Dracula</h3><p>“What is a man?” The conversation of the prologue, with its portraits.</p></div></article><article class="person">
+          <figure class="exhibit compare" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/demon-hd-400.webp 400w, img/demon-hd-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/demon-hd-1600.webp" srcset="img/demon-hd-960.webp 960w, img/demon-hd-1600.webp 1600w" sizes="(min-width: 1280px) 560px, 45vw" alt="The huge green demon that Dracula turns into attacks Richter while the throne room breaks apart."
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/demon-1997-400.webp 400w, img/demon-1997-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/demon-1997-1600.webp" srcset="img/demon-1997-960.webp 960w, img/demon-1997-1600.webp 1600w" sizes="(min-width: 1280px) 560px, 45vw" alt=""
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><span class="guide" aria-hidden="true"><i></i></span><input dir="rtl" type="range" min="0" max="100" step="1" value="0" aria-label="Drag the line to compare 1997 and HD · The demon"></div></div><noscript><div class="static-pair"><a href="img/demon-1997-1600.webp">1997</a><a href="img/demon-hd-1600.webp">HD</a></div></noscript></figure>
+          <div class="credit"><h3>The demon</h3><p>The second half of the fight, with the throne room breaking into pieces behind him.</p></div></article></div><article class="person">
+          <figure class="exhibit compare" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/death-hd-400.webp 400w, img/death-hd-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/death-hd-1600.webp" srcset="img/death-hd-960.webp 960w, img/death-hd-1600.webp 1600w" sizes="(min-width: 1280px) 736px, 60vw" alt="Death floats in front of a blue vortex while the equipment of Alucard flies away."
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/death-1997-400.webp 400w, img/death-1997-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="518">
+      <img src="img/death-1997-1600.webp" srcset="img/death-1997-960.webp 960w, img/death-1997-1600.webp 1600w" sizes="(min-width: 1280px) 736px, 60vw" alt=""
+          width="1600" height="1035" loading="lazy" decoding="async"></picture><span class="guide" aria-hidden="true"><i></i></span><input dir="rtl" type="range" min="0" max="100" step="1" value="0" aria-label="Drag the line to compare 1997 and HD · Death"></div></div><noscript><div class="static-pair"><a href="img/death-1997-1600.webp">1997</a><a href="img/death-hd-1600.webp">HD</a></div></noscript></figure>
+          <div class="credit"><h3>Death</h3><p>He still takes your equipment. He just looks better doing it.</p></div></article></section>
+      <div class="archive"><section class="wrap section board"><h2>Eleven portraits</h2><figure class="exhibit plate" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/portraits-hd-phone-400.webp 400w, img/portraits-hd-phone-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="1685">
+      <img src="img/portraits-hd-1600.webp" srcset="img/portraits-hd-960.webp 960w, img/portraits-hd-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt="The eleven conversation portraits, 1997 beside HD: Alucard, Richter, Maria, Dracula, Death, Richter possessed, Lisa, Succubus, the Librarian, the Ferryman and Shaft."
+          width="1600" height="887" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/portraits-1997-phone-400.webp 400w, img/portraits-1997-phone-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="1685">
+      <img src="img/portraits-1997-1600.webp" srcset="img/portraits-1997-960.webp 960w, img/portraits-1997-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt=""
+          width="1600" height="887" loading="lazy" decoding="async"></picture><noscript><picture class="neutral">
+      <source media="(max-width: 640px)" srcset="img/portraits-still-phone-400.webp 400w, img/portraits-still-phone-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="1685">
+      <img src="img/portraits-still-1600.webp" srcset="img/portraits-still-960.webp 960w, img/portraits-still-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt="The eleven conversation portraits, 1997 beside HD: Alucard, Richter, Maria, Dracula, Death, Richter possessed, Lisa, Succubus, the Librarian, the Ferryman and Shaft."
+          width="1600" height="887" loading="lazy" decoding="async"></picture></noscript><span class="guide" aria-hidden="true"><i></i></span></div></div></figure></section><section class="wrap section board"><h2>The enemies of the entrance</h2><figure class="exhibit plate" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/enemies-hd-phone-400.webp 400w, img/enemies-hd-phone-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="1051">
+      <img src="img/enemies-hd-1600.webp" srcset="img/enemies-hd-960.webp 960w, img/enemies-hd-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt="Enemies of the castle entrance, 1997 beside HD: zombie, bloody zombie, Bone Scimitar, two kinds of merman, bat, Owl Knight, Blade, Gurkha and Warg."
+          width="1600" height="366" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/enemies-1997-phone-400.webp 400w, img/enemies-1997-phone-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="1051">
+      <img src="img/enemies-1997-1600.webp" srcset="img/enemies-1997-960.webp 960w, img/enemies-1997-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt=""
+          width="1600" height="366" loading="lazy" decoding="async"></picture><noscript><picture class="neutral">
+      <source media="(max-width: 640px)" srcset="img/enemies-still-phone-400.webp 400w, img/enemies-still-phone-800.webp 800w" sizes="calc(100vw - 40px)"
+          width="800" height="1051">
+      <img src="img/enemies-still-1600.webp" srcset="img/enemies-still-960.webp 960w, img/enemies-still-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt="Enemies of the castle entrance, 1997 beside HD: zombie, bloody zombie, Bone Scimitar, two kinds of merman, bat, Owl Knight, Blade, Gurkha and Warg."
+          width="1600" height="366" loading="lazy" decoding="async"></picture></noscript><span class="guide" aria-hidden="true"><i></i></span></div></div></figure></section>
+      <section class="wrap section process"><div class="section-intro"><h2>From sprite to painting</h2><p>The pose, the size and the place on the screen come from the sprite of 1997. The paintings start from those sprites and from the official art of the game. They were generated with an AI image tool, then corrected and fitted to the game frame by frame. They were not painted by hand.</p></div>
+        <figure class="exhibit plate" style="--cut:100%">
+          <div class="mount"><div class="screen"><picture class="new">
+      <source media="(max-width: 640px)" srcset="img/how-hd-phone-400.webp 400w, img/how-hd-phone-770.webp 770w" sizes="calc(100vw - 40px)"
+          width="770" height="1952">
+      <img src="img/how-hd-1600.webp" srcset="img/how-hd-960.webp 960w, img/how-hd-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt="Death in the same pose three times: the 1997 sprite, the painting laid over the outline of the sprite, and the painting in the running game."
+          width="1600" height="442" loading="lazy" decoding="async"></picture><picture class="old">
+      <source media="(max-width: 640px)" srcset="img/how-1997-phone-400.webp 400w, img/how-1997-phone-770.webp 770w" sizes="calc(100vw - 40px)"
+          width="770" height="1952">
+      <img src="img/how-1997-1600.webp" srcset="img/how-1997-960.webp 960w, img/how-1997-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt=""
+          width="1600" height="442" loading="lazy" decoding="async"></picture><noscript><picture class="neutral">
+      <source media="(max-width: 640px)" srcset="img/how-still-phone-400.webp 400w, img/how-still-phone-770.webp 770w" sizes="calc(100vw - 40px)"
+          width="770" height="1952">
+      <img src="img/how-still-1600.webp" srcset="img/how-still-960.webp 960w, img/how-still-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt="Death in the same pose three times: the 1997 sprite, the painting laid over the outline of the sprite, and the painting in the running game."
+          width="1600" height="442" loading="lazy" decoding="async"></picture></noscript><span class="guide" aria-hidden="true"><i></i></span></div></div></figure></section></div>
+      <div class="wrap facts"><section><h2>What the port does</h2><dl><div><dt>Widescreen</dt><dd><kbd>F2</kbd> opens the picture to the sides.</dd></div><div><dt>Up to 8 times the resolution</dt><dd>With the new art or with the original.</dd></div><div><dt>1997 or HD on a key</dt><dd><kbd>F10</kbd> changes the characters and <kbd>F3</kbd> the rooms, even in the middle of a fight.</dd></div><div><dt>Save anywhere</dt><dd><kbd>F5</kbd> saves where you are and <kbd>F9</kbd> takes you back.</dd></div></dl></section>
+      <section><h2>What is still missing</h2><p>Most of the castle. Version 0.1.0 has the prologue, the whole castle entrance and the save rooms of the normal castle. The enemies of the Alchemy Laboratory are new too, but its rooms are not. Almost everything after that looks as it did in 1997, and so do the map and the familiars. The full list and the roadmap are on GitHub.</p></section></div>
+      <section class="play" id="play"><div class="wrap"><h2>How to play</h2>
+        <p>You need a Mac with Apple Silicon or a PC with Linux x86-64 (beta), and your own disc of the United States version for PlayStation (<code>SLUS-00067</code>). There are no game files here. The script builds the game out of your disc and downloads the new art, about 1.3 GB.</p><pre tabindex="0"><code>git clone https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster.git
+cd castlevania-symphony-of-the-night-hd-remaster
+./play.sh &quot;/path/to/your/game.cue&quot;</code></pre>
+        <p><a href="https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster">The tools to install first, and the rest, are in the instructions on GitHub.</a></p></div></section>
+      <section id="faq" class="wrap section faq"><h2>Questions</h2><div><section class="answer"><h3>Is there a Symphony of the Night remake?</h3><p>Not an official one: as of December 2026, Konami has not announced any. This project is not a remake either. It is the original game, with its code rebuilt and its art repainted on top. <a href="remake/">The long answer</a></p></section><section class="answer"><h3>Is this an emulator, a decompilation or a recompilation?</h3><p>It is a native port made from a decompilation: the machine code of the disc was turned back into C, and that C is compiled for your computer. A recompilation translates the machine code automatically. An emulator imitates the console while you play.</p></section><section class="answer"><h3>Which computers does it run on?</h3><p>Macs with Apple Silicon, where it is played every day. Linux on x86-64 is a beta, tested without a graphics card. There is no Windows version yet.</p></section><section class="answer"><h3>Do I need the original game?</h3><p>Yes, your own disc of the United States version for PlayStation, <code>SLUS-00067</code>. There are no game files here, and please do not ask for them.</p></section><section class="answer"><h3>Can I play as Maria?</h3><p>Yes, if you also have the European PSP disc of <em>The Dracula X Chronicles</em> (<code>ULES-00841</code>), because she comes from there. Without it, you play with Alucard and Richter.</p></section><section class="answer"><h3>Can I use the new art in an emulator, as an HD texture pack?</h3><p>No. It is made for this port, frame by frame, and emulators do not read it.</p></section><section class="answer"><h3>Is this official?</h3><p>No. It is a fan project, not made or approved by Konami, and not part of sotn-decomp. The rights are Konami's.</p></section></div></section>
+    </main>
+    <footer><div class="wrap">
+      <div class="footer-name"><span>Symphony of the Night HD Remaster</span><small>v0.1.0</small></div>
+      <p>Unofficial fan project, free and not for profit. <em>Castlevania</em>, <em>Symphony of the Night</em>, the characters, the art and the music belong to Konami, which did not make, approve or sponsor this and has given no permission for it.</p><p>The code stands on <a href="https://github.com/Xeeynamo/sotn-decomp">sotn-decomp</a> and <a href="https://github.com/Xeeynamo/psyz">psyz</a>, by Xeeynamo and contributors. Neither project took part in this one or endorses it.</p>
+      <nav class="langs" aria-label="Languages"><b>Languages</b><a href="./" lang="en" hreflang="en" aria-current="page">English</a> <a href="pt-br/" lang="pt-BR" hreflang="pt-BR">Português do Brasil</a> <a href="es/" lang="es" hreflang="es">Español</a> <a href="fr/" lang="fr" hreflang="fr">Français</a> <a href="de/" lang="de" hreflang="de">Deutsch</a> <a href="it/" lang="it" hreflang="it">Italiano</a> <a href="ja/" lang="ja" hreflang="ja">日本語</a></nav>
+    </div></footer><script src="site.js" defer></script></body>
+</html>

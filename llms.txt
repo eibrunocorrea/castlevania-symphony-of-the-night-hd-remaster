@@ -1,0 +1,52 @@
+# Symphony of the Night HD Remaster
+
+> Unofficial fan project. The PlayStation game of 1997, running natively on Mac and Linux (beta), with its heroes, first bosses and first rooms repainted in HD. No emulator: it is the original game code, rebuilt in C.
+
+Unofficial fan project, free and not for profit. Castlevania, Symphony of the Night, the characters, the art and the music belong to Konami, which did not make, approve or sponsor this and has given no permission for it.
+
+## Facts
+
+- Version: 0.1.0 (2026-12-27)
+- Systems: macOS on Apple Silicon, Linux x86-64 (beta). No Windows version.
+- Needs the player's own disc: PlayStation, United States version, SLUS-00067. No game files are included.
+- The new art was generated with an AI image tool, then corrected and fitted to the game frame by frame. It was not painted by hand.
+- Most of the castle. Version 0.1.0 has the prologue, the whole castle entrance and the save rooms of the normal castle. The enemies of the Alchemy Laboratory are new too, but its rooms are not. Almost everything after that looks as it did in 1997, and so do the map and the familiars. The full list and the roadmap are on GitHub.
+- License of the code: AGPL-3.0. Based on sotn-decomp and psyz, which are separate projects and do not endorse this one.
+
+## Questions
+
+### Is there a Symphony of the Night remake?
+
+Not an official one: as of December 2026, Konami has not announced any. This project is not a remake either. It is the original game, with its code rebuilt and its art repainted on top.
+
+### Is this an emulator, a decompilation or a recompilation?
+
+It is a native port made from a decompilation: the machine code of the disc was turned back into C, and that C is compiled for your computer. A recompilation translates the machine code automatically. An emulator imitates the console while you play.
+
+### Which computers does it run on?
+
+Macs with Apple Silicon, where it is played every day. Linux on x86-64 is a beta, tested without a graphics card. There is no Windows version yet.
+
+### Do I need the original game?
+
+Yes, your own disc of the United States version for PlayStation, SLUS-00067. There are no game files here, and please do not ask for them.
+
+### Can I play as Maria?
+
+Yes, if you also have the European PSP disc of The Dracula X Chronicles (ULES-00841), because she comes from there. Without it, you play with Alucard and Richter.
+
+### Can I use the new art in an emulator, as an HD texture pack?
+
+No. It is made for this port, frame by frame, and emulators do not read it.
+
+### Is this official?
+
+No. It is a fan project, not made or approved by Konami, and not part of sotn-decomp. The rights are Konami's.
+
+## Links
+
+- [Source code and instructions](https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster)
+- [Releases](https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/releases)
+- [Is there a Symphony of the Night remake?](https://eibrunocorrea.github.io/castlevania-symphony-of-the-night-hd-remaster/remake/)
+- [sotn-decomp](https://github.com/Xeeynamo/sotn-decomp)
+- [psyz](https://github.com/Xeeynamo/psyz)
