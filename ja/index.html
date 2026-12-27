@@ -51,7 +51,7 @@
    "inLanguage": "ja",
    "codeRepository": "https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster",
    "programmingLanguage": "C",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "runtimePlatform": [
     "macOS (Apple Silicon)",
     "Linux x86-64 (beta)"
@@ -205,7 +205,7 @@
           width="1600" height="1035" loading="lazy" decoding="async"></picture><span class="guide" aria-hidden="true"><i></i></span><input dir="rtl" type="range" min="0" max="100" step="1" value="0" aria-label="線を動かすと、1997年版とHD版を比べられます · マリア"></div></div><noscript><div class="static-pair"><a href="../img/maria-1997-1600.webp">1997</a><a href="../img/maria-hd-1600.webp">HD</a></div></noscript></figure>
           <div class="credit"><h3>マリア</h3><p>マリアでもプレイできます。PSP版のデータを使うため、ご自身の欧州版PSPディスクのファイルも必要です。</p></div></article></div></section>
       <section id="castle" class="castle"><div class="wrap feature">
-        <div><h2>城</h2><p>プロローグ、城の入口全体、セーブ部屋が完成しています。元と同じ壁と扉の上に、層ごとに描いています。窓は今までどおり開き、稲妻は今までどおり石の壁を照らします。</p></div><figure class="exhibit compare" style="--cut:100%">
+        <div><h2>城</h2><p>プロローグ、城の入口全体、錬金研究棟、セーブ部屋が完成しています。元と同じ壁と扉の上に、層ごとに描いています。窓は今までどおり開き、稲妻は今までどおり石の壁を照らします。</p></div><figure class="exhibit compare" style="--cut:100%">
           <div class="mount"><div class="screen"><picture class="new">
       <source media="(max-width: 640px)" srcset="../img/corridor-hd-400.webp 400w, ../img/corridor-hd-800.webp 800w" sizes="calc(100vw - 40px)"
           width="800" height="518">
@@ -292,16 +292,16 @@
       <img src="../img/how-still-1600.webp" srcset="../img/how-still-960.webp 960w, ../img/how-still-1600.webp 1600w" sizes="(min-width: 1280px) 1120px, 90vw" alt="同じポーズの死神が3つ。1997年のドット絵、ドット絵の輪郭に重ねた新しい絵、動いているゲームの中の新しい絵。"
           width="1600" height="442" loading="lazy" decoding="async"></picture></noscript><span class="guide" aria-hidden="true"><i></i></span></div></div></figure></section></div>
       <div class="wrap facts"><section><h2>できること</h2><dl><div><dt>ワイド画面</dt><dd><kbd>F2</kbd>で画面が左右に広がります。</dd></div><div><dt>最大8倍の解像度</dt><dd>新しい絵でも、元の絵でも使えます。</dd></div><div><dt>キー1つで1997年版とHD版を切り替え</dt><dd><kbd>F10</kbd>でキャラクター、<kbd>F3</kbd>で部屋が切り替わります。戦闘中でも使えます。</dd></div><div><dt>どこでもセーブ</dt><dd><kbd>F5</kbd>でその場をセーブし、<kbd>F9</kbd>でそこに戻ります。</dd></div></dl></section>
-      <section><h2>まだできていないこと</h2><p>城の大部分です。バージョン0.1.0で描き直したのは、プロローグ、城の入口全体、通常の城のセーブ部屋です。錬金研究棟は、敵だけが新しく、部屋は元のままです。その先のほとんどと、マップ、使い魔は、1997年のままです。詳しい一覧と今後の予定はGitHubにあります。</p></section></div>
+      <section><h2>まだできていないこと</h2><p>部屋の大部分と、逆さ城のほとんどです。バージョン0.2.0で描き直したのは、プロローグ、城の入口全体、錬金研究棟全体、通常の城のセーブ部屋です。大理石の廊下、外壁、図書館、礼拝堂の敵と、多くのボス、マップ、使い魔も新しくなりました。錬金研究棟より先の部屋は、1997年のままです。詳しい一覧と今後の予定はGitHubにあります。</p></section></div>
       <section class="play" id="play"><div class="wrap"><h2>遊び方</h2>
-        <p>Apple Silicon搭載のMac、またはLinux x86-64のPC（ベータ版）と、ご自身の<strong>北米版</strong>PlayStationディスク（<code>SLUS-00067</code>）が必要です。日本版のディスクでは動きません。ここにゲームのファイルはありません。スクリプトがディスクからゲームを組み立て、新しい絵（約1.3 GB）をダウンロードします。</p><pre tabindex="0"><code>git clone https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster.git
+        <p>Apple Silicon搭載のMac、またはLinux x86-64のPC（ベータ版）と、ご自身の<strong>北米版</strong>PlayStationディスク（<code>SLUS-00067</code>）が必要です。日本版のディスクでは動きません。ここにゲームのファイルはありません。スクリプトがディスクからゲームを組み立て、新しい絵（約2.4 GB）をダウンロードします。</p><pre tabindex="0"><code>git clone https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster.git
 cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh &quot;/path/to/your/game.cue&quot;</code></pre>
         <p><a href="https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster">先に入れておくツールなど、詳しい手順はGitHubの説明（英語）にあります。</a></p></div></section>
       <section id="faq" class="wrap section faq"><h2>よくある質問</h2><div><section class="answer"><h3>『月下の夜想曲』のリメイクはありますか？</h3><p>公式のリメイクはありません。2026年12月の時点で、コナミからの発表はありません。このプロジェクトもリメイクではありません。元のゲームのコードを復元し、その上に絵を描き直したものです。 <a href="remake/">詳しい答え</a></p></section><section class="answer"><h3>エミュレーター、デコンパイル、リコンパイルのどれですか？</h3><p>デコンパイルをもとにしたネイティブ移植です。ディスクの機械語をC言語に戻し、それをお使いのパソコン向けにコンパイルします。リコンパイルは、機械語を自動で変換する方法です。エミュレーターは、遊んでいる間、ゲーム機の動きを再現します。</p></section><section class="answer"><h3>どのパソコンで動きますか？</h3><p>Apple Silicon搭載のMacで動きます。毎日遊んで確かめています。Linux x86-64はベータ版で、グラフィックボードのない環境でテストしました。Windows版はまだありません。</p></section><section class="answer"><h3>元のゲームは必要ですか？</h3><p>はい。ご自身の北米版PlayStationディスク（<code>SLUS-00067</code>）が必要です。ここにゲームのファイルはありません。ファイルの提供を求めないでください。</p></section><section class="answer"><h3>マリアでプレイできますか？</h3><p>はい。PSP版『The Dracula X Chronicles』の欧州版ディスク（<code>ULES-00841</code>）もお持ちの場合に使えます。ない場合は、アルカードとリヒターで遊べます。</p></section><section class="answer"><h3>新しい絵を、エミュレーターのHDテクスチャパックとして使えますか？</h3><p>いいえ。この移植版のために1コマずつ作ったもので、エミュレーターでは読み込めません。</p></section><section class="answer"><h3>公式のものですか？</h3><p>いいえ。ファンによるプロジェクトです。コナミが制作または承認したものではなく、sotn-decompの一部でもありません。権利はコナミにあります。</p></section></div></section>
     </main>
     <footer><div class="wrap">
-      <div class="footer-name"><span>月下の夜想曲 HDリマスター</span><small>v0.1.0</small></div>
+      <div class="footer-name"><span>月下の夜想曲 HDリマスター</span><small>v0.2.0</small></div>
       <p>非公式のファンプロジェクトです。無料で、営利目的ではありません。『悪魔城ドラキュラ』、『月下の夜想曲』、キャラクター、絵、音楽の権利はコナミにあります。コナミは、このプロジェクトの制作、承認、後援をしておらず、許可も出していません。</p><p>コードは、Xeeynamo氏と協力者による<a href="https://github.com/Xeeynamo/sotn-decomp">sotn-decomp</a>と<a href="https://github.com/Xeeynamo/psyz">psyz</a>をもとにしています。どちらもこのプロジェクトには参加しておらず、推奨もしていません。</p>
       <nav class="langs" aria-label="言語"><b>言語</b><a href="../" lang="en" hreflang="en">English</a> <a href="../pt-br/" lang="pt-BR" hreflang="pt-BR">Português do Brasil</a> <a href="../es/" lang="es" hreflang="es">Español</a> <a href="../fr/" lang="fr" hreflang="fr">Français</a> <a href="../de/" lang="de" hreflang="de">Deutsch</a> <a href="../it/" lang="it" hreflang="it">Italiano</a> <a href="../ja/" lang="ja" hreflang="ja" aria-current="page">日本語</a></nav>
     </div></footer><script src="../site.js" defer></script></body>
