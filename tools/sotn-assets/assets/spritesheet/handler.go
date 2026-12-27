@@ -89,6 +89,7 @@ func (h *handler) Extract(e assets.ExtractArgs) error {
 		return err
 	}
 	eg := errgroup.Group{}
+	eg.SetLimit(8)
 	entries := make([]spriteEntry, 0, 0x100)
 	lastPtr := psx.Addr(0)
 	for i := 0; i < maxSpritCount; i++ {

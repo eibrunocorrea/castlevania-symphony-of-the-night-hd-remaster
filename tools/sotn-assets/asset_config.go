@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -128,6 +129,10 @@ func readConfig(path string) (*assetConfig, error) {
 	return &data, nil
 }
 
+// Each one that waits for the disk takes a thread. Without a limit there are
+// thousands, and some computers do not allow that many.
+const assetsPerFile = 4
+
 func enqueueExtractAssetEntry(
 	eg *errgroup.Group,
 	handler assets.Extractor,
@@ -171,6 +176,7 @@ func enqueueExtractAssetEntry(
 
 func extractAssetFile(config *assetConfig, file assetFileEntry) error {
 	var eg errgroup.Group
+	eg.SetLimit(assetsPerFile)
 	data, err := os.ReadFile(file.Target)
 	if err != nil {
 		return err
@@ -258,6 +264,7 @@ func enqueueBuildAssetEntry(
 
 func extractFromConfig(c *assetConfig) error {
 	var eg errgroup.Group
+	eg.SetLimit(runtime.NumCPU())
 	for _, file := range c.Files {
 		if len(file.Segments) == 0 {
 			continue
@@ -271,6 +278,7 @@ func extractFromConfig(c *assetConfig) error {
 
 func buildAssetFile(file assetFileEntry) error {
 	var eg errgroup.Group
+	eg.SetLimit(assetsPerFile)
 	for _, segment := range file.Segments {
 		if len(segment.Assets) == 0 {
 			continue
@@ -298,6 +306,7 @@ func buildAssetFile(file assetFileEntry) error {
 
 func buildFromConfig(c *assetConfig) error {
 	var eg errgroup.Group
+	eg.SetLimit(runtime.NumCPU())
 	for _, file := range c.Files {
 		if len(file.Segments) == 0 {
 			continue

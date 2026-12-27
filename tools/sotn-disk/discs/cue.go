@@ -17,6 +17,16 @@ type cueTrack struct {
 	mode string
 }
 
+// Only injecting files writes on the disc. Taking them out of it also works
+// with a copy that cannot be written on.
+func openTrack(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return os.Open(path)
+	}
+	return f, nil
+}
+
 func openImageFromCueFile(cuePath string) (*iso9660.Image, error) {
 	tracks, err := parseTracks(cuePath)
 	if err != nil {
@@ -40,7 +50,7 @@ func openImageFromCueFile(cuePath string) (*iso9660.Image, error) {
 	baseDir, _ := path.Split(cuePath)
 	binPath := path.Join(baseDir, mainTrack.file)
 
-	f, err := os.OpenFile(binPath, os.O_RDWR, 0)
+	f, err := openTrack(binPath)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +73,7 @@ func PerformCueAction(path string, action imageAction) error {
 		image = img
 	} else {
 		// most likely a bin file
-		f, err := os.OpenFile(path, os.O_RDWR, 0)
+		f, err := openTrack(path)
 		if err != nil {
 			return err
 		}
