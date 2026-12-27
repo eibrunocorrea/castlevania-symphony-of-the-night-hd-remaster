@@ -633,6 +633,19 @@ void func_801ACFBC(s32 port, s32 slot, s32 textId) {
 #endif
 }
 
+#ifdef PLATFORM_PSYZ
+const char* SaturnStageOverlay(int stageId); // see src/pc/pc.h
+
+// 0x4C, 0x4D, 0x6C and 0x6D: as its disc calls them, in English in the first
+// two and in Japanese in the others
+static StageName saturn_names[] = {
+    {_S("Underground"), _S("Garden")},
+    {_S("Cursed"), _S("Prison")},
+    {_S("Hell"), _S("Garden")},
+    {_S("Soul"), _S("Prison")},
+};
+#endif
+
 #if VERSION >= VER_USPROTO
 void PrintFileSelectPlaceName(s32 port, s32 slot, s32 y) {
 #if REGION != REGION_JP
@@ -640,13 +653,20 @@ void PrintFileSelectPlaceName(s32 port, s32 slot, s32 y) {
 
     s32 stage = g_SaveSummary[port].stage[slot];
 #ifdef PLATFORM_PSYZ
-    if (ScreenArt_AddPlace(
-            stage_names[stage].line1, stage_names[stage].line2, 0xA0, y)) {
+    const StageName* name =
+        SaturnStageOverlay(stage)
+            ? &saturn_names[(stage & 1) + (stage >> 4 & 2)]
+            : &stage_names[stage];
+
+    if (ScreenArt_AddPlace(name->line1, name->line2, 0xA0, y)) {
         return;
     }
-#endif
+    DrawString8x8(name->line1, 0xA0, y, 1);
+    DrawString8x8(name->line2, 0xA0, y + 8, 1);
+#else
     DrawString8x8(stage_names[stage].line1, 0xA0, y, 1);
     DrawString8x8(stage_names[stage].line2, 0xA0, y + 8, 1);
+#endif
 #endif
 }
 #endif

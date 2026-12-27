@@ -225,12 +225,15 @@ static void ApplyParaChunk(FILE* f, unsigned length) {
 
 static void WriteInitChunk(FILE* f) {
     InitScalars scalars;
-    unsigned statusSize = sizeof(PlayerStatus);
+    PlayerStatusRetail status;
+    unsigned statusSize = sizeof(status);
     unsigned castleMapSize = sizeof(g_CastleMap);
     unsigned settingsSize = sizeof(GameSettings);
     unsigned navSize = sizeof(MenuNavigation);
     unsigned length;
 
+    memset(&status, 0, sizeof(status));
+    Exclusivos_StoreStatus(&status);
     scalars.randomNext = g_randomNext;
     scalars.playableCharacter = g_PlayableCharacter;
     scalars.playerX = g_PlayerX;
@@ -252,7 +255,7 @@ static void WriteInitChunk(FILE* f) {
     fwrite(&scalars, sizeof(scalars), 1, f);
 
     fwrite(&statusSize, sizeof(statusSize), 1, f);
-    fwrite(&g_Status, statusSize, 1, f);
+    fwrite(&status, statusSize, 1, f);
 
     fwrite(&castleMapSize, sizeof(castleMapSize), 1, f);
     fwrite(g_CastleMap, castleMapSize, 1, f);
@@ -266,6 +269,7 @@ static void WriteInitChunk(FILE* f) {
 
 static void ApplyInitChunk(FILE* f, unsigned length) {
     InitScalars scalars;
+    PlayerStatusRetail status;
     unsigned blobSize;
     long chunkEnd = ftell(f) + (long)length;
 
@@ -285,12 +289,13 @@ static void ApplyInitChunk(FILE* f, unsigned length) {
     g_UseDisk = scalars.useDisk;
 
     if (fread(&blobSize, sizeof(blobSize), 1, f) != 1 ||
-        blobSize != sizeof(PlayerStatus)) {
+        blobSize != sizeof(status)) {
         goto fail;
     }
-    if (fread(&g_Status, blobSize, 1, f) != 1) {
+    if (fread(&status, blobSize, 1, f) != 1) {
         goto fail;
     }
+    Exclusivos_LoadStatus(&status);
 
     if (fread(&blobSize, sizeof(blobSize), 1, f) != 1 ||
         blobSize != sizeof(g_CastleMap)) {

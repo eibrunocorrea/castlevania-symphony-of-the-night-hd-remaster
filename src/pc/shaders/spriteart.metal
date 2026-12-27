@@ -40,7 +40,9 @@ struct Fragment {
 };
 
 vertex Fragment spriteart_vertex(
-    uint id [[vertex_id]], constant Quad& quad [[buffer(0)]]) {
+    uint id [[vertex_id]], uint instance [[instance_id]],
+    constant Quad* quads [[buffer(0)]]) {
+    constant Quad& quad = quads[instance];
     float4 corner = quad.positionUv[id];
     Fragment out;
     out.position = float4(corner.xy, 0.0, 1.0);
@@ -406,17 +408,25 @@ fragment float4 spriteart_fragment(
         }
     }
 
+    if (draw.pass == 2) {
+        if (c.a < 0.5) {
+            discard_fragment();
+        }
+        return float4(0.0, 0.0, 0.0, 1.0);
+    }
     c *= 1.0 - in.fade;
-    if (abr == 0) {
-        return c * 0.5;
+    float4 result = abr == 0               ? c * 0.5
+                    : abr == 1 || abr == 2 ? float4(c.rgb, 0.0)
+                    : abr == 3             ? float4(c.rgb * 0.25, 0.0)
+                                           : c;
+    if (draw.mode == 6 && draw.partly != 0 &&
+        picture.sample(filter, in.uv).a < 0.5) {
+        result = draw.blend == 2 && draw.pass == 1 ? float4(0.0) : c;
+    } else if (draw.mode == 6 && draw.partly != 0 && draw.blend == 2 &&
+               draw.pass == 0) {
+        result = float4(0.0);
     }
-    if (abr == 1 || abr == 2) {
-        return float4(c.rgb, 0.0);
-    }
-    if (abr == 3) {
-        return float4(c.rgb * 0.25, 0.0);
-    }
-    return c;
+    return result;
 }
 
 // The same for everything but the body of Alucard: compare it with the parts

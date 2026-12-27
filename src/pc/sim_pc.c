@@ -495,6 +495,19 @@ const char* SaturnStageOverlay(int stageId) {
     }
 }
 
+// Whether a save made there can go on, before the game throws away what it has
+bool PcHasStage(s32 stage) {
+    if (SaturnStageOverlay(stage) == NULL) {
+        return true;
+    }
+#ifdef ENABLE_SATURN_STAGES
+    return true;
+#else
+    WARNF("the save is from a stage of the Saturn, that this build lacks");
+    return false;
+#endif
+}
+
 static bool StageOwnsAssets(void) {
     if (SaturnStageOverlay(g_StageId) != NULL) {
         return true;
@@ -534,6 +547,26 @@ static bool HasSaturnDoor(const char* name) {
 }
 #endif
 
+// The discs have a mistake in the save room of the entrance: in both castles it
+// asks for the frame of the loading rooms (48), whose pieces come out of the
+// graphics of the save rooms as garbage. 47 is what the other save rooms of the
+// same stages have.
+static void FixSaveRoomFrame(void) {
+    RoomHeader* room;
+    const bool isInverted = g_StageId == STAGE_RNO3;
+
+    if (g_StageId != STAGE_NP3 && !isInverted) {
+        return;
+    }
+    for (room = g_api.o.rooms; room->left != 0x40; room++) {
+        if (room->left == (isInverted ? 60 : 3) &&
+            room->top == (isInverted ? 21 : 42) &&
+            room->load.objLayoutId == 48) {
+            room->load.objLayoutId = 47;
+        }
+    }
+}
+
 static bool LoadStagePrg(const char* name) {
     char ovlName[24];
     unsigned i;
@@ -553,6 +586,7 @@ static bool LoadStagePrg(const char* name) {
         exit(1);
         return false;
     }
+    FixSaveRoomFrame();
     return true;
 }
 

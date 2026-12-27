@@ -2,6 +2,16 @@
 #include <game.h>
 #include <sfx.h>
 
+// where the picture ends, that is further away on a wide screen
+#ifdef PLATFORM_PSYZ
+int Wide_Shift(void);
+#define SCREEN_LEFT (-g_WideMargin - Wide_Shift())
+#define SCREEN_RIGHT (256 + g_WideMargin - Wide_Shift())
+#else
+#define SCREEN_LEFT 0
+#define SCREEN_RIGHT 256
+#endif
+
 enum MarEntities {
     E_NONE,
     E_FACTORY,

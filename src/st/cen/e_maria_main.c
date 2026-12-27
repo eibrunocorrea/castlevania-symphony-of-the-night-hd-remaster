@@ -89,12 +89,14 @@ static s16 func_80156DE4(void) {
 }
 
 static void func_pspeu_09239F50(s16** spriteParts, s32 arg1) {
+#ifndef FIX_UB // some have less than that, and nothing is done with them
     s32 i;
 
     for (i = 0; i < arg1; i++) {
         // BUG? Is this supposed to set something?
         spriteParts[i];
     }
+#endif
 }
 
 void func_pspeu_0923C2F8(void);

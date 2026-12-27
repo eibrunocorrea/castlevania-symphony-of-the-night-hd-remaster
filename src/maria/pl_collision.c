@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "maria.h"
+#ifdef ENABLE_SATURN_STAGES
+#include "../pc/exclusivos/maria_moves.h"
+#endif
 
 bool MarCheckInput(s32 checks) {
     s32 velYChange;
@@ -155,6 +158,12 @@ bool MarCheckInput(s32 checks) {
         MarSetDoubleJump();
         return 1;
     }
+#ifdef ENABLE_SATURN_STAGES
+    if (checks & CHECK_DOUBLEJUMP && g_Player.padTapped & PAD_CROSS &&
+        MariaMoves_JumpAgain()) {
+        return 1;
+    }
+#endif
     if (checks & CHECK_CROUCH && (g_Player.padPressed & PAD_DOWN)) {
         MarSetCrouch(2, 0);
         return true;

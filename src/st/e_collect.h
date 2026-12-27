@@ -858,7 +858,11 @@ void EntityEquipItemDrop(Entity* self) {
 #if VERSION >= VER_BETA_HD && STAGE != STAGE_ST0
         self->ext.equipItemDrop.iconSlot = i;
 #endif
+#ifdef PLATFORM_PSYZ
+        if (Exclusivos_IsHandDrop(&itemId, NUM_HAND_ITEMS)) {
+#else
         if (itemId < NUM_HAND_ITEMS) {
+#endif
             g_api.LoadEquipIcon(g_api.equipDefs[itemId].icon,
                                 g_api.equipDefs[itemId].iconPalette, i);
         } else {
@@ -949,7 +953,11 @@ void EntityEquipItemDrop(Entity* self) {
             g_unkGraphicsStruct.BottomCornerTextTimer = 0;
         }
         g_api.PlaySfx(SFX_ITEM_PICKUP);
+#ifdef PLATFORM_PSYZ
+        if (Exclusivos_IsHandDrop(&itemId, NUM_HAND_ITEMS)) {
+#else
         if (itemId < NUM_HAND_ITEMS) {
+#endif
             name = g_api.equipDefs[itemId].name;
             g_api.AddToInventory(itemId, EQUIP_HAND);
         } else {
@@ -1075,7 +1083,11 @@ void EntityRelicOrb(Entity* self) {
     case 0:
 #if STAGE != STAGE_ST0
         // If the relic was previously obtained, do not spawn it.
+#ifdef PLATFORM_PSYZ
+        if (*Exclusivos_GetRelic(relicId) & RELIC_FLAG_FOUND) {
+#else
         if (g_Status.relics[relicId] & RELIC_FLAG_FOUND) {
+#endif
             DestroyEntity(self);
             return;
         }
@@ -1537,8 +1549,13 @@ void EntityPersistentItemDrop(Entity* self) {
             return;
         }
 
+#ifdef PLATFORM_PSYZ
+        index = Exclusivos_GetPrize(
+            index, PrizeDrops, index - HEART_DROP_CASTLE_FLAG);
+#else
         index -= HEART_DROP_CASTLE_FLAG;
         index = PrizeDrops[index];
+#endif
         if (index < 128) {
             self->unkB8 = (Entity*)EntityPrizeDrop;
         } else {

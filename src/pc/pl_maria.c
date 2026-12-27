@@ -62,7 +62,12 @@ bool LoadMariaVoices(int fileId, void* dst) {
 // Some scenes give the player a frame of Alucard, as when he finds Dracula.
 // Maria has fewer of them, so she just stands there instead
 int MariaPose(int animSet, int pose) {
+#ifdef ENABLE_SATURN_STAGES
+    int MariaMoves_GetPoseCount(void);
+    const int maria_spr_count = MariaMoves_GetPoseCount();
+#else
     extern const int maria_spr_count;
+#endif
     if (g_PlayableCharacter == PLAYER_MARIA && (u16)animSet == ANIMSET_OVL(16) &&
         pose >= maria_spr_count) {
         return 1;

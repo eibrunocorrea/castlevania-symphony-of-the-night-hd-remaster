@@ -39,17 +39,23 @@ from PIL import Image
 from enemy_sheet import (
     CHARACTERS,
     FIRST_PIECE,
+    MIRROR_X,
+    MIRROR_Y,
     OUTSIDE,
+    find_pieces,
+    join,
     numbers,
     open_source,
     read_character,
     read_drawings,
     read_own,
     read_textures,
+    shrink,
 )
 from sprite_sheet import expand_color
 
 SCALE = 16  # points of the painting per game pixel
+PIECE_MARGIN = 3  # around a piece that is cut out, in points of the game
 REACH = 2  # game pixels that a painting can go beyond a piece of the sprite
 FAR = 5  # game pixels, for "guided"
 GUIDE = 6000  # what one of them costs there, as the square of a color
@@ -86,7 +92,412 @@ MARIA = {
 }
 SHOCK = ((1, 11, 8, 12, 9, 13, 14, 15), (6, 5, 4), (7,), (10,), (2, 3))
 DRACULA_FIRE = (*numbers(1, 7)[::-1], *numbers(9, 15))
+# armour; copper and leather; steel and mail; copper and enamel of the shield
+AXE_KNIGHT = (
+    (*numbers(1, 6), 15),
+    numbers(7, 14),
+    (17, 18, 19, *numbers(28, 31)),
+    numbers(23, 27),
+    (20, 21, 22),
+)
 PAINTINGS = {
+    # bone and steel; green plates; leather and gold; dust; stars
+    "blade-master": {
+        "point": (51, 43),
+        "size": (93, 74),
+        "ramps": (
+            (*numbers(1, 5), 15),
+            (6, 7, 8),
+            numbers(10, 14),
+            (23, 24, 25),
+            numbers(27, 31),
+        ),
+    },
+    # bone, helmet and wood, brass. The long ones, with the arm stretched
+    "bone-halberd": {
+        "point": (47, 44),
+        "size": (78, 68),
+        "ramps": (numbers(1, 7), (11, 8, 9, 10), (13, 12), (14,)),
+        "others": {
+            (16, 17, 18, 19, 20, 21): {
+                "point": (78, 34),
+                "size": (112, 58),
+                "ramps": (numbers(1, 7), (11, 8, 9, 10), (13, 12), (14,)),
+            },
+        },
+    },
+    # bone, wood, shield and wing, eye
+    "winged-guard": {
+        "point": (35, 27),
+        "size": (70, 58),
+        "ramps": ((11, 10, 9, 8, 6, 5, 4, 3, 1), (7,), (13, 12, 14, 2), (15,)),
+    },
+    # copper, blue, steel
+    "corner-guard": {
+        "point": (46, 37),
+        "size": (82, 82),
+        "ramps": (numbers(1, 4), numbers(5, 7), numbers(8, 15)),
+    },
+    # bone, fire and mouth, violet; iron of the ball
+    "bone-pillar": {
+        "point": (27, 33),
+        "size": (48, 64),
+        "ramps": (
+            (15, 1, 2, 3, 4, 5, 6),
+            (7,),
+            (14, 13, 12, 10, 9, 8),
+            (11,),
+            (40, 39, 38, 33, 37, 44, 45, 46, 47, 35, 34),
+        ),
+    },
+    "bone-pillar-fire": {
+        "point": (4, 4),
+        "size": (48, 48),
+        "ramps": (numbers(1, 15),),
+    },
+    # priest: skin and gold, habit; lady: hair, lace, dress; curtain; blades
+    "confessional": {
+        "point": (19, 32),
+        "size": (62, 99),
+        "ramps": (
+            (6, 7, 3, 8, 4, 9, 5),
+            (1, 11, 12, 13, 14, 15),
+            (10,),
+            (18, 19),
+            (17, 22, 23, 25, 24, 26),
+            (27, 28, 29, 30, 31),
+            (57, 58, 59, 60, 61, 62, 63),
+            (50, 51, 52, 53),
+            (33, 43, 44, 45, 46, 47),
+            (39, 40, 37, 41, 42, 36, 38),
+            (65, 75, 76, 77, 78, 79),
+            (73, 69, 71, 72, 74, 68, 70),
+        ),
+    },
+    # 1: leather and gold, blade, red, green. 2: horn, green, steel. 3: gold,
+    # blade, gem. The shield: gold, red, steel. The spears
+    "spectral-sword": {
+        "point": (19, 40),
+        "size": (40, 82),
+        "ramps": (
+            numbers(1, 6),
+            (7, 12, 13, 14, 15),
+            (8,),
+            (11, 10, 9),
+            (53, 52, 51),
+            (55, 54),
+            (56, 57, 58, 59, 60, 61, 62, 63),
+            numbers(66, 70),
+            (65, 71, 76, 77, 78, 79),
+            (74, 72, 73),
+            (113, 114, 115, 116, 117, 118),
+            (119, 120, 121),
+            (122, 123, 124, 125, 126, 127),
+            numbers(129, 132),
+            (136, 138, 139, 140, 141, 142, 143),
+        ),
+    },
+    # steel, wood and leather, bronze, amethyst; then the sword that commands
+    "spectral-sword-2": {
+        "point": (26, 46),
+        "size": (62, 88),
+        "ramps": (
+            (1, 2, 3, 4, 15, 5, 6),
+            (9, 10, 7, 8, 11, 12),
+            (13, 14),
+            numbers(17, 22),
+            (23, 28, 29, 30, 31),
+            (24,),
+            (27, 26, 25),
+        ),
+    },
+    # gold and leather, gem, blade
+    "hunting-girl": {
+        "point": (9, 11),
+        "size": (20, 60),
+        "ramps": (
+            (5, 1, 6, 2, 7, 3, 4),
+            (8,),
+            (15, 9, 10, 11, 12, 13, 14),
+            (21, 17, 22, 18, 23, 19, 20),
+            (24,),
+            (31, 25, 26, 27, 28, 29, 30),
+        ),
+    },
+    # horse, blood, violet, iron; copper, blue, steel; the horse as it leaps
+    "valhalla-knight": {
+        "point": (53, 51),
+        "size": (114, 95),
+        "ramps": (
+            numbers(1, 6),
+            (7, 14),
+            (8, 15),
+            numbers(9, 13),
+            numbers(17, 20),
+            numbers(21, 23),
+            numbers(24, 31),
+            numbers(33, 38),
+            (40,),
+            numbers(41, 45),
+        ),
+    },
+    # bone and steel, green, gold, eye; stars
+    "blade-soldier": {
+        "point": (48, 37),
+        "size": (64, 60),
+        "ramps": (
+            (15, 1, 2, 7, 3, 4, 5, 6),
+            (8, 9, 10),
+            (11, 12, 13),
+            (14,),
+            numbers(27, 31),
+        ),
+    },
+    # horn, black plumage; blue plumage, eye, yellow
+    "crow": {
+        "point": (19, 25),
+        "size": (36, 46),
+        "ramps": (numbers(1, 5), numbers(6, 10), numbers(18, 25), (27,), numbers(28, 31)),
+    },
+    # skin, eye, snakes
+    "medusa-head": {
+        "point": (12, 19),
+        "size": (34, 32),
+        "ramps": (numbers(1, 6), (7,), numbers(8, 11)),
+    },
+    # silk, lacquer, fire, steel. The spear grows up and down
+    "spear-guard": {
+        "point": (60, 64),
+        "size": (120, 126),
+        "ramps": ((1, 2), numbers(3, 7), (8, 9, 10), numbers(11, 15)),
+        "others": {
+            (36, 37, 38): {
+                "point": (18, 24),
+                "size": (40, 136),
+                "ramps": ((1, 2), numbers(3, 7), numbers(11, 15)),
+            },
+            (42, 43, 44, 45): {
+                "point": (16, 124),
+                "size": (34, 152),
+                "ramps": ((1, 2), numbers(3, 7), numbers(11, 15)),
+            },
+        },
+    },
+    # bone, feathers, leather, horn of the bow
+    "bone-archer": {
+        "point": (38, 38),
+        "size": (60, 62),
+        "ramps": (numbers(1, 6), (7, 8), (9, 10, 11), (12, 13, 14)),
+    },
+    # bone and bronze, green stock, braid, velvet, flash
+    "bone-musket": {
+        "point": (48, 36),
+        "size": (70, 56),
+        "ramps": (numbers(1, 6), numbers(7, 9), (10, 15), numbers(11, 14), (50, 52, 53, 54, 63)),
+    },
+    # bone; barrel; embers of its death; the barrel about to burst
+    "skeleton-ape": {
+        "point": (33, 43),
+        "size": (72, 76),
+        "ramps": (
+            numbers(1, 6),
+            numbers(7, 15),
+            numbers(18, 22),
+            (23, 24),
+            numbers(25, 30),
+            numbers(33, 38),
+            numbers(39, 47),
+        ),
+    },
+    # plume and fire, violet steel, gold and velvet, blade, hilt. To the left;
+    # standing; to the right; flame and trails
+    "armor-lord": {
+        "point": (90, 30),
+        "size": (126, 76),
+        "ramps": (
+            (*numbers(1, 2), *numbers(41, 47)),
+            numbers(3, 8),
+            numbers(9, 15),
+            numbers(49, 56),
+            numbers(57, 63),
+        ),
+        "others": {
+            (1, 2, 3, 4, 5, 6, 7, 8, 9, 18, 19, 30, 34, 35): {
+                "point": (42, 62),
+                "size": (86, 106),
+                "ramps": (
+                    (*numbers(1, 2), *numbers(41, 47)),
+                    numbers(3, 8),
+                    numbers(9, 15),
+                    numbers(49, 56),
+                    numbers(57, 63),
+                ),
+            },
+            (16, 17, 28, 29): {
+                "point": (34, 34),
+                "size": (122, 78),
+                "ramps": (
+                    (*numbers(1, 2), *numbers(41, 47)),
+                    numbers(3, 8),
+                    numbers(9, 15),
+                    numbers(49, 56),
+                    numbers(57, 63),
+                ),
+            },
+            (31,): {
+                "point": (12, 28),
+                "size": (24, 56),
+                "ramps": (numbers(74, 79),),
+            },
+            (32,): {
+                "point": (37, 17),
+                "size": (89, 41),
+                "ramps": (numbers(81, 95),),
+            },
+            (33,): {
+                "point": (43, 40),
+                "size": (67, 67),
+                "ramps": (numbers(81, 95),),
+            },
+        },
+    },
+    # plume and embers, gold, armour; ivory and dust; steel. To the left; up;
+    # to the right; the pieces
+    "sword-lord": {
+        "point": (87, 44),
+        "size": (122, 78),
+        "ramps": ((1, 2, 13), numbers(3, 7), numbers(8, 12), numbers(18, 23), numbers(24, 29)),
+        "others": {
+            (9, 10, 14, 15, 25, 26, 27, 28, 30, 31): {
+                "point": (56, 98),
+                "size": (100, 132),
+                "ramps": ((1, 2, 13), numbers(3, 7), numbers(8, 12), numbers(18, 23), numbers(24, 29)),
+            },
+            (11, 12, 13, 16, 17, 18, 19, 20, 21, 22): {
+                "point": (28, 64),
+                "size": (116, 98),
+                "ramps": ((1, 2, 13), numbers(3, 7), numbers(8, 12), numbers(18, 23), numbers(24, 29)),
+            },
+            (29, *numbers(32, 39)): {
+                "point": (28, 64),
+                "size": (64, 98),
+                "ramps": ((1, 2, 13), numbers(3, 7), numbers(8, 12), numbers(18, 23), numbers(24, 29)),
+            },
+        },
+    },
+    # hair, silver, skin, red, gold and white; tail; mouth and teeth; hide and
+    # belly; near feet; far feet; tufts, lit and dark
+    "diplocephalus": {
+        "point": (37, 40),
+        "size": (80, 62),
+        "ramps": (
+            (1, 2),
+            (3, 4, 5, 15),
+            numbers(6, 10),
+            (13,),
+            (14,),
+            numbers(17, 21),
+            (22, 23, *numbers(25, 30)),
+            numbers(33, 39),
+            (40, 41, 47),
+            numbers(42, 46),
+            (*numbers(49, 55), 57, 63),
+            (58, 59, 60),
+            (*numbers(65, 73), 78, 79),
+            numbers(74, 77),
+            (*numbers(81, 86), 88),
+            numbers(90, 93),
+            numbers(97, 104),
+            numbers(113, 120),
+        ),
+    },
+    # roots; canopy of the seed; vines; stone; leaves; red of the bud; then
+    # the flower, whose red walks through five palettes
+    "stone-rose": {
+        "point": (38, 34),
+        "size": (82, 76),
+        "ramps": (
+            numbers(1, 5),
+            (6, 7, 8),
+            numbers(9, 13),
+            (*numbers(17, 21), 26, 27, 28),
+            numbers(22, 25),
+            (29, 30, 31),
+            *((*numbers(k + 1, k + 5), k + 14) for k in range(32, 112, 16)),
+            *(numbers(k + 7, k + 9) for k in range(32, 112, 16)),
+            *(numbers(k + 10, k + 13) for k in range(32, 112, 16)),
+            *((k + 15,) for k in range(32, 112, 16)),
+        ),
+    },
+    # copper; eye; belt of embers; iron ball; steel; far leg
+    "plate-lord": {
+        "point": (19, 20),
+        "size": (42, 46),
+        "ramps": (
+            numbers(1, 9),
+            (10,),
+            numbers(11, 15),
+            numbers(17, 23),
+            numbers(24, 31),
+            numbers(33, 41),
+        ),
+    },
+    # skin and shadow; fur and horns; eye; fire; ember; wave
+    "ctulhu": {
+        "point": (81, 74),
+        "size": (146, 124),
+        "ramps": (
+            (1, *numbers(10, 15)),
+            numbers(2, 7),
+            (9,),
+            numbers(19, 31),
+            numbers(33, 41),
+            numbers(49, 63),
+        ),
+    },
+    # wood, hair
+    "marionette": {
+        "point": (41, 31),
+        "size": (78, 66),
+        "ramps": (numbers(1, 5), numbers(6, 9)),
+    },
+    # cherry wood; rose; glass; green; grey chair; cushion
+    "ouija-table": {
+        "point": (17, 18),
+        "size": (34, 38),
+        "ramps": (
+            numbers(1, 9),
+            (21, 22, 23),
+            (17, 24, 25, 29, 30, 31),
+            (26, 27, 28),
+            numbers(33, 38),
+            (41, 42, 44),
+        ),
+    },
+    # bone, fire
+    "ghost": {
+        "point": (13, 15),
+        "size": (30, 28),
+        "ramps": (numbers(1, 7), numbers(11, 15)),
+    },
+    # wood, green, brass, bone
+    "skelerang": {
+        "point": (28, 65),
+        "size": (68, 93),
+        "ramps": (numbers(1, 4), (5, 6), (7,), numbers(8, 15)),
+    },
+    # black, skin and fur, green, blue, pewter
+    "flea-man": {
+        "point": (11, 15),
+        "size": (24, 31),
+        "ramps": (
+            (1,),
+            (2, 3, 4, 5),
+            (6, 7, 8, 9, 10),
+            (11, 12, 13),
+            (14, 15),
+        ),
+    },
     # bone and its violet shade, green enamel, gold, the eye
     "slinger": {
         "point": (24, 32),
@@ -412,6 +823,8 @@ PAINTINGS = {
                 "size": (72, 82),
                 "ramps": ((1,), numbers(12, 15)),
             },
+            # what she has from the Saturn: her hair goes up when she dives
+            numbers(124, 144): {"point": (36, 62), "size": (72, 92)},
         },
     },
     # what she calls, all in one folder. Nothing changes their colors.
@@ -477,9 +890,58 @@ PAINTINGS = {
     "axe-knight": {
         "point": (34, 48),
         "size": (70, 84),
-        "ramps": (numbers(1, 15), numbers(17, 31)),
-        "borrowed": (("axe-knight", False, (0, 0), {1: 24}),),
+        "ramps": AXE_KNIGHT,
+        # without them, the green next to the steel is steel in the blue one
+        "regions": (50, 100, 150, 200, 250),
         "others": {
+            # the shield: steel and copper, enamel
+            (*numbers(1, 15), *numbers(20, 23)): {
+                "point": (34, 48),
+                "size": (70, 84),
+                "ramps": AXE_KNIGHT,
+            },
+            (16, 17, 18, 19): {
+                "point": (44, 50),
+                "size": (82, 86),
+                "ramps": AXE_KNIGHT,
+            },
+            # the last blow, of the blue one alone
+            (39, 40, 41, 42): {
+                "point": (44, 50),
+                "size": (82, 86),
+                "ramps": AXE_KNIGHT,
+            },
+            (47,): {
+                "point": (34, 48),
+                "size": (70, 84),
+                "ramps": (numbers(17, 31),),
+            },
+        },
+    },
+    "axe-knight-blue": {
+        "point": (34, 48),
+        "size": (70, 84),
+        "ramps": AXE_KNIGHT,
+        # without them, the green next to the steel is steel in the blue one
+        "regions": (50, 100, 150, 200, 250),
+        "others": {
+            # the shield: steel and copper, enamel
+            (*numbers(1, 15), *numbers(20, 23)): {
+                "point": (34, 48),
+                "size": (70, 84),
+                "ramps": AXE_KNIGHT,
+            },
+            (16, 17, 18, 19): {
+                "point": (44, 50),
+                "size": (82, 86),
+                "ramps": AXE_KNIGHT,
+            },
+            # the last blow, of the blue one alone
+            (39, 40, 41, 42): {
+                "point": (44, 50),
+                "size": (82, 86),
+                "ramps": AXE_KNIGHT,
+            },
             (47,): {
                 "point": (34, 48),
                 "size": (70, 84),
@@ -550,8 +1012,11 @@ PAINTINGS = {
     "blade-gurkha-hammer": {
         "point": (15, 24),
         "size": (32, 46),
-        # the sword and the kukri
-        "others": {(19, 20): {"point": (10, 37), "size": (24, 63)}},
+        "others": {
+            # the hammer; the sword and the kukri
+            (18,): {"point": (18, 73), "size": (37, 93)},
+            (19, 20): {"point": (10, 37), "size": (24, 63)},
+        },
         # plates, gold and grey steel; then plates and gold of the far side;
         # then steel and gold of the weapons
         "ramps": (
@@ -821,6 +1286,75 @@ def find_ramps(points, point, size, ramps):
     ]
 
 
+def find_best(name):
+    """For each piece of find_pieces, where it is most in sight: how much of it
+    is, the pose, what goes with it there, and its box in texture order."""
+    character = CHARACTERS[name]
+    bank, graphics = character["banks"][0], character["graphics"]
+    overlay, index = bank.split(":")
+    source = open_source(overlay)
+    number, unk5a = (
+        graphics[bank] if isinstance(graphics, dict) else graphics
+    )
+    texture, poses = source.texture(number), source.bank(int(index))
+    best = {}
+    for pose in character["poses"]:
+        alone = [set(join([p], texture, unk5a)[0]) for p in poses[pose]]
+        seen, hidden = [], set()
+        for points in alone:  # the first one is on top
+            seen.append(points - hidden)
+            hidden |= points
+        for i, piece in enumerate(poses[pose]):
+            part = len(seen[i]) / max(len(alone[i]), 1)
+            if part > best.get(piece[6:11], (0,))[0]:
+                best[piece[6:11]] = part, pose, seen, i, piece
+    return [best[piece] for piece in find_pieces(poses)]
+
+
+def cut_piece(picture, point, seen, i, piece):
+    """The piece as the VRAM has it, out of the painting of a pose, with a
+    margin around: all that is closer to it than to the others."""
+    far = []
+    for points in seen:
+        at = np.ones([n // SCALE for n in picture.shape[:2]], np.uint8)
+        for x, y in points:
+            at[y + point[1], x + point[0]] = 0
+        out = cv2.distanceTransform(at, cv2.DIST_L2, 5)
+        out = out if points else np.full(at.shape, 1e6, np.float32)
+        far.append(cv2.resize(out, None, fx=SCALE, fy=SCALE))
+    mine = (np.argmin(far, 0) == i) & (far[i] < PIECE_MARGIN)
+    x, y, width, height = shrink(piece)
+    flags, left, top, right, below = piece[0], *piece[7:11]
+    # from the corner of the piece in the VRAM, without the edges it hides
+    from_x = x - bool(flags & 0x10) if not flags & MIRROR_X else (
+        x + width + bool(flags & 0x10) - (right - left)
+    )
+    from_y = y - bool(flags & 0x20) if not flags & MIRROR_Y else (
+        y + height + bool(flags & 0x20) - (below - top)
+    )
+    size = right - left + 2 * PIECE_MARGIN, below - top + 2 * PIECE_MARGIN
+    result = np.zeros((size[1] * SCALE, size[0] * SCALE, 4), np.uint8)
+    start = [
+        (n + p - PIECE_MARGIN) * SCALE
+        for n, p in zip((from_x, from_y), point)
+    ]
+    masked = picture * mine[..., None]
+    lows = [max(-n, 0) for n in start]
+    ends = [
+        min(n * SCALE, whole - s)
+        for n, whole, s in zip(size, masked.shape[1::-1], start)
+    ]
+    result[lows[1] : ends[1], lows[0] : ends[0]] = masked[
+        start[1] + lows[1] : start[1] + ends[1],
+        start[0] + lows[0] : start[0] + ends[0],
+    ]
+    if flags & MIRROR_X:
+        result = result[:, ::-1]
+    if flags & MIRROR_Y:
+        result = result[::-1]
+    return result
+
+
 def make_map(
     picture, region, ramps, regions, palette, near, silver=None, far=None
 ):
@@ -1031,9 +1565,37 @@ def pack(name, source, output, only, cut):
             output, f"{pose:03d}", picture, numbers, box, point, own | ring
         )
         done.append((str(pose), own, point, picture))
-    for piece in read_textures(name):
+    best = find_best(name) if character.get("pieces") is True else []
+    for piece in read_textures(name) if len(files) == len(poses) else ():
         i = int(piece["sprite"]) - FIRST_PIECE
         number = character.get("pieces")
+        if number is True:
+            _, pose, *rest = best[i]
+            file, (x, y) = files[pose]
+            file, mirrored, point, size = found[file]
+            picture = open_painting(file, tuple(n * SCALE for n in size))
+            picture = cut_piece(
+                picture[:, ::-1] if mirrored else picture,
+                (point[0] + x, point[1] + y),
+                *rest,
+            )
+            # or painted alone, where something always covers it
+            alone = source / f"peca-{i:02d}.png"
+            if alone.exists():
+                picture = open_painting(alone, picture.shape[1::-1])
+            numbers = make_map(
+                picture, None, painting["ramps"], None, base, [piece["row"]]
+            )
+            sprites[piece["sprite"]] = save(
+                output,
+                f"piece-{i}",
+                picture,
+                numbers,
+                find_box(picture[..., 3]),
+                (PIECE_MARGIN, PIECE_MARGIN),
+                {},
+            )
+            continue
         if i < 0 or number not in found:
             continue
         point, size, ramps = canvas_of(painting, number)
@@ -1069,7 +1631,7 @@ def pack(name, source, output, only, cut):
             rope[-1]["ring"] = ring
     data = {
         "version": 2,
-        "banks": character["banks"],
+        "banks": (*character["banks"], *character.get("same", ())),
         "palette": painting.get("palette", character["palette"]),
         "palettes": character["palettes"],
         "colors": colors,

@@ -17,7 +17,8 @@ layout(set = 3, binding = 0) uniform Draw {
     float cornerU; // of the sprite in the picture, in game pixels
     float cornerV;
     int erased; // the game took points away from the sprite
-    int partly; // only the colors with the STP bit are transparent
+    int partly; // only the colors with the STP bit are transparent. In mode 6
+                // they have it in alpha
     int wraps;  // the picture goes on where it ends
     int unused2;
     // Mode 1: dark and light tone of the lining, then of the outside. Mode 2:
@@ -466,6 +467,16 @@ void main() {
         }
     }
 
+    if (pass == 2) { // a painting that the game takes from the screen
+        if (c.a < 0.5) {
+            discard;
+        }
+        result = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    if (mode == 6 && partly != 0) {
+        stpPart = step(0.5, texture(picture, uv).a);
+    }
     c *= 1.0 - tintFade.a;
     if (abr == 0) {
         result = c * 0.5;

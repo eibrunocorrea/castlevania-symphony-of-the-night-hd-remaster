@@ -379,6 +379,20 @@ enum AudioCommand {
         file_number: u8,
         #[arg(long, default_value_t = 0)]
         channel: u8,
+        /// of the names in xa_config.h
+        #[arg(long, default_value = "SATURN_XA")]
+        prefix: String,
+    },
+    /// the effects of a stage as samples, for the port
+    RenderSfx {
+        /// folder with 0.BIN and SD
+        disc: PathBuf,
+        /// sound bank of the stage, like SD_TEI.CRT
+        bank: String,
+        output: PathBuf,
+        /// the ones that the PS1 has too, to compare them
+        #[arg(long)]
+        shared: bool,
     },
 }
 
@@ -447,12 +461,14 @@ fn run(cli: Cli) -> saturn_assets::Result<()> {
             output_dir,
             file_number,
             channel,
+            prefix,
         }) => {
             let manifest = saturn_assets::xa::export_saturn_stereo(
                 &source_path,
                 &output_dir,
                 file_number,
                 channel,
+                &prefix,
             )?;
             println!(
                 "{} XA sectors, loop sector {} -> {}",
@@ -460,6 +476,14 @@ fn run(cli: Cli) -> saturn_assets::Result<()> {
                 manifest.loop_sector,
                 output_dir.display()
             );
+        }
+        Command::Audio(AudioCommand::RenderSfx {
+            disc,
+            bank,
+            output,
+            shared,
+        }) => {
+            saturn_assets::sfx::export(&disc, &bank, shared, &output)?;
         }
         Command::Crt(CrtCommand::Extract {
             game_path,

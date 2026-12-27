@@ -76,7 +76,7 @@ void func_pspeu_09251658(s32 unused, s32 arg1, s32 arg2) {
     D_pspeu_09295E08 = arg2;
 }
 
-void MarSetSfx(s32 arg0);
+static void MarSetSfx(s32 arg0);
 
 void func_pspeu_09251698(s32 subweaponIndex, s32 arg1, s32 arg2, s32 sfxId) {
     func_pspeu_09251600(subweaponIndex);
@@ -86,7 +86,7 @@ void func_pspeu_09251698(s32 subweaponIndex, s32 arg1, s32 arg2, s32 sfxId) {
     MarSetSfx(sfxId);
 }
 
-void func_pspeu_09251A28(s32 arg0, s32 arg1);
+static void func_pspeu_09251A28(s32 arg0, s32 arg1);
 void func_pspeu_09251700(s32 arg0, s32 arg1, s32 arg2) {
     func_pspeu_09251A28(arg0, 0);
     think_step = arg1;
@@ -304,11 +304,17 @@ s16 func_pspeu_09251EB0(void) {
 }
 
 static s32 func_pspeu_092521A8(void) {
+#ifdef FIX_UB
+    // what is asked for is what is left from the last call
+    return D_pspeu_09295E18 == 0 ? func_pspeu_09251C18()
+                                 : func_pspeu_09251EB0();
+#else
     if (D_pspeu_09295E18 == 0) {
         func_pspeu_09251C18();
         return;
     }
     func_pspeu_09251EB0();
+#endif
 }
 
 void func_pspeu_092521E8(void) {

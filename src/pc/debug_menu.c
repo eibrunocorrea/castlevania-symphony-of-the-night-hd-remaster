@@ -18,6 +18,7 @@
 #include <psyz/input.h>
 #include "roomart.h"
 #include "effectart.h"
+#include "wideshot.h"
 #include "spriteart.h"
 #include "view3d.h"
 #include <psyz/log.h>
@@ -125,14 +126,14 @@ static void LearnAllSpells(void) {
 static void GiveAllItems99(void) {
     int i;
 
-    for (i = 1; i < LEN(g_Status.equipHandCount); i++) {
-        g_Status.equipHandCount[i] = 99;
+    for (i = 1; i < HAND_SLOTS; i++) {
+        g_Status.equipHandCount[HAND_ITEM_OF_SLOT(i)] = 99;
     }
-    for (i = 1; i < LEN(g_Status.equipBodyCount); i++) {
+    for (i = 1; i < BODY_SLOTS; i++) {
         g_Status.equipBodyCount[i] = 99;
     }
     for (i = 0; i < LEN(g_Status.equipHandOrder); i++) {
-        g_Status.equipHandOrder[i] = (u8)i;
+        g_Status.equipHandOrder[i] = HAND_ITEM_OF_SLOT(i);
     }
     for (i = 0; i < LEN(g_Status.equipBodyOrder); i++) {
         g_Status.equipBodyOrder[i] = (u8)i;
@@ -329,12 +330,16 @@ static void DrawPanel(void) {
                 g_Status.relics[i] = RELIC_FLAG_FOUND;
             }
             g_Status.relics[RELIC_GAS_CLOUD] = RELIC_FLAG_FOUND;
+            if (g_Exclusivos) {
+                g_Status.godspeed = RELIC_FLAG_FOUND | RELIC_FLAG_ACTIVE;
+            }
         }
         igSameLine(0.0f, -1.0f);
         if (igButton("None", zero)) {
             for (i = 0; i < NUM_RELICS; i++) {
                 g_Status.relics[i] = 0;
             }
+            g_Status.godspeed = 0;
         }
         for (i = 0; i < NUM_RELICS; i++) {
             bool owned = g_Status.relics[i] != 0;
@@ -343,6 +348,13 @@ static void DrawPanel(void) {
                             ? RELIC_FLAG_FOUND
                             : (RELIC_FLAG_FOUND | RELIC_FLAG_ACTIVE);
                 g_Status.relics[i] = owned ? on : 0;
+            }
+        }
+        if (g_Exclusivos) {
+            bool owned = g_Status.godspeed != 0;
+            if (igCheckbox("God Speed Shoes (Saturn)", &owned)) {
+                g_Status.godspeed =
+                    owned ? RELIC_FLAG_FOUND | RELIC_FLAG_ACTIVE : 0;
             }
         }
     }
@@ -405,6 +417,7 @@ static void OnInit(SDL_Window* window, SDL_GPUDevice* device) {
     RoomArt_Init(device);
     SpriteArt_Init(device);
     EffectArt_Init(device);
+    WideShot_Init(device);
     igCreateContext(NULL);
     ImGui_ImplSDL3_InitForSDLGPU(window);
     info.Device = device;
@@ -537,6 +550,7 @@ static void OnFrame(void) {
     ApplyMix();
     SpriteArt_OnFrame();
     EffectArt_OnFrame();
+    RoomArt_OnFrame();
     // Apply the test loadout as soon as the game has initialized g_Status, so
     // that nobody has to open a menu before testing something. The game re-runs its own init whenever it starts a run,
     // so this stays armed instead of firing once: any time the stats come back
@@ -602,6 +616,7 @@ static void OnDestroy(void) {
     View3D_Destroy();
     RoomArt_Destroy();
     EffectArt_Destroy();
+    WideShot_Destroy();
     SpriteArt_Destroy();
     if (!s_ready) {
         return;

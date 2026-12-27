@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "maria.h"
+#ifdef ENABLE_SATURN_STAGES
+#include "../pc/exclusivos/maria_moves.h"
+#endif
 
 #include "../get_lang.h"
 
@@ -170,6 +173,9 @@ void MarInit(s16 initParam) {
     *spriteptr = (SpriteParts*)wpn_dragon_spr; // ANIMSET_WPN_DRAGON
     spriteptr++;
     *spriteptr = (SpriteParts*)wpn_doll_spr; // ANIMSET_WPN_DOLL
+#ifdef ENABLE_SATURN_STAGES
+    MariaMoves_Init();
+#endif
     for (e = &g_Entities[E_AFTERIMAGE_1], i = 0; i < 3; i++, e++) {
         DestroyEntity(e);
         e->animSet = ANIMSET_PL_MARIA;
@@ -616,6 +622,9 @@ void MarMain(void) {
     check_input_combo:
         CheckBladeDashInput();
         CheckHighJumpInput();
+#ifdef ENABLE_SATURN_STAGES
+        MariaMoves_Update();
+#endif
     }
     g_Player.prev_step = PLAYER.step;
     g_Player.prev_step_s = PLAYER.step_s;
@@ -674,6 +683,14 @@ void MarMain(void) {
     case PL_S_BLADEDASH:
         MarStepBladeDash();
         break;
+#ifdef ENABLE_SATURN_STAGES
+    case PL_S_KICK:
+        MariaMoves_StepKick();
+        break;
+    case PL_S_DIVE_KICK:
+        MariaMoves_StepDive();
+        break;
+#endif
     case PL_S_INIT:
         MarStepTeleport();
         break;
@@ -735,6 +752,17 @@ void MarMain(void) {
         break;
     case PL_S_BLADEDASH:
         break;
+#ifdef ENABLE_SATURN_STAGES
+    case PL_S_KICK:
+        newStatus = NO_AFTERIMAGE;
+        if (MariaMoves_IsKickLow()) {
+            newStatus |= PLAYER_STATUS_CROUCH;
+        }
+        break;
+    case PL_S_DIVE_KICK:
+        newStatus = PLAYER_STATUS_UNK2000;
+        break;
+#endif
     case PL_S_INIT:
         newStatus = NO_AFTERIMAGE;
         MarSetInvincibilityFrames(1, 16);

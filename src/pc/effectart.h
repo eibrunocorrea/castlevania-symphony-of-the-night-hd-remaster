@@ -46,7 +46,8 @@ void EffectArt_KeepMesh(const Primitive* first, const s32 (*points)[2],
 // or -1 if there is no place. box and uv are left, top, right and bottom, in
 // points of the game and in fractions; fade is how much of it is gone.
 bool EffectArt_IsReady(void);
-// The same for the title and what comes before the game, for screenart.c
+// The same for the title, what comes before the game, the text after the
+// prologue and the end of the game, for screenart.c
 bool EffectArt_IsReadyForScreens(void);
 // For two figures with that many pieces, if both have to be there or none
 bool EffectArt_HasRoom(int pieces);
@@ -56,6 +57,8 @@ bool EffectArt_AddPicture(
     const float tint[3], float fade);
 // Returns what else can be put right after, as if it was a place of the table.
 OT_TYPE* EffectArt_End(OT_TYPE* ot, int first, bool isKept);
+// The 16 colors that the game draws now with that palette
+const u16* EffectArt_GetColors(unsigned clut);
 // For the tests: the palette of the "psx" pictures of the body, or zero for the
 // normal one
 unsigned EffectArt_GetLabPalette(void);

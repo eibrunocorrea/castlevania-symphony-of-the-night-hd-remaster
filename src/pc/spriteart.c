@@ -45,6 +45,13 @@
 // "ric:16" to "ric:19" are the ones that Richter brings when he is the player,
 // also in the prologue, and "maria:16" to "maria:22" the ones of Maria. The
 // game keeps them where Alucard has his weapons.
+// "servant3:20" is the bank of the familiar of the program tt_003, in any stage
+// and only while Alucard has that one with him.
+// "sat15:060F43C4" is a bank of the disc of the Saturn, with its address in
+// that stage; the others are "sat16", "rsat15" and "rsat16". The points are the
+// ones of that console, and so are the colors and the offsets of the palettes.
+// Neither "palette" nor "palettes" is needed: the map takes whatever colors
+// there are. A painting without a map is only for the colors of "0", if given.
 // "mirror" is for a painting that faces the other way. Nothing of it is shown
 // until all that is required is there. Only what the stage needs is kept in
 // memory.
@@ -82,6 +89,11 @@
 // the game has lying in the VRAM is painted lying too. Of these, some can be
 // "light".
 //
+// "sheet":84 is for what the bank of a stage shows with other pictures: the
+// same poses, from the page that unk5A says. True Olrox is 0x50, and the bones
+// that he leaves 0x54. A bank can have one of these besides the one without it,
+// which is for all the others.
+//
 // A bank of Richter can have more. With a sprite in each pose, "38+" is what
 // goes over him while he has the whip out: its handle. "ring":[26.5,-6] is then
 // where the whip comes out of it, from the point of the entity, when he looks
@@ -105,6 +117,7 @@
 #include "art_json.h"
 #include "art_texture.h"
 #include "effectart.h"
+#include "exclusivos/exclusivos.h"
 #include "pc.h"
 #define SPRITEART_DRAW_IMPLEMENTATION
 #include "spriteart_draw.h"
@@ -116,7 +129,10 @@
 #define TRAIL_COUNT 6 // MaxAfterImages
 #define PIECE_COLUMNS 6
 #define PIECE_COUNT 36 // of the statue, in EntityPlayerDissolves
-#define QUAD_COUNT (ACTOR_COUNT + PIECE_COUNT)
+#define DOUBLE ACTOR_COUNT // the Doppelganger, and what he leaves behind
+#define DRAWN_COUNT (DOUBLE + 4)
+#define DOUBLE_DRAW 8 // the g_PlayerDraw of the first one
+#define QUAD_COUNT (DRAWN_COUNT + 2 * PIECE_COUNT)
 #define STONE_FIRST 0xA6
 #define STONE_LAST 0xA8
 #define MAX_SCALE 6 // more than that does not show
@@ -125,13 +141,27 @@
 #define MANIFEST_LIMIT (1u << 20)
 #define MAX_FRAMES 1024
 #define MAX_DIMENSION 4096
+#define MAX_COLUMNS 256 // of the game, in the painting of a body
 #define PAL_MIST 0x10F
+#define PAL_DOUBLE 0x200 // and the one with a red outline
+#define PAL_DOUBLE_MIST 0x20D
+#define PAL_DOUBLE_WAVES 0x20F // of him too, as he becomes mist
+#define TURNED (ENTITY_SCALEX | ENTITY_SCALEY | ENTITY_ROTATE)
+
+// What a painting has at the bottom, from its corner and in points of the
+// game: where a body stands.
+typedef struct {
+    float top, bottom;   // of all of it
+    float feet[2][2];    // from and to, the one to the left first
+    int footCount;       // zero if it has nothing
+} Stance;
 
 typedef struct {
     char* name;
     float scale[2];
     bool sharp, psx;
     int w, h, storedW, storedH;
+    Stance stance;
     bool hasCape;
     SDL_GPUTexture *texture, *cape;
 } Picture;
@@ -157,10 +187,17 @@ typedef struct {
     u32 entered;
 } SpriteAge;
 
+// How the feet of the player go where the floor is. From his point.
+typedef struct {
+    SpriteBend bend;
+    unsigned pose; // one plus it, or zero if this is not known
+} Posture;
+
 typedef struct {
     Step step;
     unsigned age, pose;
     bool isNew;
+    Posture posture;
 } Trail;
 
 // a sprite of the VRAM that the game has the copy of
@@ -189,11 +226,16 @@ static char manifest[1024], problem[200];
 static Drawing drawings[DRAWING_COUNT];
 static Picture** pictures;
 static unsigned pictureCount;
-static SpriteAge ages[ACTOR_COUNT];
+static SpriteAge ages[DRAWN_COUNT];
 static u32 lastTick;
+static unsigned shapesFrame; // as SpriteArt_OnFrame counts
 static Trail trails[TRAIL_COUNT];
 static int trailShown[ACTOR_COUNT];
-static Copy copies[SPRITEART_STATUE + 1];
+static float floorTicks; // of the game, since the frame before
+static float standing; // how long he has been on the floor: 1 is for good
+static Posture posture;
+static float bodyCorner[2]; // of the sprite of Alucard, from his point
+static Copy copies[SPRITEART_DOUBLE_STATUE + 1];
 static Packet packets[2][QUAD_COUNT];
 static SpriteDrawQuad quads[2][QUAD_COUNT];
 static const POLY_GT4* originals[2][QUAD_COUNT];
@@ -206,6 +248,7 @@ static void UpdateShapes(void);
 static void ObserveShapes(void);
 static void DestroyShapes(void);
 static void ForgetWhole(void);
+static void Retire(SDL_GPUTexture** texture);
 static void KeepWholeErased(int which, const void* copy);
 static const EffectView* ViewShapes(unsigned page, unsigned clut);
 
@@ -453,6 +496,62 @@ static SDL_GPUTexture* Upload(const u8* from, const Picture* p,
     return texture;
 }
 
+#define FOOT_HEIGHT 4 // from the lowest point
+#define GROUND 24     // from the point of the player
+#define ANKLE 4       // from the ground
+#define FOOT_WIDTH 12
+#define POINT_WIDTH 1.25f // how wide a point of the game looks, by its height
+#define LOW_HAND 8 // from the point of the player
+
+// premultiplied or not, w by h
+static void ReadStance(Stance* s, const u8* rgba, int w, int h,
+                       const float scale[2]) {
+    const int columns = SDL_min(w / scale[0], MAX_COLUMNS);
+    const int step = SDL_max(scale[0] / 4, 1);
+    int bottom[MAX_COLUMNS], lowest = 0, top = h, from = -1, to = -1;
+
+    *s = (Stance){0};
+    for (int i = 0; i < columns; i++) {
+        bottom[i] = 0;
+        for (int x = i * scale[0]; x < (int)((i + 1) * scale[0]); x += step) {
+            const u8* alpha = rgba + x * 4 + 3;
+            int y = h;
+
+            while (y > bottom[i] && alpha[(size_t)(y - 1) * w * 4] < 128) {
+                y--;
+            }
+            bottom[i] = SDL_max(bottom[i], y);
+            y = 0;
+            while (y < top && alpha[(size_t)y * w * 4] < 128) {
+                y++;
+            }
+            top = SDL_min(top, y);
+        }
+        lowest = SDL_max(lowest, bottom[i]);
+    }
+    for (int i = 0; i <= columns; i++) {
+        const bool isLow =
+            i < columns && bottom[i] >= lowest - FOOT_HEIGHT * scale[1];
+
+        if (isLow) {
+            from = from < 0 ? i : from;
+            to = i + 1;
+        } else if (from >= 0 && (i == columns || i - to >= 2)) {
+            // the first one and the last one, if they are more than a corner
+            if (to - from > 1) {
+                const int foot = SDL_min(s->footCount, 1);
+
+                s->feet[foot][0] = from;
+                s->feet[foot][1] = to;
+                s->footCount = foot + 1;
+            }
+            from = -1;
+        }
+    }
+    s->top = top / scale[1];
+    s->bottom = lowest / scale[1];
+}
+
 static void LoadPicture(Picture* p) {
     SDL_Surface *image, *cape = NULL;
     char path[1024];
@@ -464,6 +563,7 @@ static void LoadPicture(Picture* p) {
         SDL_DestroySurface(image);
         return;
     }
+    ReadStance(&p->stance, image->pixels, p->w, p->h, p->scale);
     if (p->hasCape) {
         GetPath(path, p->name, ".cape.png");
         cape = Art_ReadPicture(path, false);
@@ -830,6 +930,321 @@ static void ReadNext(s16* const* poses, Step* step) {
     }
 }
 
+// Who has just come to the floor takes some frames to stand on it as it is.
+static void ObserveFloor(void) {
+    static int isFlat = -1; // to compare
+    const u32 ticks = g_GameTimer - lastTick;
+
+    posture.pose = 0; // until he is drawn
+    floorTicks = SDL_min(ticks, 4);
+    if (isFlat < 0) {
+        isFlat = getenv("SOTN_SPRITES_FLAT") != NULL;
+    }
+    if (isFlat || !(g_Player.vram_flag & TOUCHING_GROUND) ||
+        (g_Player.status &
+         (PLAYER_STATUS_TRANSFORM | PLAYER_STATUS_AXEARMOR))) {
+        standing = 0;
+    } else if (ticks) {
+        standing = SDL_min(standing + 0.25f * SDL_min(ticks, 4), 1);
+    }
+}
+
+// How far down the floor is there, from where the player has it: only as much
+// as a slope can take it. False if there is a wall or a hole.
+static bool GetFloor(float x, int* down, bool* isSlope) {
+    const int reach = SDL_fabsf(x) + 3;
+    const int atX = PLAYER.posX.i.hi + (int)SDL_floorf(x);
+    const int atY = PLAYER.posY.i.hi + GROUND + 1;
+    Collider col;
+
+    for (int i = -reach; i <= reach; i++) {
+        g_api.CheckCollision(atX, atY + i, &col, 0);
+        if (col.effects & EFFECT_SOLID) {
+            *down = i;
+            *isSlope = (col.effects & EFFECT_UNK_8000) != 0;
+            return i > -reach;
+        }
+    }
+    return false;
+}
+
+// For both edges of a foot, from the floor under the player. They stay level
+// where nothing says how they should be.
+static void GetFloors(const float foot[2], int here, bool isOnSlope,
+                      float down[2]) {
+    int at[2];
+    bool isSlope[2], isKnown[2];
+
+    for (int i = 0; i < 2; i++) {
+        isKnown[i] = GetFloor(foot[i] - i, &at[i], &isSlope[i]) &&
+                     (isOnSlope || isSlope[i]);
+        down[i] = isKnown[i] ? at[i] - here : 0;
+    }
+    if (isKnown[0] != isKnown[1]) {
+        down[isKnown[0]] = down[!isKnown[0]];
+    }
+}
+
+// What the legs of who stands on a slope can take, by their length
+#define LEG_LONGER 1.15f
+#define LEG_SHORTER 0.7f
+#define FOOT_TURN 0.25f // of what the floor does: more would make it longer
+#define FEET_CLOSER 0.5f // how near they can come, by how far they are
+#define MOST_DROP 3      // points, of all of him
+
+typedef struct {
+    float edges[2], middle;
+    float down, turn; // where the floor has it
+    float length;     // of its leg, upright
+} Foot;
+
+static float GetLength(float x, float y) {
+    x *= POINT_WIDTH; // as it looks
+    return SDL_sqrtf(x * x + y * y);
+}
+
+// How far down the ankle of a leg of that length is, that far to the side
+static float GetReach(float length, float x) {
+    x *= POINT_WIDTH;
+    return length > SDL_fabsf(x) ? SDL_sqrtf(length * length - x * x) : 0;
+}
+
+// Puts the feet nearer to each other, or as they are if near is 1. Says if the
+// legs can take what the floor asks from them there.
+static bool PlaceFeet(Foot* feet, int count, float near, float leg, int here,
+                      bool isOnSlope) {
+    bool isGood = true;
+
+    for (int i = 0; i < count; i++) {
+        Foot* f = &feet[i];
+        const float move = f->middle * (near - 1);
+        const float edges[2] = {f->edges[0] + move, f->edges[1] + move};
+        float down[2], length;
+
+        GetFloors(edges, here, isOnSlope, down);
+        f->down = (down[0] + down[1]) / 2;
+        f->turn = (down[1] - down[0]) / (edges[1] - edges[0]);
+        length = GetLength(f->middle * near, leg + f->down);
+        isGood &= length <= f->length * LEG_LONGER &&
+                  length >= f->length * LEG_SHORTER;
+    }
+    return isGood;
+}
+
+static float GoTo(float now, float to, float step) {
+    return SDL_clamp(to, now - step, now + step);
+}
+
+// The legs of the player go where the floor is, only in the picture: the game
+// has him upright on one point of it. As on any stairs, he puts his feet nearer
+// to each other, and bends the leg that is higher: the lower one is not much
+// longer than it was. The body, not an arm or a coat, says where the feet are.
+// left, top: of the picture, from the point of the player.
+// hand: where he has the handle of the whip, or NULL.
+static void SetPosture(const Stance* s, float left, float width, float top,
+                       bool flip, unsigned pose, const float* hand) {
+    static float near = 1, drop;
+    SpriteBend* b = &posture.bend;
+    // the feet of who is in the air are not to follow anything
+    const float height = GROUND - top - s->top;
+    const float crouch = SDL_clamp((42 - height) / 5, 0.0f, 1.0f);
+    // a knee that is on the ground would lean as much as the slope
+    const float strength =
+        standing * (1 - 0.4f * crouch) *
+        SDL_clamp((top + s->bottom - (GROUND - 10)) / 10, 0.0f, 1.0f);
+    int count = s->footCount, here;
+    Foot feet[2];
+    float leg, nearest = FEET_CLOSER, to = 1, lack = 0, over = -GROUND;
+    float far = 15; // from the feet, where nothing moves
+    // the side of an arm that is as low as the feet, or none
+    const int arm = hand && hand[1] > LOW_HAND ? (hand[0] > 0) != flip : -1;
+    bool isOnSlope;
+
+    posture = (Posture){.pose = pose + 1};
+    if (!strength || !count || height <= 8 ||
+        !GetFloor(0, &here, &isOnSlope)) {
+        near = 1;
+        drop = 0;
+        return;
+    }
+    for (int i = 0; i < count; i++) {
+        Foot* f = &feet[flip ? count - 1 - i : i];
+
+        f->edges[0] = left + (flip ? width - s->feet[i][1] : s->feet[i][0]);
+        f->edges[1] = left + (flip ? width - s->feet[i][0] : s->feet[i][1]);
+    }
+    if (count == 1 && feet[0].edges[1] - feet[0].edges[0] > FOOT_WIDTH * 1.5f) {
+        // both of them, with a cape, a hand or a knee between them
+        count = 2;
+        far = height < 40 ? 8 : 15; // the arm of who crouches is that low
+        feet[1].edges[1] = feet[0].edges[1];
+        feet[1].edges[0] = feet[0].edges[1] - FOOT_WIDTH;
+        feet[0].edges[1] = feet[0].edges[0] + FOOT_WIDTH;
+    }
+    b->ankle = GROUND - ANKLE;
+    // the legs of who is crouching are short, and more of him has to give
+    b->waist = GROUND - SDL_min(28, height * (0.53f + 0.22f * crouch));
+    leg = b->ankle - b->waist;
+    for (int i = 0; i < count; i++) {
+        feet[i].middle = (feet[i].edges[0] + feet[i].edges[1]) / 2;
+        feet[i].length = GetLength(feet[i].middle, leg);
+    }
+    if (count == 2) { // one does not go over the other
+        nearest = SDL_max(
+            nearest, 1 - (feet[1].edges[0] - feet[0].edges[1] - 1) /
+                             (feet[1].middle - feet[0].middle));
+        nearest = SDL_min(nearest, 1);
+    }
+    while (!PlaceFeet(feet, count, to, leg, here, isOnSlope) && to > nearest) {
+        to = SDL_max(to - 1 / 16.0f, nearest);
+    }
+    near = SDL_max(GoTo(near, to, 0.1f * floorTicks), nearest);
+    PlaceFeet(feet, count, 1 + (near - 1) * strength, leg, here, isOnSlope);
+    if (!feet[0].down && !feet[0].turn && !feet[count - 1].down &&
+        !feet[count - 1].turn && near == 1 && !drop) {
+        return;
+    }
+    for (int i = 0; i < count; i++) {
+        const float x = feet[i].middle * (1 + (near - 1) * strength);
+
+        lack = SDL_max(lack, leg + feet[i].down -
+                                 GetReach(feet[i].length * LEG_LONGER, x));
+        over = SDL_max(over, GetReach(feet[i].length * LEG_SHORTER, x) - leg -
+                                 feet[i].down);
+    }
+    // the more he goes down, the more the higher foot is inside of its step
+    lack = SDL_clamp(SDL_min(lack, (lack - over) / 2), 0, MOST_DROP);
+    drop = GoTo(drop, lack, 0.5f * floorTicks);
+    b->drop = drop * strength;
+    for (int i = 0; i < count; i++) {
+        const Foot* f = &feet[i];
+        const float between =
+            (feet[0].edges[1] + feet[count - 1].edges[0]) / 2;
+        const float side = f->middle * (near - 1) * strength;
+        const float longest =
+            GetReach(f->length * LEG_LONGER, f->middle + side) - leg;
+        const float shortest =
+            GetReach(f->length * LEG_SHORTER, f->middle + side) - leg;
+        const float all = f->down * strength - b->drop;
+        const float turn = FOOT_TURN * f->turn * strength;
+        float at[4] = {f->edges[0] - far, f->edges[0] - 3, f->edges[1] + 3,
+                       f->edges[1] + far};
+        int from = 0, last = 4;
+
+        if (count == 2 && i == 0) {
+            last = 3;
+            at[2] = SDL_max(SDL_min(f->edges[1], between - 3), f->middle);
+        } else if (count == 2) {
+            from = 1;
+            at[1] = SDL_min(SDL_max(f->edges[0], between + 3), f->middle);
+        }
+        // Up, the arm would be thinner or take his head with it: there it is
+        // only in front of the steps, and the foot goes less not to cut it.
+        const bool hasArm = arm >= 0 && (count == 1 || arm == i);
+        const bool isUp = hasArm && all < 0;
+        const float down = SDL_clamp(
+            all, isUp ? SDL_max(shortest, -0.25f * leg) : shortest, longest);
+
+        if (hasArm && !isUp) {
+            b->arm[0] = at[arm ? 1 : 2];
+            b->arm[1] = at[arm ? 2 : 1];
+        }
+        for (int j = from; j < last; j++) {
+            const int edge = SDL_clamp(j, 1, 2);
+            // a cape far from the feet stays where it is
+            const bool goes =
+                edge == j || (hasArm && !isUp && arm == (j == 3));
+
+            b->x[b->count] = at[j];
+            b->side[b->count] = edge == j ? side : 0;
+            b->down[b->count++] =
+                goes ? down + turn * (at[edge] - f->middle) : 0;
+        }
+        if (trace) {
+            printf("spriteart: leg pose=%u foot=%d x=%.1f side=%.1f floor=%.1f "
+                   "down=%.1f drop=%.1f length=%.1f now=%.1f\n",
+                   pose, i, f->middle, side, f->down, down, b->drop, f->length,
+                   GetLength(f->middle + side, leg + down));
+        }
+    }
+}
+
+// The body is drawn before what it leaves behind, which stays as it was.
+static void SetBend(SpriteBend* b, const Stance* s, int entity, unsigned pose,
+                    float x, float y, float left, float width, float top,
+                    bool flip, const float* hand) {
+    const Posture* p = &posture;
+
+    if (entity == PLAYER_CHARACTER) {
+        SetPosture(s, left - x, width, top - y, flip, pose, hand);
+        for (int i = 0; i < TRAIL_COUNT; i++) {
+            if (!trails[i].posture.pose && trails[i].pose == pose) {
+                trails[i].posture = posture;
+            }
+        }
+    } else {
+        p = &trails[trailShown[entity]].posture;
+    }
+    *b = p->pose == pose + 1 ? p->bend : (SpriteBend){0};
+    for (int i = 0; i < b->count; i++) {
+        b->x[i] += x;
+    }
+    b->arm[0] += x;
+    b->arm[1] += x;
+    b->waist += y;
+    b->ankle += y;
+}
+
+// He has the same drawings as Alucard with the same numbers, in his own bank.
+static bool HasDouble(void) {
+    return g_StageId == STAGE_BO4 || g_StageId == STAGE_RBO5;
+}
+
+// Which one of the bodies that this knows an entity is, or -1
+static int GetActor(int entity) {
+    const Entity* e = &g_Entities[entity];
+    const int n = e->unk5A - DOUBLE_DRAW;
+
+    if (entity < ACTOR_COUNT) {
+        return entity;
+    }
+    return HasDouble() && (u16)e->animSet == ANIMSET_OVL(1) && n >= 0 &&
+                   n < DRAWN_COUNT - DOUBLE
+               ? DOUBLE + n
+               : -1;
+}
+
+static void ObserveActor(int actor, unsigned id) {
+    // g_Timer counts presentations even in a menu. g_GameTimer only
+    // advances on gameplay ticks, regardless of the display rate.
+    if (id != ages[actor].step.id || (s32)(g_GameTimer - lastTick) < 0) {
+        const bool back = id && ages[actor].step.id == id + 1;
+
+        ages[actor] = (SpriteAge){
+            .step = {.id = id, .back = back}, .entered = g_GameTimer};
+    }
+}
+
+static void ObserveDouble(void) {
+    unsigned ids[DRAWN_COUNT - DOUBLE] = {0};
+
+    if (HasDouble()) {
+        s16*** banks = (s16***)g_api.o.spriteBanks;
+
+        for (int i = ACTOR_COUNT; i < TOTAL_ENTITY_COUNT; i++) {
+            const int actor = GetActor(i);
+            const unsigned pose = g_Entities[i].animCurFrame & 0x7FFF;
+
+            if (actor >= 0 && pose && (banks[1][pose][0] & 0x8000)) {
+                ids[actor - DOUBLE] = (banks[1][pose][0] & 0x7FFF) + 1;
+            }
+        }
+    }
+    for (int i = DOUBLE; i < DRAWN_COUNT; i++) {
+        ObserveActor(i, ids[i - DOUBLE]);
+    }
+}
+
 void SpriteArt_Observe(s16* const* poses) {
     static u16 palette;
     const bool alucard =
@@ -838,6 +1253,7 @@ void SpriteArt_Observe(s16* const* poses) {
     const u32 beforeTick = lastTick;
 
     ObserveShapes();
+    ObserveFloor();
     // Tracking runs before culling and also while the replacement is off, for
     // a toggle mid-animation.
     for (int i = PLAYER_CHARACTER; i < ACTOR_COUNT; i++) {
@@ -848,15 +1264,9 @@ void SpriteArt_Observe(s16* const* poses) {
             entity->unk5A == i) {
             id = GetId(poses, entity->animCurFrame & 0x7FFF);
         }
-        // g_Timer counts presentations even in a menu. g_GameTimer only
-        // advances on gameplay ticks, regardless of the display rate.
-        if (id != ages[i].step.id || (s32)(g_GameTimer - lastTick) < 0) {
-            const bool back = id && ages[i].step.id == id + 1;
-
-            ages[i] = (SpriteAge){.step = {.id = id, .back = back},
-                                  .entered = g_GameTimer};
-        }
+        ObserveActor(i, id);
     }
+    ObserveDouble();
     if (ages[PLAYER_CHARACTER].step.id) {
         ReadNext(poses, &ages[PLAYER_CHARACTER].step);
     }
@@ -888,13 +1298,24 @@ void SpriteArt_Observe(s16* const* poses) {
 }
 
 void SpriteArt_KeepTrail(int slot) {
-    trails[slot] = (Trail){.pose = PLAYER.animCurFrame & 0x7FFF, .isNew = true};
+    trails[slot] = (Trail){.pose = PLAYER.animCurFrame & 0x7FFF,
+                           .isNew = true,
+                           .posture = posture};
+    if (posture.pose != trails[slot].pose + 1) {
+        trails[slot].posture.pose = 0; // it is not drawn yet
+    }
 }
 
 void SpriteArt_ShowTrail(int entity, int slot) { trailShown[entity] = slot; }
 
 static const Step* GetStep(int entity, unsigned* age) {
-    const Trail* t = &trails[trailShown[entity]];
+    const Trail* t;
+
+    if (entity >= DOUBLE) {
+        *age = 0; // his animations are not read: each pose is a picture
+        return &ages[entity].step;
+    }
+    t = &trails[trailShown[entity]];
 
     if (entity != PLAYER_CHARACTER && t->step.id == ages[entity].step.id) {
         *age = t->age;
@@ -946,22 +1367,23 @@ static bool IsStone(unsigned id) {
     return id >= STONE_FIRST && id <= STONE_LAST;
 }
 
-// The copy has 128 by 80 points and the sprite starts at 4, 1: around it there
-// is what is left of the ones before. The game takes away points at the same
+// The copy has 128 by 80 points, or 64 by 64 for the Doppelganger, and the
+// sprite starts at 4, 1: around it there is what is left of the ones before. The game takes away points at the same
 // place of all blocks of 16 by 16 of the copy, and that goes on for the
 // painting out of the original silhouette. The statue also gets loose points
 // in the first color, before it breaks.
-static bool FindErased(
-    SpriteDrawErased* erased, const u8* sprite, const u8* now) {
+static bool FindErased(SpriteDrawErased* erased, const u8* sprite,
+                       const u8* now, bool isDouble) {
+    const int w = isDouble ? 64 : 128, h = isDouble ? 64 : 80;
     unsigned was, is, i;
 
     memset(erased, 0, sizeof(*erased));
-    for (int y = 1; y < MIN(80, 1 + sprite[1]); y++) {
-        for (int x = 4; x < MIN(128, 4 + sprite[0]); x++) {
+    for (int y = 1; y < MIN(h, 1 + sprite[1]); y++) {
+        for (int x = 4; x < MIN(w, 4 + sprite[0]); x++) {
             const int from = (y - 1) * sprite[0] + x - 4;
 
             was = sprite[4 + from / 2] >> (from & 1) * 4 & 15;
-            is = now[y * 64 + x / 2] >> (x & 1) * 4 & 15;
+            is = now[(y * w + x) / 2] >> (x & 1) * 4 & 15;
             if (is == was) {
                 continue;
             }
@@ -979,12 +1401,22 @@ static bool FindErased(
     for (i = 0; i < 128 * 80; i++) {
         const unsigned at = i / 128 % 16 * 16 + i % 16;
 
-        if ((erased->around[at / 32] >> at % 32 & 1) &&
+        if (i % 128 < w && i / 128 < h &&
+            (erased->around[at / 32] >> at % 32 & 1) &&
             !(erased->points[i / 16] >> i % 16 * 2 & 2)) {
             erased->points[i / 16] |= 1u << i % 16 * 2;
         }
     }
     return true;
+}
+
+static bool IsDouble(enum SpriteArtCopy which) {
+    return which == SPRITEART_DOUBLE || which == SPRITEART_DOUBLE_STATUE;
+}
+
+static const u8* GetSprite(enum SpriteArtCopy which, unsigned id) {
+    return IsDouble(which) ? ((u8**)g_api.o.unk2C)[id]
+                           : ((u8**)SPRITESHEET_PTR)[id];
 }
 
 void SpriteArt_KeepErased(enum SpriteArtCopy which, const void* copy) {
@@ -997,16 +1429,17 @@ void SpriteArt_KeepErased(enum SpriteArtCopy which, const void* copy) {
         return;
     }
     c = &copies[which];
-    if (which == SPRITEART_STATUE) {
+    if (which == SPRITEART_STATUE || which == SPRITEART_DOUBLE_STATUE) {
         // the body goes on to other drawings while the pieces fall
-        id = copies[SPRITEART_BODY].id;
+        id = copies[which - 1].id;
         c->id = id && IsStone(id - 1) ? id : c->id;
     }
     if (!c->id) {
         return;
     }
     c->state =
-        FindErased(&c->erased, ((u8**)SPRITESHEET_PTR)[c->id - 1], copy)
+        FindErased(&c->erased, GetSprite(which, c->id - 1), copy,
+                   IsDouble(which))
             ? COPY_ERASED
             : COPY_UNKNOWN;
     if (trace && c->state == COPY_UNKNOWN) {
@@ -1086,10 +1519,12 @@ static bool SetColors(
         return clut == EffectArt_GetLabPalette();
     }
     if (drawing->psx) {
-        return clut == PAL_ALUCARD &&
+        return (clut == PAL_ALUCARD || (HasDouble() && clut == PAL_DOUBLE)) &&
                !memcmp(now, D_800DB1F4, COLORS_PER_PAL * sizeof(u16));
     }
-    if (clut == PAL_ALUCARD || clut == PAL_ALUCARD_RED_OUTLINE) {
+    if (clut == PAL_ALUCARD || clut == PAL_ALUCARD_RED_OUTLINE ||
+        (HasDouble() && (clut == PAL_DOUBLE || clut == PAL_DOUBLE + 1 ||
+                         clut == PAL_DOUBLE_MIST))) {
         // UpdateCapePalette only writes on colors 6 to 9; 10 is an outline
         if (memcmp(&now[1], &D_800DB1F4[1], 5 * sizeof(u16)) ||
             memcmp(&now[11], &D_800DB1F4[11], 5 * sizeof(u16))) {
@@ -1146,7 +1581,8 @@ static void Submit(
 }
 
 bool SpriteArt_Add(OT_TYPE* ot, const POLY_GT4* poly, int entity, unsigned id,
-                   unsigned clut, int width, int height, bool flip) {
+                   unsigned clut, int width, int height, bool flip, int atX,
+                   int atY) {
     const unsigned buffer = g_CurrentBuffer == &g_GpuBuffers[1];
     const Drawing* drawing;
     const Picture* picture;
@@ -1155,36 +1591,44 @@ bool SpriteArt_Add(OT_TYPE* ot, const POLY_GT4* poly, int entity, unsigned id,
     unsigned age;
     float shift[2] = {0, 0};
     float u0, u1, v0, v1, u, v;
+    const int actor = GetActor(entity);
     const bool isKept =
-        entity < ACTOR_COUNT &&
-        (g_Entities[entity].animCurFrame & ANIM_FRAME_LOAD) != 0;
+        actor >= 0 && (g_Entities[entity].animCurFrame & ANIM_FRAME_LOAD) != 0;
+    // the one that the VRAM keeps, if it is not an afterimage
+    Copy* copy = actor == PLAYER_CHARACTER ? &copies[SPRITEART_BODY]
+                 : actor == DOUBLE         ? &copies[SPRITEART_DOUBLE]
+                                           : NULL;
 
     if (entity == PLAYER_CHARACTER && !isKept) {
         // the sprite has just been loaded again
         ForgetWhole();
-        copies[SPRITEART_BODY] = (Copy){.id = ages[entity].step.id};
     }
-    if (!enabled || entity >= ACTOR_COUNT || id >= DRAWING_COUNT ||
-        ages[entity].step.id != id + 1 ||
+    if (copy && !isKept) {
+        *copy = (Copy){.id = ages[actor].step.id};
+    } else if (HasDouble() && g_Entities[entity].unk5A == DOUBLE_DRAW &&
+               !(g_Entities[entity].animCurFrame & ANIM_FRAME_LOAD)) {
+        copies[SPRITEART_DOUBLE].id = 0; // the VRAM has him as a bat
+    }
+    if (!enabled || actor < 0 || id >= DRAWING_COUNT ||
+        ages[actor].step.id != id + 1 ||
         SDL_GetAtomicInt(&state) != STATE_READY || !drawings[id].count ||
         !width || !height) {
         return false;
     }
     if (isKept &&
-        (entity != PLAYER_CHARACTER || copies[SPRITEART_BODY].id != id + 1 ||
-         copies[SPRITEART_BODY].state == COPY_UNKNOWN)) {
+        (!copy || copy->id != id + 1 || copy->state == COPY_UNKNOWN)) {
         return false;
     }
     const s16 x[4] = {poly->x0, poly->x1, poly->x2, poly->x3};
     const s16 y[4] = {poly->y0, poly->y1, poly->y2, poly->y3};
 
-    step = GetStep(entity, &age);
+    step = GetStep(actor, &age);
     picture = PickPicture(step, age, &drawing);
     if (drawing != &drawings[id]) {
         shift[0] = step->shift[0];
         shift[1] = step->shift[1];
     }
-    quad = &quads[buffer][entity];
+    quad = &quads[buffer][actor];
     quad->picture = picture->texture;
     quad->cape = picture->cape;
     if (!SetColors(quad, drawing, clut)) {
@@ -1195,8 +1639,8 @@ bool SpriteArt_Add(OT_TYPE* ot, const POLY_GT4* poly, int entity, unsigned id,
     quad->uv[3] = picture->h / drawing->scale[1];
     quad->flip = flip;
     quad->isErased = false;
-    if (entity == PLAYER_CHARACTER) {
-        SetErased(quad, &copies[SPRITEART_BODY], clut);
+    if (copy) {
+        SetErased(quad, copy, clut);
     }
 
     u0 = (shift[0] - drawing->anchor[0] / drawing->scale[0]) / width;
@@ -1214,13 +1658,25 @@ bool SpriteArt_Add(OT_TYPE* ot, const POLY_GT4* poly, int entity, unsigned id,
         quad->x[i] = At(x, u, v);
         quad->y[i] = At(y, u, v);
     }
-    Submit(quad, entity, ot, poly, picture, drawing, shift);
+    if (entity == PLAYER_CHARACTER) {
+        bodyCorner[0] = flip ? atX - (poly->x1 - 1) : poly->x0 - atX;
+        bodyCorner[1] = poly->y0 - atY;
+    }
+    quad->bend.count = 0;
+    if (actor < ACTOR_COUNT && !drawing->psx &&
+        !(g_Entities[entity].drawFlags & TURNED)) {
+        SetBend(&quad->bend, &picture->stance, entity,
+                g_Entities[entity].animCurFrame & 0x7FFF, atX, atY, quad->x[0],
+                quad->x[1] - quad->x[0], quad->y[0], flip, NULL);
+    }
+    Submit(quad, actor, ot, poly, picture, drawing, shift);
     if (trace) {
         printf("spriteart: timer=%u game=%u entity=%d id=%u age=%u ticks=%u "
                "next=%d picture=%s clut=%03x copy=%d erased=%d\n",
                g_Timer, g_GameTimer, entity, id, age, step->ticks,
                (int)step->next - 1, picture->name, clut,
-               entity ? trailShown[entity] : -1, quad->isErased);
+               entity && entity < ACTOR_COUNT ? trailShown[entity] : -1,
+               quad->isErased);
     }
     return true;
 }
@@ -1233,13 +1689,16 @@ static bool AddTexture(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut);
 
 bool SpriteArt_AddPiece(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut) {
     static const float still[2] = {0, 0};
-    const Copy* copy = &copies[SPRITEART_STATUE];
+    const bool isDouble =
+        HasDouble() && (poly->tpage & 0x1F) == EFFECTART_BOSS_PAGE;
+    const int which = isDouble ? SPRITEART_DOUBLE_STATUE : SPRITEART_STATUE;
+    const Copy* copy = &copies[which];
     const unsigned buffer = g_CurrentBuffer == &g_GpuBuffers[1];
     const Drawing* drawing;
     const Picture* picture;
     const u8* sprite;
     SpriteDrawQuad* quad;
-    int column, row, way;
+    int column, row, way, index;
     float left, top, right, bottom, from, x0, x1;
 
     if (poly->tpage == WOLF_TPAGE) {
@@ -1252,13 +1711,14 @@ bool SpriteArt_AddPiece(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut) {
         return true;
     }
     if (!enabled || SDL_GetAtomicInt(&state) != STATE_READY || !copy->id ||
-        copy->state != COPY_ERASED || poly->tpage != 0x18 || poly->u0 < 0x84 ||
-        !poly->v0 || !IsStone(copy->id - 1) ||
+        copy->state != COPY_ERASED ||
+        poly->tpage != (isDouble ? EFFECTART_BOSS_PAGE : 0x18) ||
+        poly->u0 < 0x84 || !poly->v0 || !IsStone(copy->id - 1) ||
         (clut != PAL_UNK_19E && clut != PAL_UNK_19F)) {
         return false;
     }
     drawing = &drawings[copy->id - 1];
-    sprite = ((u8**)SPRITESHEET_PTR)[copy->id - 1];
+    sprite = GetSprite(which, copy->id - 1);
     if (!drawing->count || sprite[0] < PIECE_COLUMNS ||
         sprite[1] < PIECE_COUNT / PIECE_COLUMNS) {
         return false;
@@ -1272,7 +1732,9 @@ bool SpriteArt_AddPiece(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut) {
     if (column >= PIECE_COLUMNS || row >= PIECE_COUNT / PIECE_COLUMNS) {
         return false;
     }
-    quad = &quads[buffer][ACTOR_COUNT + row * PIECE_COLUMNS + column];
+    index = DRAWN_COUNT + row * PIECE_COLUMNS + column;
+    index += isDouble ? PIECE_COUNT : 0;
+    quad = &quads[buffer][index];
     picture = drawing->pictures[drawing->count - 1];
     quad->picture = picture->texture;
     if (!SetColors(quad, drawing, clut)) {
@@ -1307,8 +1769,7 @@ bool SpriteArt_AddPiece(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut) {
         quad->y[i] = poly->y0 + (i & 2 ? bottom : top) - (poly->v0 - 1);
     }
     SetErased(quad, copy, clut);
-    Submit(quad, ACTOR_COUNT + row * PIECE_COLUMNS + column, ot, poly, picture,
-           drawing, still);
+    Submit(quad, index, ot, poly, picture, drawing, still);
     quad->uv[0] = left + quad->corner[0];
     quad->uv[1] = top + quad->corner[1];
     quad->uv[2] = right + quad->corner[0];
@@ -1320,14 +1781,151 @@ bool SpriteArt_AddPiece(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut) {
     return true;
 }
 
+// Bodies that follow a slope, for the effects that take them from the VRAM:
+// these cut the picture in many ways, so it has to be another one, already
+// bent and with its colors.
+#define BENT_FIRST 3 // after the lists of the wolf
+#define BENT_COUNT 4 // in a frame
+#define BENT_LONGER 16 // how far down a leg can go
+static struct {
+    SpriteDrawQuad quad; // from the corner of its picture
+    int w, h;
+    unsigned frame;
+} bents[2][BENT_COUNT];
+static struct {
+    SDL_GPUTexture* texture;
+    int w, h;
+    unsigned id, frame;
+} bentPictures[2][BENT_COUNT]; // as wolfPictures
+static unsigned bentCounts[2];
+
+static bool IsSameBody(const SpriteDrawQuad* a, const SpriteDrawQuad* b) {
+    return a->picture == b->picture && a->mode == b->mode &&
+           !memcmp(&a->bend, &b->bend, sizeof(a->bend)) &&
+           !memcmp(a->colors, b->colors, sizeof(a->colors)) &&
+           !memcmp(a->outline, b->outline, sizeof(a->outline));
+}
+
+// left, top: of the picture in the page, where the point of the player is x, y
+static void BendView(
+    EffectView* view, float left, float top, float x, float y) {
+    const unsigned buffer = g_CurrentBuffer == &g_GpuBuffers[1];
+    const float w = 1 / view->look.pixel[0], h = 1 / view->look.pixel[1];
+    typeof(bents[0][0]) bent = {.quad = view->look, .w = SDL_ceilf(w),
+                                .h = SDL_ceilf(h) + BENT_LONGER};
+    SpriteDrawQuad* q = &bent.quad;
+    unsigned i = 0;
+
+    if (view->look.psx || !posture.bend.count ||
+        posture.pose != (PLAYER.animCurFrame & 0x7FFF) + 1) {
+        return;
+    }
+    q->bend = posture.bend;
+    for (int j = 0; j < q->bend.count; j++) {
+        // the page never has it the other way
+        const int from = PLAYER.facingLeft ? q->bend.count - 1 - j : j;
+
+        q->bend.x[j] = x - left + (PLAYER.facingLeft ? -1 : 1) *
+                                      posture.bend.x[from];
+        q->bend.down[j] = posture.bend.down[from];
+        q->bend.side[j] =
+            PLAYER.facingLeft ? -posture.bend.side[from] : posture.bend.side[from];
+    }
+    for (int j = 0; j < 2; j++) {
+        q->bend.arm[j] = x - left + (PLAYER.facingLeft ? -1 : 1) *
+                                        posture.bend.arm[j];
+    }
+    q->bend.waist += y - top;
+    q->bend.ankle += y - top;
+    q->x[1] = q->x[3] = q->uv[2] = w;
+    q->y[2] = q->y[3] = q->uv[3] = h;
+    q->blend = -1;
+    memset(q->rgb, 0x80, sizeof(q->rgb));
+    bent.frame = shapesFrame;
+    while (i < bentCounts[buffer] && !IsSameBody(&bents[buffer][i].quad, q)) {
+        i++;
+    }
+    if (i == BENT_COUNT) {
+        return; // it stays upright
+    }
+    if (i == bentCounts[buffer]) {
+        bents[buffer][bentCounts[buffer]++] = bent;
+    }
+    view->look = (SpriteDrawQuad){.sharp = q->sharp,
+                                  .pixel = {1.0f / bent.w, 1.0f / bent.h}};
+    view->isWolf = view->isBent = true;
+    view->wolf = BENT_FIRST + buffer * BENT_COUNT + i;
+    view->corner[0][0] = view->corner[2][0] = left;
+    view->corner[0][1] = view->corner[1][1] = top;
+    view->corner[1][0] = left + bent.w;
+    view->corner[2][1] = top + bent.h;
+}
+
+static SDL_GPUTexture* DrawBent(const PsyzDrawTarget_SDL3GPU* t, unsigned id) {
+    const typeof(bents[0][0])* b = &bents[id / BENT_COUNT][id % BENT_COUNT];
+    typeof(bentPictures[0][0])* p =
+        &bentPictures[t->scale == 1][id % BENT_COUNT];
+    const int w = b->w * t->scale, h = b->h * t->scale;
+
+    if (p->texture && (p->w != w || p->h != h)) {
+        Retire(&p->texture);
+    }
+    if (!p->texture) {
+        const SDL_GPUTextureCreateInfo info = {
+            .type = SDL_GPU_TEXTURETYPE_2D,
+            .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+            .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET |
+                     SDL_GPU_TEXTUREUSAGE_SAMPLER,
+            .width = w,
+            .height = h,
+            .layer_count_or_depth = 1,
+            .num_levels = 1,
+        };
+
+        p->texture = SDL_CreateGPUTexture(device, &info);
+        p->w = w;
+        p->h = h;
+        p->frame = b->frame - 1;
+    }
+    if (p->texture && (p->frame != b->frame || p->id != id)) {
+        const PsyzDrawTarget_SDL3GPU picture = {
+            .cmd = t->cmd,
+            .texture = p->texture,
+            .w = w,
+            .h = h,
+            .area = {0, 0, w, h},
+            .scale = t->scale,
+        };
+        const SDL_GPUColorTargetInfo clear = {
+            .texture = p->texture,
+            .load_op = SDL_GPU_LOADOP_CLEAR,
+            .store_op = SDL_GPU_STOREOP_STORE,
+        };
+        SDL_GPURenderPass* pass =
+            SDL_BeginGPURenderPass(t->cmd, &clear, 1, NULL);
+
+        if (!pass) {
+            return NULL;
+        }
+        SDL_EndGPURenderPass(pass);
+        SpriteDraw_Draw(&picture, &b->quad);
+        p->frame = b->frame;
+        p->id = id;
+    }
+    return p->texture;
+}
+
 // Many effects take the sprite of the player from where the game put it in the
 // VRAM, whatever it was when they were made. These are the paintings of what
 // is there, with the colors of a palette. The game puts the parts of the wolf
 // together at another place.
 const EffectView* SpriteArt_View(unsigned page, unsigned clut) {
     static EffectView view;
-    const Copy* copy = &copies[SPRITEART_BODY];
-    const Step* step = &ages[PLAYER_CHARACTER].step;
+    const bool isDouble = HasDouble() && page == EFFECTART_BOSS_PAGE;
+    const int which = isDouble ? SPRITEART_DOUBLE : SPRITEART_BODY;
+    const int actor = isDouble ? DOUBLE : PLAYER_CHARACTER;
+    const Copy* copy = &copies[which];
+    const Step* step = &ages[actor].step;
     const Drawing* drawing;
     const Picture* picture;
     const u8* sprite;
@@ -1337,10 +1935,13 @@ const EffectView* SpriteArt_View(unsigned page, unsigned clut) {
     if (!enabled) {
         return NULL;
     }
+    // it starts as this one, see GetMist for the rest
     if (clut == PAL_MIST) {
-        clut = PAL_ALUCARD; // it starts as this one, see GetMist for the rest
+        clut = PAL_ALUCARD;
+    } else if (isDouble && clut == PAL_DOUBLE_WAVES) {
+        clut = PAL_DOUBLE;
     }
-    if (page != EFFECTART_BODY_PAGE || !copy->id) {
+    if ((page != EFFECTART_BODY_PAGE && !isDouble) || !copy->id) {
         return ViewShapes(page, clut);
     }
     drawing = &drawings[copy->id - 1];
@@ -1350,8 +1951,9 @@ const EffectView* SpriteArt_View(unsigned page, unsigned clut) {
     }
     picture = drawing->pictures[0];
     if (step->id == copy->id) {
-        picture = PickPicture(
-            step, g_GameTimer - ages[PLAYER_CHARACTER].entered, &drawing);
+        const unsigned age = g_GameTimer - ages[actor].entered;
+
+        picture = PickPicture(step, isDouble ? 0 : age, &drawing);
         if (drawing != &drawings[copy->id - 1]) {
             shift[0] = step->shift[0];
             shift[1] = step->shift[1];
@@ -1366,13 +1968,18 @@ const EffectView* SpriteArt_View(unsigned page, unsigned clut) {
     }
     look->pixel[0] = drawing->scale[0] / picture->w;
     look->pixel[1] = drawing->scale[1] / picture->h;
-    sprite = ((u8**)SPRITESHEET_PTR)[copy->id - 1];
+    sprite = GetSprite(which, copy->id - 1);
     EffectView_Place(&view, 4 + shift[0], 1 + shift[1], drawing->anchor,
                      drawing->scale);
     view.box[0] = 4;
     view.box[1] = 1;
     view.box[2] = 4 + sprite[0];
     view.box[3] = 1 + sprite[1];
+    view.isWolf = view.isBent = false;
+    if (!isDouble && step->id == copy->id) {
+        BendView(&view, view.corner[0][0], view.corner[0][1],
+                 4 - bodyCorner[0], 1 - bodyCorner[1]);
+    }
     return &view;
 }
 
@@ -1388,16 +1995,17 @@ const EffectView* SpriteArt_View(unsigned page, unsigned clut) {
 #define STAGE_BANKS 64 // with the ones after the 8 of the player
 #define WEAPON_BANKS 2 // of each hand, from SHAPE_BANKS on
 #define WEAPON_PREFIX "weapon"
+#define SERVANT_PREFIX "servant"
+#define SERVANT_BANK 20 // of all the familiars, one at a time
 #define WEAPON_PALETTE 0x110 // N_WEAPON_PAL for each hand
 #define ESTOC_SHIFT 5
 #define SHAPE_POSES 256
-#define BOSS_DRAW 8 // the g_PlayerDraw of Richter as a boss
+#define BOSS_DRAW 8 // the g_PlayerDraw of Richter or Maria as a boss
 #define BODY_BANKS 7 // of Richter or Maria, from SHAPE_BANKS on too
 #define WHIP_LINK 30 // poses of its bank
 #define WHIP_BALL 31
 #define WHIP_LENGTH 15
 #define WHIP_HANDLE 6 // how far in front of Richter, over the first links
-#define POINT_WIDTH 1.25f // how wide a point of the game looks, by its height
 #define ROPE_STEP 0.8f    // from a section to the next one, in points as seen
 #define ROPE_SECTIONS 256
 #define ROPE_SOFTNESS 20
@@ -1406,7 +2014,7 @@ const EffectView* SpriteArt_View(unsigned page, unsigned clut) {
 #define SHAPE_OFFSETS 16 // from the palette of the entity to the one of a piece
 #define SHAPE_PALETTES 32
 #define SHAPE_NOTHING 255 // in a map
-#define SHAPE_TEXTURES 16
+#define SHAPE_TEXTURES 48
 #define CLUT_COUNT 0x300
 #define RELEASE_AFTER 3 // frames: the ones before still point to the textures
 
@@ -1422,6 +2030,7 @@ typedef struct {
     enum ShapeLight light;
     bool sharp, psx, hasMap;
     int w, h, storedW, storedH;
+    Stance stance;
     u8 rows[SHAPE_ROWS]; // offsets of the palettes that the map names
     unsigned rowCount;
     SDL_GPUTexture *texture, *map;
@@ -1469,7 +2078,8 @@ typedef struct {
     Texture textures[SHAPE_TEXTURES];
     unsigned textureCount;
     Shape rope[2]; // of the whip, and what is at the end of it
-    bool isBroken, isHere, isReady, isWeapon;
+    int sheet; // unk5A of the entities that it is for, or 0 for any
+    bool isBroken, isHere, isReady, isWeapon, isSaturn;
 } Character;
 
 typedef struct {
@@ -1523,24 +2133,27 @@ void func_800EB758(
 
 static Character** characters;
 static unsigned characterCount;
-static const Character* owners[2][STAGE_BANKS]; // of the banks of DRA, stage
+// of the banks of DRA, of the stage, and of the stage for only one unk5A
+static const Character* owners[3][STAGE_BANKS];
 static const Character* weaponOwners[2][WEAPON_BANKS];
 static const Character* primitiveOwners[2]; // of each hand
 static const Character* bodyOwners[BODY_BANKS]; // of Richter or Maria
 static unsigned weaponPrograms[2];          // of each hand
 static bool hasNewWeapon;
 static bool hasLooked;
-static unsigned shapesFrame;
 static char shapesRoot[1024];
 static SDL_Thread* shapesWorker;
 static SDL_AtomicInt stopShapes, shapesDone, nextPainting;
 static Painting** toRead;
 static unsigned toReadCount;
-static int shapesStage = -1, shapesScale;
+static int shapesStage = -1, shapesScale, shapesServant;
 static enum Body shapesBody;
 static ShapeAge shapeAges[TOTAL_ENTITY_COUNT];
+static u32 saturnKeys[TOTAL_ENTITY_COUNT], saturnEntered[TOTAL_ENTITY_COUNT];
 static ShapeCommand shapeCommands[2][SHAPE_COMMANDS];
 static unsigned shapeCounts[2];
+static const u16 (*saturnColors)[COLORS_PER_PAL]; // instead of g_Clut
+static bool hasSaturn; // some of the commands of this frame are already there
 static SpriteShapeSection ropeSections[2][ROPE_SECTIONS * 4];
 static unsigned ropeCounts[2];
 static FoundLayer found[2];
@@ -1685,7 +2298,8 @@ static bool AddShape(Character* c, Shape* shape, const Json* value) {
         if (s.colors) {
             *s.colors = c->colors;
         }
-        if (!s.colors || !ReadColors(s.colors, value)) {
+        if (!s.colors || !ReadColors(s.colors, value) ||
+            (!c->isSaturn && !s.colors->paletteCount)) {
             free(s.colors);
             free(s.paintings);
             return false;
@@ -1710,6 +2324,22 @@ static bool IsWeapon(const Bank* bank) {
     return !strncmp(bank->overlay, WEAPON_PREFIX, strlen(WEAPON_PREFIX));
 }
 
+static bool IsServant(const Bank* bank) {
+    return !strncmp(bank->overlay, SERVANT_PREFIX, strlen(SERVANT_PREFIX));
+}
+
+// whether it is of the familiar that ChooseShapes found
+static bool IsServantHere(const Bank* bank) {
+    return IsServant(bank) && shapesBody == BODY_ALUCARD && shapesServant &&
+           strtol(bank->overlay + strlen(SERVANT_PREFIX), NULL, 10) ==
+               shapesServant - 1;
+}
+
+static bool IsSaturn(const Bank* bank) {
+    return !strncmp(bank->overlay, "sat", 3) ||
+           !strncmp(bank->overlay, "rsat", 4);
+}
+
 static bool IsBody(const Bank* bank, enum Body body) {
     return bodyNames[body] && !strcmp(bank->overlay, bodyNames[body]);
 }
@@ -1718,6 +2348,12 @@ static bool IsBody(const Bank* bank, enum Body body) {
 // stage.
 static bool IsOfPlayer(unsigned bank) {
     return bank >= SHAPE_BANKS && bank < SHAPE_BANKS + 8;
+}
+
+static bool IsOfStage(const Bank* bank) {
+    return !IsWeapon(bank) && !IsServant(bank) && !IsSaturn(bank) &&
+           !IsBody(bank, BODY_RICHTER) && !IsBody(bank, BODY_MARIA) &&
+           strcmp(bank->overlay, "dra");
 }
 
 static bool ReadBank(Character* c, const Json* value) {
@@ -1738,10 +2374,16 @@ static bool ReadBank(Character* c, const Json* value) {
     } else if (IsBody(bank, BODY_RICHTER) || IsBody(bank, BODY_MARIA)) {
         first = SHAPE_BANKS;
         last = SHAPE_BANKS + BODY_BANKS - 1;
+    } else if (IsServant(bank)) {
+        first = last = SERVANT_BANK;
     } else if (strcmp(bank->overlay, "dra")) {
         last = STAGE_BANKS - 1;
     }
-    number = strtoul(sep + 1, &end, 10);
+    if (IsSaturn(bank)) {
+        c->isSaturn = true;
+        last = ~0u;
+    }
+    number = strtoul(sep + 1, &end, IsSaturn(bank) ? 16 : 10);
     if (end == sep + 1 || *end || number < first || number > last ||
         (last == STAGE_BANKS - 1 && IsOfPlayer(number))) {
         return false;
@@ -1810,7 +2452,7 @@ static bool ReadColors(ShapeColors* c, const Json* root) {
          one = one->next) {
         ReadRamp(c, one);
     }
-    return c->paletteCount != 0;
+    return true;
 }
 
 static bool ReadIntegers(const Json* list, int* to, int count) {
@@ -1857,6 +2499,18 @@ static void FreeCharacter(Character* c) {
     free(c);
 }
 
+// The disc has black as nothing or with the STP bit, and that bit in others.
+// Here black is 0x8000 and the rest does not have it, as in saturn/bridge.c.
+static void CleanColors(ShapeColors* c) {
+    for (int i = 0; c && i < SHAPE_OFFSETS; i++) {
+        for (int j = 1; j < COLORS_PER_PAL; j++) {
+            c->colors[i][j] = c->colors[i][j] & 0x7FFF
+                                  ? c->colors[i][j] & 0x7FFF
+                                  : 0x8000;
+        }
+    }
+}
+
 static void ReadCharacter(const char* folder, const char* name) {
     Json* root = NULL;
     const Json *one, *list;
@@ -1893,13 +2547,18 @@ static void ReadCharacter(const char* folder, const char* name) {
     for (one = list ? list->first : NULL; one; one = one->next) {
         c->isBroken |= !ReadBank(c, one);
     }
-    c->isBroken |= !c->colors.palette && !c->isWeapon;
+    c->isBroken |= !c->isSaturn && (!c->colors.paletteCount ||
+                                    (!c->colors.palette && !c->isWeapon));
     list = ArtJson_Get(root, "primitive");
     one = list ? list->first : NULL;
     for (int i = 0; list && i < LEN(c->primitive); i++) {
         c->isBroken |= !one || one->kind != JSON_NUMBER || !c->isWeapon;
         c->primitive[i] = one ? (int)one->number : 0;
         one = one ? one->next : NULL;
+    }
+    c->sheet = ArtJson_Number(root, "sheet", 0);
+    for (unsigned i = 0; c->sheet && i < c->bankCount; i++) {
+        c->isBroken |= !IsOfStage(&c->banks[i]);
     }
     list = ArtJson_Get(root, "textures");
     for (one = list ? list->first : NULL; one; one = one->next) {
@@ -1937,7 +2596,39 @@ static void ReadCharacter(const char* folder, const char* name) {
             WARNF("spriteart: %s: rope %d is invalid", name, i);
         }
     }
+    if (c->isSaturn) {
+        CleanColors(&c->colors);
+        for (int i = 0; i < SHAPE_POSES; i++) {
+            CleanColors(c->shapes[i][0].colors);
+        }
+    }
     ArtJson_Free(root);
+}
+
+static bool HasBank(const Character* c, const Bank* bank) {
+    for (unsigned i = 0; i < c->bankCount; i++) {
+        if (c->banks[i].number == bank->number &&
+            !SDL_strcasecmp(c->banks[i].overlay, bank->overlay)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A bank has one owner: with two, what only the other one has stays as it was.
+static void WarnOfRepeated(const Character* a, const Character* b) {
+    if (a->isBroken || b->isBroken || a->sheet != b->sheet ||
+        !a->primitive[2] != !b->primitive[2]) {
+        return;
+    }
+    for (unsigned i = 0; i < a->bankCount; i++) {
+        if (HasBank(b, &a->banks[i])) {
+            WARNF("spriteart: '%s' and '%s' are both of the bank %s:%u, and "
+                  "only one of them shows",
+                  a->folder, b->folder, a->banks[i].overlay,
+                  a->banks[i].number);
+        }
+    }
 }
 
 static SDL_EnumerationResult SDLCALL OnFolder(
@@ -2030,6 +2721,7 @@ static void LoadPainting(const Character* c, Painting* p) {
     GetShapePath(path, c, p->name, ".png");
     image = Art_ReadPicture(path, !p->psx);
     if (image && image->w == p->w && image->h == p->h) {
+        ReadStance(&p->stance, image->pixels, p->w, p->h, p->scale);
         small = Shrink(image->pixels, p->w, p->h, p->storedW, p->storedH, 4);
         if (small) {
             p->texture = Art_CreateTexture(
@@ -2074,6 +2766,11 @@ static int SDLCALL ReadShapes(void* ignored) {
     (void)ignored;
     if (!hasLooked) {
         SDL_EnumerateDirectory(shapesRoot, OnFolder, NULL);
+        for (unsigned i = 0; i < characterCount; i++) {
+            for (unsigned j = 0; j < i; j++) {
+                WarnOfRepeated(characters[j], characters[i]);
+            }
+        }
     } else {
         SDL_SetAtomicInt(&nextPainting, 0);
         for (int i = 0; i < readers - 1; i++) {
@@ -2131,6 +2828,16 @@ static const char* GetStageName(int stage) {
     return name ? name : "";
 }
 
+// In her fight Maria has the same banks as when she is the player, but with the
+// numbers from 3 on: she takes the paintings of those.
+#define FIGHT_BANK 3
+#define BAT_BANK 2 // of the Doppelganger
+
+static bool IsInFight(const Bank* bank) {
+    return shapesStage == STAGE_CEN && Exclusivos_HasMariaFight() &&
+           IsBody(bank, BODY_MARIA);
+}
+
 static void SetOwners(void) {
     memset(owners, 0, sizeof(owners));
     memset(bodyOwners, 0, sizeof(bodyOwners));
@@ -2143,6 +2850,9 @@ static void SetOwners(void) {
         for (unsigned j = 0; c->isReady && j < c->bankCount; j++) {
             const Bank* bank = &c->banks[j];
 
+            if (IsSaturn(bank)) {
+                continue; // see FindSaturn
+            }
             if (IsWeapon(bank)) {
                 const char* program = bank->overlay + strlen(WEAPON_PREFIX);
 
@@ -2158,11 +2868,13 @@ static void SetOwners(void) {
                 }
             } else if (!strcmp(bank->overlay, "dra")) {
                 owners[0][bank->number] = c;
-            } else if (IsBody(bank, shapesBody)) {
+            } else if (IsBody(bank, shapesBody) || IsServantHere(bank)) {
                 bodyOwners[bank->number - SHAPE_BANKS] = c;
+            } else if (IsInFight(bank)) {
+                owners[1][bank->number - SHAPE_BANKS + FIGHT_BANK] = c;
             } else if (
                 !SDL_strcasecmp(bank->overlay, GetStageName(shapesStage))) {
-                owners[1][bank->number] = c;
+                owners[c->sheet ? 2 : 1][bank->number] = c;
             }
         }
     }
@@ -2202,6 +2914,15 @@ static size_t SetShapesSize(int scale, bool isFinal) {
     return bytes;
 }
 
+// The four stages have the name of their files in the overlay: "rstage16"
+static bool IsSaturnHere(const Bank* bank) {
+    const char* stage = SaturnStageOverlay(shapesStage);
+    const bool isInverted = bank->overlay[0] == 'r';
+
+    return IsSaturn(bank) && stage && (stage[0] == 'r') == isInverted &&
+           !strcmp(stage + strlen(stage) - 2, bank->overlay + 3 + isInverted);
+}
+
 // What a stage needs, once it is known which one it is.
 static bool ChooseShapes(void) {
     const int wanted =
@@ -2211,6 +2932,7 @@ static bool ChooseShapes(void) {
 
     shapesStage = g_StageId;
     shapesBody = GetBody();
+    shapesServant = g_Servant;
     shapesScale = wanted;
     for (unsigned i = 0; i < characterCount; i++) {
         Character* c = characters[i];
@@ -2220,6 +2942,8 @@ static bool ChooseShapes(void) {
             c->isHere |=
                 c->isWeapon || !strcmp(c->banks[j].overlay, "dra") ||
                 IsBody(&c->banks[j], shapesBody) ||
+                IsServantHere(&c->banks[j]) ||
+                IsSaturnHere(&c->banks[j]) || IsInFight(&c->banks[j]) ||
                 !SDL_strcasecmp(c->banks[j].overlay, GetStageName(shapesStage));
         }
     }
@@ -2309,10 +3033,13 @@ static bool StartShapes(void) {
 // through one another. No pass can be open.
 SDL_GPUTexture* SpriteArt_DrawWolf(
     const PsyzDrawTarget_SDL3GPU* t, unsigned list) {
-    const unsigned frame = wolfFrames[list];
+    const unsigned frame = list < BENT_FIRST ? wolfFrames[list] : 0;
     const int scale = t->scale, size = WOLF_SIZE * scale;
     typeof(wolfPictures[0])* p = &wolfPictures[scale == 1];
 
+    if (list >= BENT_FIRST) {
+        return DrawBent(t, list - BENT_FIRST);
+    }
     if (p->texture && p->scale != scale) {
         Retire(&p->texture);
     }
@@ -2410,8 +3137,11 @@ static void SaveUses(void) {
     fclose(f);
 }
 
+bool IsScreenBlack(void); // 624DC.c
+
 static void UpdateShapes(void) {
-    const bool waits = getenv("SOTN_SPRITES_WAIT") != NULL;
+    static bool wasHidden;
+    bool isHidden, waits = getenv("SOTN_SPRITES_WAIT") != NULL;
     const char* root = getenv("SOTN_SPRITES_ROOT");
 
     for (unsigned i = 0; i < retiredCount;) {
@@ -2425,6 +3155,11 @@ static void UpdateShapes(void) {
     if (++shapesFrame % 60 == 0) {
         SaveUses();
     }
+    // the ones of the Saturn come from far, with a black screen in between:
+    // like the art of the rooms, wait if it is about to end without them
+    isHidden = IsScreenBlack();
+    waits |= wasHidden && !isHidden && SaturnStageOverlay(g_StageId) != NULL;
+    wasHidden = isHidden;
     do {
         if (shapesWorker) {
             if (!waits && !SDL_GetAtomicInt(&shapesDone)) {
@@ -2450,6 +3185,7 @@ static void UpdateShapes(void) {
             Psyz_GpuRegisterCommandHandler(SPRITESHAPE_OPCODE, OnShape, NULL);
         } else if (!characterCount ||
                    (g_StageId == shapesStage && GetBody() == shapesBody &&
+                    g_Servant == shapesServant &&
                     shapesScale == SDL_clamp(Psyz_VideoGetInternalResolution(),
                                              1, MAX_SCALE))) {
             return;
@@ -2470,7 +3206,7 @@ static const EffectView* ViewShapes(unsigned page, unsigned clut) {
     const Painting* p;
     unsigned normal; // the palette that it is painted for
 
-    if (page == EFFECTART_BOSS_PAGE && g_StageId != STAGE_BO6) {
+    if (page == EFFECTART_BOSS_PAGE && g_StageId != STAGE_BO6 && !HasDouble()) {
         return NULL;
     }
     if (page == EFFECTART_WOLF_PAGE) {
@@ -2507,6 +3243,9 @@ static const EffectView* ViewShapes(unsigned page, unsigned clut) {
     view.look = (SpriteDrawQuad){
         .picture = p->texture, .sharp = s->sharp, .psx = s->psx};
     normal = w->layer.colors->palette & 0x7FFF;
+    if (HasDouble() && page == EFFECTART_BOSS_PAGE && clut == PAL_DOUBLE) {
+        normal = PAL_DOUBLE; // that has the same colors
+    }
     if (s->psx && EffectArt_GetLabPalette()) {
         normal = EffectArt_GetLabPalette();
     }
@@ -2522,6 +3261,10 @@ static const EffectView* ViewShapes(unsigned page, unsigned clut) {
     view.box[1] = 1;
     view.box[2] = 4 + w->layer.right - w->layer.left;
     view.box[3] = 1 + w->layer.bottom - w->layer.top;
+    if (w == wholes) {
+        BendView(&view, view.corner[0][0], view.corner[0][1],
+                 4 - w->layer.left, 1 - w->layer.top);
+    }
     return &view;
 }
 
@@ -2544,6 +3287,10 @@ static void DestroyShapes(void) {
     for (int i = 0; i < LEN(wolfPictures); i++) {
         SDL_ReleaseGPUTexture(device, wolfPictures[i].texture);
         wolfPictures[i].texture = NULL;
+        for (int j = 0; j < BENT_COUNT; j++) {
+            SDL_ReleaseGPUTexture(device, bentPictures[i][j].texture);
+            bentPictures[i][j].texture = NULL;
+        }
     }
     characters = NULL;
     retired = NULL;
@@ -2591,14 +3338,20 @@ static const Character* GetOwner(const Entity* entity) {
     }
     if (isStage && IsOfPlayer(bank)) {
         // the same with who the player is
-        return bank < SHAPE_BANKS + BODY_BANKS && GetBody() == shapesBody
+        return bank < SHAPE_BANKS + BODY_BANKS && GetBody() == shapesBody &&
+                       (shapesBody != BODY_ALUCARD ||
+                        g_Servant == shapesServant)
                    ? bodyOwners[bank - SHAPE_BANKS]
                    : NULL;
     }
     // the stage can change while the paintings of another are being read
-    return bank < STAGE_BANKS && (!isStage || g_StageId == shapesStage)
-               ? owners[isStage][bank]
-               : NULL;
+    if (bank >= STAGE_BANKS || (isStage && g_StageId != shapesStage)) {
+        return NULL;
+    }
+    if (isStage && owners[2][bank] && owners[2][bank]->sheet == entity->unk5A) {
+        return owners[2][bank];
+    }
+    return owners[isStage][bank];
 }
 
 // Before the entities are drawn, also with the replacement off.
@@ -2611,7 +3364,12 @@ static void ObserveShapes(void) {
         memcpy(wolfLayers[WOLF_KEPT], wolfLayers[!buffer],
                wolfCounts[!buffer] * sizeof(wolfLayers[0][0]));
     }
-    shapeCounts[buffer] = wolfCounts[buffer] = ropeCounts[buffer] = 0;
+    if (!hasSaturn) {
+        shapeCounts[buffer] = 0;
+    }
+    hasSaturn = false;
+    wolfCounts[buffer] = ropeCounts[buffer] = 0;
+    bentCounts[buffer] = 0;
     isWolfOld[buffer] = isWolfWhole[buffer] = false;
     wholes[0].hasRing = wholes[1].hasRing = false; // until they are drawn
     wolfFrames[buffer] = shapesFrame;
@@ -2647,8 +3405,7 @@ static void CountUse(const Entity* e, int layer, bool isNew, int instant) {
         .instant = instant,
         .palette = e->palette,
         .flip = e->facingLeft,
-        .turned = (e->drawFlags &
-                   (ENTITY_SCALEX | ENTITY_SCALEY | ENTITY_ROTATE)) != 0,
+        .turned = (e->drawFlags & TURNED) != 0,
         .blend = e->blendMode ? e->blendMode & BLEND_QUARTER : -1,
         .isNew = isNew};
     unsigned i;
@@ -2662,6 +3419,10 @@ static void CountUse(const Entity* e, int layer, bool isNew, int instant) {
     if (GetHand(e) >= 0) {
         snprintf(use.bank, sizeof(use.bank), WEAPON_PREFIX "%u:%d",
                  weaponPrograms[GetHand(e)], (e->animSet & 1) + 1);
+    } else if ((u16)e->animSet == ANIMSET_OVL(SERVANT_BANK) &&
+               GetBody() == BODY_ALUCARD) {
+        snprintf(use.bank, sizeof(use.bank), SERVANT_PREFIX "%d:%d",
+                 (g_Servant - 1) & 7, SERVANT_BANK);
     } else {
         const char* overlay =
             !(e->animSet & 0x8000)            ? "dra"
@@ -2699,7 +3460,10 @@ static const ShapeColors* GetColors(const Character* c, const Shape* s) {
 }
 
 static const u16* GetPalette(unsigned n) {
-    return &g_Clut[n >> 8][(n & 0xFF) * COLORS_PER_PAL];
+    if (saturnColors) {
+        return saturnColors[n % SHAPE_OFFSETS];
+    }
+    return EffectArt_GetColors(n);
 }
 
 // The ones of light come straight from the palette, whatever it has.
@@ -2717,6 +3481,44 @@ static bool SetLightColors(
     return true;
 }
 
+// as CleanColors leaves the ones that were not given
+static bool IsBlank(const u16* colors) {
+    int i;
+
+    for (i = 1; i < COLORS_PER_PAL && colors[i] == 0x8000; i++) {
+    }
+    return i == COLORS_PER_PAL;
+}
+
+// All of it with the colors of a hit
+static void SetHurtColors(SpriteShapeQuad* q, const u16* now, bool isShadow) {
+    static const u8 numbers[2][5] = {{1, 2, 3, 4, 5}, {7, 7, 14, 6, 5}};
+    u16 tones[5];
+
+    // as SetColors does, without the outline: color 10 is in the body
+    for (int i = 0; i < 5; i++) {
+        const u16 color = now[numbers[isShadow][i]];
+        int j = i;
+
+        for (; j && Brightness(tones[j - 1]) > Brightness(color); j--) {
+            tones[j] = tones[j - 1];
+        }
+        tones[j] = color;
+    }
+    for (int i = 0; i < 5; i++) {
+        SetColor(q->quad.colors[i], tones[i]);
+    }
+    q->quad.mode = SPRITE_DRAW_TONES;
+}
+
+// How far the palettes of Maria, 0x114 to 0x11E, are when she is fought.
+static unsigned GetFightPalette(unsigned palette) {
+    return palette >= PAL_FLAG(0x240) && palette <= PAL_FLAG(0x24A) &&
+                   shapesStage == STAGE_CEN && Exclusivos_HasMariaFight()
+               ? 0x240 - 0x114
+               : 0;
+}
+
 // The colors of this moment, if the painting can take them.
 // hand is -1 for what is not a weapon.
 static bool SetShapeColors(SpriteShapeQuad* q, const ShapeColors* c,
@@ -2731,10 +3533,11 @@ static bool SetShapeColors(SpriteShapeQuad* q, const ShapeColors* c,
         (palette & PAL_UNK_FLAG) && first == PAL_UNK_13D && hand < 0;
     // as in the lists of the character, which have 16 bits: the Chakram takes a
     // palette of Alucard, that comes before the ones of the weapons
-    const u16 listed =
-        hand < 0 ? palette : palette - WEAPON_PALETTE - hand * N_WEAPON_PAL;
+    const u16 listed = hand < 0
+                           ? palette - GetFightPalette(palette)
+                           : palette - WEAPON_PALETTE - hand * N_WEAPON_PAL;
     bool isListed = isHurt || palette == PAL_FLAG(PAL_FILL_WHITE),
-         isSame = true;
+         isOwn = false, isSame = true;
 
     q->quad.mode = SPRITE_DRAW_PAINTED;
     if (p->psx && !p->hasMap) {
@@ -2742,31 +3545,25 @@ static bool SetShapeColors(SpriteShapeQuad* q, const ShapeColors* c,
         return !EffectArt_GetLabPalette() || first == EffectArt_GetLabPalette();
     }
     for (unsigned i = 0; i < c->paletteCount; i++) {
-        isListed |= c->palettes[i] == listed;
+        isOwn |= c->palettes[i] == listed;
     }
+    isListed |= isOwn || saturnColors != NULL;
     if (!isListed || first >= CLUT_COUNT) {
         return false;
     }
-    if ((isHurt || isShadow) && !p->psx) {
-        static const u8 numbers[2][5] = {{1, 2, 3, 4, 5}, {7, 7, 14, 6, 5}};
-        const u16* now = GetPalette(first);
-        u16 tones[5];
-
-        // as SetColors does, without the outline: color 10 is in the body
-        for (int i = 0; i < 5; i++) {
-            const u16 color = now[numbers[isShadow][i]];
-            int j = i;
-
-            for (; j && Brightness(tones[j - 1]) > Brightness(color); j--) {
-                tones[j] = tones[j - 1];
-            }
-            tones[j] = color;
-        }
-        for (int i = 0; i < 5; i++) {
-            SetColor(q->quad.colors[i], tones[i]);
-        }
-        q->quad.mode = SPRITE_DRAW_TONES;
+    if (palette == PAL_FLAG(PAL_FILL_WHITE) && !p->psx) {
+        SpriteArt_SetTones(&q->quad, first); // black is white too
         return true;
+    }
+    // the Cave Troll has its symbols in the colors of a hit, that he lists
+    if (((isHurt && !isOwn) || isShadow) && !p->psx) {
+        SetHurtColors(q, GetPalette(first), isShadow);
+        return true;
+    }
+    if (!p->hasMap && saturnColors) {
+        // another one of its kind, with other colors, stays as it was
+        return IsBlank(c->colors[0]) ||
+               !memcmp(c->colors[0], saturnColors[0], sizeof(c->colors[0]));
     }
     if (!p->hasMap) {
         // what is not of a hand has the same colors for both
@@ -2807,7 +3604,11 @@ static ShapeCommand* GetCommand(int ahead) {
     const unsigned buffer = g_CurrentBuffer == &g_GpuBuffers[1];
     const unsigned n = shapeCounts[buffer] + ahead;
 
-    return n < SHAPE_COMMANDS ? &shapeCommands[buffer][n] : NULL;
+    if (n >= SHAPE_COMMANDS) {
+        return NULL;
+    }
+    shapeCommands[buffer][n].quad.quad.bend.count = 0; // see BendWhole
+    return &shapeCommands[buffer][n];
 }
 
 // The whip of Richter: which of the 15 is this one, or -1. The game makes them
@@ -3224,7 +4025,7 @@ static void GetBox(const FoundLayer* f, Entity* e, int x, int y, bool flip,
     box->x1 = box->x3 = flip ? x - f->left + 1 : x + f->right;
     box->y0 = box->y1 = y + f->top;
     box->y2 = box->y3 = y + f->bottom;
-    if (e->drawFlags & (ENTITY_SCALEX | ENTITY_SCALEY | ENTITY_ROTATE)) {
+    if (e->drawFlags & TURNED) {
         func_800EB758(x, y, e, e->drawFlags, box, flip ? 2 : 0);
     }
 }
@@ -3328,6 +4129,16 @@ static int GetEstocShift(const Entity* e) {
     return e->facingLeft ? ESTOC_SHIFT : -ESTOC_SHIFT;
 }
 
+static void DropWeapon(SpriteShapeQuad* q, float drop) {
+    for (int i = 0; i < 4; i++) {
+        q->y[0][i] += drop;
+        q->y[1][i] += drop;
+    }
+    for (int i = 0; i < 3; i++) {
+        q->corner[i][1] += drop;
+    }
+}
+
 void SpriteArt_AddLayers(
     OT_TYPE* ot, int entity, int layers, int x, int y, const POLY_GT4* first) {
     Entity* e = &g_Entities[entity];
@@ -3363,8 +4174,13 @@ void SpriteArt_AddLayers(
         POLY_GT4 box;
 
         if (layers & (1 << layer)) {
+            SpriteShapeQuad* q = &GetCommand(0)->quad;
+
             GetBox(f, e, x + GetEstocShift(e), y, flip, &box);
             AddLayer(&ot[e->zPriority + over], f, &box, first, step, flip);
+            if (GetHand(e) >= 0 && posture.bend.count) {
+                DropWeapon(q, posture.bend.drop); // it is in his hand
+            }
         }
     }
 }
@@ -3563,8 +4379,12 @@ static POLY_GT4 Stand(const POLY_GT4* poly) {
 
 // A figure that takes any triangles of the piece, as the slices of a disc.
 static bool PlaceFree(SpriteShapeQuad* q, const POLY_GT4* poly,
-                      const Texture* t, int start, float left, float top) {
+                      const Texture* t, int start, float left, float top,
+                      bool isWeapon) {
     const Painting* p = t->shape->paintings[0];
+    // the limb of an enemy is cut with some of what is next to it
+    const int middle[2] = {(poly->u0 + poly->u1 + poly->u2 + poly->u3) / 4,
+                           (poly->v0 + poly->v1 + poly->v2 + poly->v3) / 4};
     const int corners[4][2] = {{poly->u0, poly->v0 - start},
                                {poly->u1, poly->v1 - start},
                                {poly->u2, poly->v2 - start},
@@ -3572,9 +4392,10 @@ static bool PlaceFree(SpriteShapeQuad* q, const POLY_GT4* poly,
 
     for (int i = 0; i < 4; i++) {
         const int* at = corners[i];
+        const int* in = isWeapon ? at : middle;
 
-        if (at[0] < t->uv[0] || at[0] > t->uv[0] + t->uv[2] ||
-            at[1] < t->uv[1] || at[1] > t->uv[1] + t->uv[3]) {
+        if (in[0] < t->uv[0] || in[0] > t->uv[0] + t->uv[2] ||
+            in[1] < t->uv[1] || in[1] > t->uv[1] + t->uv[3]) {
             return false;
         }
         q->free[i][0] = (at[0] - left) * t->shape->scale[0] / p->w;
@@ -3586,15 +4407,16 @@ static bool PlaceFree(SpriteShapeQuad* q, const POLY_GT4* poly,
 static bool SetTextureColors(SpriteShapeQuad* q, const Character* c,
                              const Texture* t, unsigned clut, int hand) {
     const Shape* s = t->shape;
+    // the same one for all of it: what is hit, or the white of a weapon
+    const bool isWhole =
+        hand >= 0 ? clut == PAL_FILL_WHITE
+                  : clut >= PAL_CC_FIRE_EFFECT && clut <= PAL_CC_BLUE_EFFECT_B;
 
     if (s->light) {
         return SetLightColors(q, s->light, clut);
     }
     return SetShapeColors(q, GetColors(c, s), s->paintings[0],
-                          hand >= 0 && clut == PAL_FILL_WHITE
-                              ? PAL_FLAG(clut)
-                              : clut - t->row,
-                          hand);
+                          isWhole ? PAL_FLAG(clut) : clut - t->row, hand);
 }
 
 static bool AddTexture(OT_TYPE* ot, const POLY_GT4* original, unsigned clut) {
@@ -3602,7 +4424,8 @@ static bool AddTexture(OT_TYPE* ot, const POLY_GT4* original, unsigned clut) {
     const int code = getcode(poly), page = poly->tpage & 0x19F;
     const int hand = page == WEAPON_TPAGE ? poly->v0 >= 128 : -1;
     const Character* const* bank = hand < 0 ? owners[1] : weaponOwners[hand];
-    const int bankCount = hand < 0 ? STAGE_BANKS : WEAPON_BANKS;
+    // with the ones for only one unk5A, that come next
+    const int bankCount = hand < 0 ? 2 * STAGE_BANKS : WEAPON_BANKS;
     // the primitives of the weapons do not count the last point of a piece
     const int slack = hand >= 0, start = hand > 0 ? 128 : 0;
     ShapeCommand* command = GetCommand(0);
@@ -3616,7 +4439,7 @@ static bool AddTexture(OT_TYPE* ot, const POLY_GT4* original, unsigned clut) {
     const bool isFree = poly->u0 != poly->u2 || poly->u1 != poly->u3 ||
                         poly->v0 != poly->v1 || poly->v2 != poly->v3;
 
-    if (!enabled || !command || (isFree && hand < 0) ||
+    if (!enabled || !command ||
         (hand < 0 ? g_StageId != shapesStage : !HasWeapons())) {
         return false;
     }
@@ -3624,7 +4447,8 @@ static bool AddTexture(OT_TYPE* ot, const POLY_GT4* original, unsigned clut) {
     for (int i = 0; i < bankCount * SHAPE_TEXTURES && !t; i++) {
         c = bank[i / SHAPE_TEXTURES];
         if (!c || i % SHAPE_TEXTURES >= c->textureCount) {
-            i |= SHAPE_TEXTURES - 1; // on to the next bank
+            // on to the next bank
+            i += SHAPE_TEXTURES - 1 - i % SHAPE_TEXTURES;
             continue;
         }
         t = &c->textures[i % SHAPE_TEXTURES];
@@ -3637,7 +4461,7 @@ static bool AddTexture(OT_TYPE* ot, const POLY_GT4* original, unsigned clut) {
         p = s->paintings[0];
         left = t->uv[0] - t->at[0] - s->anchor[0] / s->scale[0];
         top = t->uv[1] - t->at[1] - s->anchor[1] / s->scale[1];
-        if ((isFree ? !PlaceFree(q, poly, t, start, left, top)
+        if ((isFree ? !PlaceFree(q, poly, t, start, left, top, hand >= 0)
                     : !CutTexture(poly->u0, poly->u1, t->uv[0], t->uv[2], slack,
                                   left, p->w / s->scale[0], u, across) ||
                           !CutTexture(poly->v0 - start, poly->v2 - start,
@@ -3713,8 +4537,12 @@ static int GetWhole(int entity) {
     if (entity == PLAYER_CHARACTER) {
         return 0;
     }
-    return g_StageId == STAGE_BO6 && (u16)e->animSet == ANIMSET_OVL(1) &&
-                   e->unk5A == BOSS_DRAW
+    return e->unk5A == BOSS_DRAW &&
+                   ((g_StageId == STAGE_BO6 &&
+                     (u16)e->animSet == ANIMSET_OVL(1)) ||
+                    (HasDouble() && (u16)e->animSet == ANIMSET_OVL(BAT_BANK)) ||
+                    (g_StageId == STAGE_CEN && Exclusivos_HasMariaFight() &&
+                     (u16)e->animSet == ANIMSET_OVL(FIGHT_BANK)))
                ? 1
                : -1;
 }
@@ -3724,25 +4552,45 @@ static const u8* GetWholeSprite(const typeof(wholes[0])* w) {
     s16*** banks = (s16***)g_api.o.spriteBanks;
     const s16* frame;
 
-    if (w->bank != ANIMSET_OVL(1) && w->bank != ANIMSET_OVL(16)) {
+    if (w->bank != ANIMSET_OVL(1) && w->bank != ANIMSET_OVL(BAT_BANK) &&
+        w->bank != ANIMSET_OVL(FIGHT_BANK) && w->bank != ANIMSET_OVL(16)) {
         return NULL;
     }
     frame = banks[w->bank & 0x7FFF][w->pose];
     if (!(frame[0] & 0x8000)) {
         return NULL;
     }
-    return (w->bank == ANIMSET_OVL(1)
-                ? (u8**)g_api.o.unk2C
-                : (u8**)SPRITESHEET_PTR)[frame[0] & 0x7FFF];
+    return (w->bank == ANIMSET_OVL(1)            ? (u8**)g_api.o.unk2C
+            : w->bank == ANIMSET_OVL(16) ? (u8**)SPRITESHEET_PTR
+                                         : (u8**)g_api.o.unk30)[frame[0] &
+                                                                0x7FFF];
 }
 
 static void KeepWholeErased(int which, const void* copy) {
     typeof(wholes[0])* w = &wholes[which];
     const u8* sprite = GetWholeSprite(w);
 
-    w->copy.state = sprite && FindErased(&w->copy.erased, sprite, copy)
+    w->copy.state = sprite && FindErased(&w->copy.erased, sprite, copy, false)
                         ? COPY_ERASED
                         : COPY_UNKNOWN;
+}
+
+// Only for the body of the player and what it leaves behind.
+static void BendWhole(SpriteShapeQuad* q, const FoundLayer* f, int entity,
+                      const POLY_GT4* poly, bool flip) {
+    const Entity* e = &g_Entities[entity];
+    const float x = flip ? poly->x1 - 1 + f->left : poly->x0 - f->left;
+
+    if (entity < ACTOR_COUNT && IsOfPlayer(e->animSet & 0x7FFF) &&
+        (e->animSet & 0x8000) && !f->shape->psx && !f->shape->light &&
+        !(e->drawFlags & TURNED)) {
+        const unsigned pose = e->animCurFrame & 0x7FFF;
+        const Shape* arm = &GetOwner(e)->shapes[pose][1];
+
+        SetBend(&q->quad.bend, &f->painting->stance, entity, pose, x,
+                poly->y0 - f->top, q->x[0][0], q->x[0][1] - q->x[0][0],
+                q->y[0][0], q->quad.flip, arm->hasRing ? arm->ring : NULL);
+    }
 }
 
 bool SpriteArt_AddWhole(OT_TYPE* ot, const POLY_GT4* poly, int entity, int left,
@@ -3751,6 +4599,7 @@ bool SpriteArt_AddWhole(OT_TYPE* ot, const POLY_GT4* poly, int entity, int left,
     const int pose = e->animCurFrame & 0x7FFF, which = GetWhole(entity);
     typeof(wholes[0])* w = which < 0 ? NULL : &wholes[which];
     ShapeCommand* command = GetCommand(0);
+    const SpriteBend* bend;
     const bool isKept = (e->animCurFrame & ANIM_FRAME_LOAD) != 0;
     bool isFound;
 
@@ -3788,6 +4637,8 @@ bool SpriteArt_AddWhole(OT_TYPE* ot, const POLY_GT4* poly, int entity, int left,
         return false;
     }
     AddLayer(ot, &found[0], poly, poly, 1, flip);
+    BendWhole(&command->quad, &found[0], entity, poly, flip);
+    bend = &command->quad.quad.bend;
     if (isKept && w->copy.state == COPY_ERASED) {
         command->quad.quad.isErased = true;
         command->quad.quad.erased = w->copy.erased;
@@ -3796,12 +4647,103 @@ bool SpriteArt_AddWhole(OT_TYPE* ot, const POLY_GT4* poly, int entity, int left,
         if (FindLayer(entity, 1, 0)) {
             const Shape* s = found[1].shape;
 
+            command = GetCommand(0);
             AddLayer(ot + WHIP_HANDLE, &found[1], poly, poly, 1, flip);
+            command->quad.quad.bend = *bend; // the arm goes with the body
             w->hasRing = s->hasRing;
             PlaceRing(e, s, w->ring, w->way);
+            if (bend->count) {
+                // the picture is where the screen has the entity
+                const float x = w->ring[0] - e->posX.i.hi +
+                                (flip ? poly->x1 - 1 + left : poly->x0 - left);
+                const float y =
+                    w->ring[1] - e->posY.i.hi + poly->y0 - top;
+
+                float move[2];
+
+                SpriteBend_Move(bend, x, y, move);
+                w->ring[0] += move[0];
+                w->ring[1] += move[1];
+            }
         }
     }
     return true;
+}
+
+static const Character* GetSaturnOwner(u32 address) {
+    for (unsigned i = 0; g_StageId == shapesStage && i < characterCount; i++) {
+        const Character* c = characters[i];
+
+        for (unsigned j = 0; c->isSaturn && c->isReady && j < c->bankCount;
+             j++) {
+            if (c->banks[j].number == address && IsSaturnHere(&c->banks[j])) {
+                return c;
+            }
+        }
+    }
+    return NULL;
+}
+
+void SpriteArt_BeginSaturn(void) {
+    shapeCounts[g_CurrentBuffer == &g_GpuBuffers[1]] = 0;
+    hasSaturn = true;
+}
+
+bool SpriteArt_FindSaturn(const SpriteArtSaturn* s) {
+    const Character* c = enabled ? GetSaturnOwner(s->bank) : NULL;
+    const u32 key = s->bank << 8 | s->pose;
+    ShapeAge* age = &shapeAges[s->slot];
+    ShapeCommand* command = GetCommand(0);
+    bool isFound;
+
+    if (!c || !command || s->pose < 0 || s->pose >= SHAPE_POSES ||
+        !c->shapes[s->pose][0].count) {
+        return false;
+    }
+    // ObserveShapes does not know what these show
+    if (saturnKeys[s->slot] != key ||
+        (s32)(g_GameTimer - saturnEntered[s->slot]) < 0) {
+        saturnKeys[s->slot] = key;
+        saturnEntered[s->slot] = g_GameTimer;
+    }
+    age->entered = saturnEntered[s->slot];
+    found[0] = (FoundLayer){
+        .left = s->left,
+        .top = s->top,
+        .right = s->right,
+        .bottom = s->bottom,
+        .shape = &c->shapes[s->pose][0],
+    };
+    found[0].painting = PickPainting(found[0].shape, s->slot);
+    found[0].colors = GetColors(c, found[0].shape);
+    saturnColors = s->colors;
+    isFound = found[0].shape->light
+                  ? SetLightColors(&command->quad, found[0].shape->light,
+                                   found[0].shape->row)
+                  : SetShapeColors(&command->quad, found[0].colors,
+                                   found[0].painting, 0, -1);
+    saturnColors = NULL;
+    if (isFound && s->isHurt && !found[0].painting->psx &&
+        !found[0].shape->light) {
+        SetHurtColors(&command->quad, s->colors[0], false);
+    }
+    return isFound;
+}
+
+void SpriteArt_AddSaturn(
+    OT_TYPE* ot, const SpriteArtSaturn* s, const POLY_GT4* first, int count) {
+    SpriteShapeQuad* q = &GetCommand(0)->quad;
+
+    found[0].pieces = count < 64 ? (1ull << count) - 1 : ~0ull;
+    AddLayer(ot, &found[0], &s->corners, first, 1, s->flip);
+    // the horizontal grid is only for what the PS1 draws
+    for (int i = 0; i < 4; i++) {
+        q->x[0][i] *= 0.8f;
+        q->x[1][i] *= 0.8f;
+    }
+    for (int i = 0; i < 3; i++) {
+        q->corner[i][0] *= 0.8f;
+    }
 }
 
 const POLY_GT4* SpriteArt_GetPiece(u32 word, int n) {

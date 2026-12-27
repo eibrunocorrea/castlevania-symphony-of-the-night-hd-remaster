@@ -12,10 +12,13 @@ option(SATURN_STAGE_ENTITY_LABELS
 
 enable_testing()
 
-function(add_saturn_stage name source music test_stage stage_id)
+# boss: the music of the one that has it, or none
+function(add_saturn_stage name source music sounds test_stage stage_id)
+    set(boss ${ARGN})
     set(disc "${CMAKE_SOURCE_DIR}/disks/saturn")
     string(TOUPPER "${name}" upper)
-    set(asset_dir "${SOTN_RUNTIME_DATA_DIR}/ST/${upper}")
+    # not among the files of the disc, which some machines have read only
+    set(asset_dir "${CMAKE_BINARY_DIR}/saturn_stages/${upper}")
     file(GLOB saturn_common CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/src/pc/saturn/*.c"
         "${CMAKE_SOURCE_DIR}/src/pc/saturn/st/*.c")
@@ -31,7 +34,22 @@ function(add_saturn_stage name source music test_stage stage_id)
         "${asset_dir}/music/audio.xa"
         "${asset_dir}/music/audio.cue"
         "${asset_dir}/music/xa_config.h"
-        "${asset_dir}/music/xa_manifest.json")
+        "${asset_dir}/music/xa_manifest.json"
+        "${asset_dir}/sounds.bin")
+    set(boss_command)
+    if(boss)
+        list(APPEND outputs "${asset_dir}/boss/audio.xa"
+            "${asset_dir}/boss/xa_config.h")
+        set(boss_command
+            COMMAND ${SATURN_STAGE_CARGO_BIN} run --release
+                --manifest-path "${CMAKE_SOURCE_DIR}/tools/saturn/assets/Cargo.toml"
+                -- audio export-xa
+                "${disc}/SD/${boss}.PCM"
+                "${asset_dir}/boss"
+                --file-number 25
+                --channel 0
+                --prefix SATURN_BOSS_XA)
+    endif()
     add_custom_command(
         OUTPUT ${outputs}
         COMMAND ${SATURN_STAGE_CARGO_BIN} run --release
@@ -48,6 +66,13 @@ function(add_saturn_stage name source music test_stage stage_id)
                 "${asset_dir}/music"
                 --file-number 25
                 --channel 0
+        ${boss_command}
+        COMMAND ${SATURN_STAGE_CARGO_BIN} run --release
+                --manifest-path "${CMAKE_SOURCE_DIR}/tools/saturn/assets/Cargo.toml"
+                -- audio render-sfx
+                "${disc}"
+                "${sounds}.CRT"
+                "${asset_dir}/sounds.bin"
         DEPENDS
             ${SATURN_STAGE_CONVERTER_SOURCES}
             "${CMAKE_SOURCE_DIR}/tools/saturn/assets/Cargo.toml"
@@ -55,6 +80,9 @@ function(add_saturn_stage name source music test_stage stage_id)
             "${disc}/${source}.MAP"
             "${disc}/${source}.CHR"
             "${disc}/SD/${music}.PCM"
+            "${disc}/SD/${sounds}.CRT"
+            "${disc}/SD/SD_JO10.CRT"
+            "${disc}/SD/SD_ALK.CRT"
             "${disc}/0.BIN"
             "${disc}/GAME.PRG"
             "${disc}/LOAD.MAP"
@@ -63,13 +91,17 @@ function(add_saturn_stage name source music test_stage stage_id)
         COMMENT "Converting Saturn ${source} for its PC overlay slot")
     add_custom_target(${name}_pc_assets ALL DEPENDS ${outputs})
     add_dependencies(${PROJECT_NAME} ${name}_pc_assets)
-    add_dependencies(${name} ${name}_pc_assets)
+    add_dependencies(${name} ${name}_pc_assets saturn_items)
     target_compile_definitions(${name} PRIVATE
-        SATURN_STAGE_ASSET_DIR="${asset_dir}"
+        SATURN_STAGE_ASSET_DIR="saturn_stages/${upper}"
         SATURN_STAGE_SOURCE="${source}"
         SATURN_STAGE_ID=${stage_id}
         SATURN_STAGE_NATIVE_8X8)
-    target_include_directories(${name} PRIVATE "${asset_dir}")
+    target_include_directories(${name} PRIVATE "${asset_dir}"
+        "${SATURN_ITEMS_DIR}")
+    if(boss)
+        target_compile_definitions(${name} PRIVATE SATURN_STAGE_HAS_BOSS)
+    endif()
     if(SATURN_STAGE_ENTITY_LABELS)
         target_compile_definitions(${name} PRIVATE SATURN_STAGE_ENTITY_LABELS)
     endif()
@@ -89,7 +121,7 @@ function(add_saturn_stage name source music test_stage stage_id)
     add_test(NAME ${name}_rooms COMMAND ${name}_room_test)
 endfunction()
 
-add_saturn_stage(stage15 STAGE_15 SD25 TEST_STAGE15 0x42)
-add_saturn_stage(stage16 STAGE_16 SD26 TEST_STAGE16 0x43)
-add_saturn_stage(rstage15 RSTAGE15 SD29 TEST_RSTAGE15 0x62)
-add_saturn_stage(rstage16 RSTAGE16 SD2C TEST_RSTAGE16 0x63)
+add_saturn_stage(stage15 STAGE_15 SD25 SD_TEI TEST_STAGE15 0x42 SD2B)
+add_saturn_stage(stage16 STAGE_16 SD26 SD_ROUG TEST_STAGE16 0x43)
+add_saturn_stage(rstage15 RSTAGE15 SD29 SD_TEIX TEST_RSTAGE15 0x62)
+add_saturn_stage(rstage16 RSTAGE16 SD2C SD_ROUGX TEST_RSTAGE16 0x63)

@@ -152,6 +152,10 @@ static void Save(void) {
     s_File.facingLeft = PLAYER.facingLeft;
     StoreSaveData(&s_File.data.save, 0, 0);
     StoreRoomEntities(&s_File.data.room);
+    if (Exclusivos_StoreSpot(&s_File.data.save, &s_File.x, &s_File.y)) {
+        // the other game goes to another room, where these mean other things
+        s_File.data.room.magic = ~ROOM_ENTITIES_MAGIC;
+    }
 
     mkdir(QUICKSAVE_DIR, 0755);
     rename(QUICKSAVE_PATH, QUICKSAVE_PREVIOUS_PATH);
@@ -220,8 +224,16 @@ static void Load(void) {
     fclose(f);
     if (!ok || ApplySaveData(&s_File.data.save) < 0) {
         WARNF("quicksave: '%s' is not usable", QUICKSAVE_PATH);
+        if (ok && !PcHasStage(s_File.data.save.info.stage)) {
+            DebugMenu_Notify("This save is from an area of the Saturn, which "
+                             "this version does not have");
+            return;
+        }
         DebugMenu_Notify("ERROR: the save state is not valid");
         return;
+    }
+    if (Exclusivos_ApplySpot(&s_File.data.save, &s_File.x, &s_File.y)) {
+        s_File.data.room.magic = ROOM_ENTITIES_MAGIC;
     }
     INFOF("quicksave: back to stage %X room %d,%d at %d,%d", g_StageId,
           g_Tilemap.left, g_Tilemap.top, s_File.x, s_File.y);

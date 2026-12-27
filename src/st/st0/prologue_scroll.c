@@ -132,6 +132,19 @@ static void SetTitleDisplayBuffer(void) {
     g_GpuBuffers[0].disp.isrgb24 = g_GpuBuffers[1].disp.isrgb24 = 0;
 }
 
+#ifdef PLATFORM_PSYZ
+// the three of a fade go to the ends of a wide screen
+static void WidenFade(Primitive* prim) {
+    s32 width = (DISP_TITLE_W + WIDE_MORE * 2 + 2) / 3;
+    s32 i;
+
+    for (i = 0; WIDE_MORE && prim; prim = prim->next, i++) {
+        prim->x0 = i * width - WIDE_MORE;
+        prim->u0 = width;
+    }
+}
+#endif
+
 static s32 IsSkipRequested(void) {
     if (g_pads[0].tapped & PAD_START &&
         ((g_Settings.D_8003CB04 & 2) || g_GameClearFlag)) {
@@ -240,6 +253,9 @@ void PrologueScroll(void) {
             prim->drawMode =
                 DRAW_TPAGE2 | DRAW_TPAGE | DRAW_COLORS | DRAW_TRANSP;
         }
+#ifdef PLATFORM_PSYZ
+        WidenFade(&g_PrimBuf[D_801BEE0C]);
+#endif
         g_GameStep++;
         break;
     case 1:
@@ -429,6 +445,9 @@ void PrologueScroll(void) {
             prim = prim->next;
             i++;
         };
+#ifdef PLATFORM_PSYZ
+        WidenFade(&g_PrimBuf[primIndex]);
+#endif
 
         D_801BEE00 = 0;
         g_GameStep++;

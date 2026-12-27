@@ -979,6 +979,9 @@ loop_5:
         DrawOTag(g_CurrentOT);
 #endif
         func_800EA7CC();
+#ifdef PLATFORM_PSYZ
+        Exclusivos_ColorCape();
+#endif
         func_801361F8();
         if (func_80131F28() > 900) {
             CdInit();

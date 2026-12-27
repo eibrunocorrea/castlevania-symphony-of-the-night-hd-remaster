@@ -9,6 +9,45 @@ static const float white[3] = {1, 1, 1};
 
 // ---- reading
 
+bool ArtText_ReadStages(const Json* value, ArtStages* stages) {
+    const Json* list = ArtJson_Get(value, "stages");
+    const Json* player = ArtJson_Get(value, "player");
+
+    stages->count = 0;
+    stages->isOfMaria = player != NULL;
+    if (player && (player->kind != JSON_TEXT || strcmp(player->text, "maria"))) {
+        return false;
+    }
+    if (list && (list->kind != JSON_ARRAY || !list->first)) {
+        return false;
+    }
+    for (list = list ? list->first : NULL; list; list = list->next) {
+        if (list->kind != JSON_TEXT || stages->count == ART_STAGES) {
+            return false;
+        }
+        SDL_strlcpy(
+            stages->names[stages->count++], list->text, ART_STAGE_NAME);
+    }
+    return true;
+}
+
+bool ArtText_IsAlways(const ArtStages* stages) {
+    return !stages->count && !stages->isOfMaria;
+}
+
+bool ArtText_IsOfStage(
+    const ArtStages* stages, const char* name, bool isMaria) {
+    if (stages->isOfMaria && isMaria) {
+        return true;
+    }
+    for (int i = 0; i < stages->count; i++) {
+        if (!SDL_strcmp(stages->names[i], name)) {
+            return true;
+        }
+    }
+    return ArtText_IsAlways(stages);
+}
+
 bool ArtText_ReadNumbers(const Json* list, float* to, int count) {
     const Json* one = list && list->kind == JSON_ARRAY ? list->first : NULL;
 

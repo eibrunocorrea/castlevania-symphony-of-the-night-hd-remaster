@@ -43,6 +43,22 @@ typedef struct {
     float size; // how many times as big the letters are, or zero for one
 } ArtStyle;
 
+// "stages":["no3","np3"], as the folders of the rooms are called: what has it is
+// only read when the player gets to one of them. With "player":"maria" it is also
+// there wherever the player is Maria. Without any of the two, always
+#define ART_STAGES 8
+#define ART_STAGE_NAME 16
+typedef struct {
+    char names[ART_STAGES][ART_STAGE_NAME];
+    int count;
+    bool isOfMaria;
+} ArtStages;
+// False if it is not right
+bool ArtText_ReadStages(const Json* value, ArtStages* stages);
+bool ArtText_IsAlways(const ArtStages* stages);
+bool ArtText_IsOfStage(
+    const ArtStages* stages, const char* name, bool isMaria);
+
 bool ArtText_ReadNumbers(const Json* list, float* to, int count);
 // size and mean can be NULL. mean is the color of it, where it is opaque
 SDL_GPUTexture* ArtText_ReadPicture(

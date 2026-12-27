@@ -1181,6 +1181,102 @@ typedef enum {
     FAM_ACTIVE_NOSE_DEMON = FAM_STATS_NOSE_DEMON + 1,
 } FamiliarActiveIds;
 
+#ifdef PLATFORM_PSYZ
+#include "../src/pc/exclusivos/exclusivos.h"
+typedef struct PlayerStatusRetail {
+    /* 80097964 */ u8 relics[NUM_RELICS];
+    /* 80097982 */ u8 spells[NUM_SPELLS];
+    /* 8009798A */ u8 equipHandCount[NUM_HAND_ITEMS];
+    /* 80097A33 */ u8 equipBodyCount[NUM_BODY_ITEMS];
+    /* 80097A8D */ u8 equipHandOrder[NUM_HAND_ITEMS];
+    /* 80097B36 */ u8 equipBodyOrder[NUM_BODY_ITEMS];
+    /* 80097B90 */ char saveName[12];
+    /* 80097B9C */ u32 spellsLearnt;
+    /* 80097BA0 */ s32 hp;
+    /* 80097BA4 */ s32 hpMax;
+    /* 80097BA8 */ s32 hearts;
+    /* 80097BAC */ s32 heartsMax;
+    /* 80097BB0 */ s32 mp;
+    /* 80097BB4 */ s32 mpMax;
+    /* 80097BB8 */ s32 statsBase[4];
+    /* 80097BC8 */ s32 statsEquip[4];
+#if VERSION >= VER_BETA_MAD
+    /* 80097BD8 */ s32 statsTotal[4];
+#endif
+    /* 80097BE8 */ s32 level;
+    /* 80097BEC */ u32 exp;
+    /* 80097BF0 */ s32 gold;
+    /* 80097BF4 */ s32 killCount;
+    /* 80097BF8 */ u32 D_80097BF8;
+    /* 80097BFC */ u32 subWeapon;
+    // Note: some parts of game act like these two are just equipment[7]
+    /* 80097C00 */ u32 equipment[2];
+    /* 80097C00 */ u32 wornEquipment[5];
+    /* 80097C1C */ u32 attackHands[2]; // right hand, left hand
+    /* 80097C24 */ s32 defenseEquip;
+    /* 80097C28 */ u16 elementsWeakTo;
+    /* 80097C2A */ u16 elementsResist;
+    /* 80097C2C */ u16 elementsImmune;
+    /* 80097C2E */ u16 elementsAbsorb;
+    /* 80097C30 */ s32 timerHours;
+    /* 80097C34 */ s32 timerMinutes;
+    /* 80097C38 */ s32 timerSeconds;
+    /* 80097C3C */ s32 timerFrames;
+
+    // ALUCARD: murasama kill count
+    // MARIA: secondary subweapon
+    /* 80097C40 */ u32 D_80097C40;
+
+    /* 80097C44 */ FamiliarStats statsFamiliars[NUM_FAMILIARS];
+} PlayerStatusRetail; // the one of the saves
+typedef struct {
+    u8 relics[NUM_RELICS];
+    u8 spells[NUM_SPELLS];
+    u8 equipHandCount[HAND_ITEM_IDS];
+    u8 equipBodyCount[BODY_ITEM_IDS];
+    u8 equipHandOrder[HAND_ITEM_SLOTS];
+    u8 equipBodyOrder[BODY_ITEM_IDS];
+    char saveName[12];
+    u32 spellsLearnt;
+    s32 hp;
+    s32 hpMax;
+    s32 hearts;
+    s32 heartsMax;
+    s32 mp;
+    s32 mpMax;
+    s32 statsBase[4];
+    s32 statsEquip[4];
+#if VERSION >= VER_BETA_MAD
+    s32 statsTotal[4];
+#endif
+    s32 level;
+    u32 exp;
+    s32 gold;
+    s32 killCount;
+    u32 D_80097BF8;
+    u32 subWeapon;
+    // Note: some parts of game act like these two are just equipment[7]
+    u32 equipment[2];
+    u32 wornEquipment[5];
+    u32 attackHands[2]; // right hand, left hand
+    s32 defenseEquip;
+    u16 elementsWeakTo;
+    u16 elementsResist;
+    u16 elementsImmune;
+    u16 elementsAbsorb;
+    s32 timerHours;
+    s32 timerMinutes;
+    s32 timerSeconds;
+    s32 timerFrames;
+
+    // ALUCARD: murasama kill count
+    // MARIA: secondary subweapon
+    u32 D_80097C40;
+
+    FamiliarStats statsFamiliars[NUM_FAMILIARS];
+    u8 godspeed; // RELIC_FLAG_* of the God Speed Shoes
+} PlayerStatus;
+#else
 typedef struct {
     /* 80097964 */ u8 relics[NUM_RELICS];
     /* 80097982 */ u8 spells[NUM_SPELLS];
@@ -1227,6 +1323,7 @@ typedef struct {
 
     /* 80097C44 */ FamiliarStats statsFamiliars[NUM_FAMILIARS];
 } PlayerStatus; /* size=0x334 */
+#endif
 
 typedef enum {
     FADE_NONE,
@@ -1299,10 +1396,14 @@ typedef struct {
     /* 0x34 */ s32 saveSize;
 } SaveInfo; /* 0x38 */
 
-typedef struct {
+typedef struct SaveData {
     /* 0x000 */ MemcardHeader header;
     /* 0x200 */ SaveInfo info;
+#ifdef PLATFORM_PSYZ
+    /* 0x238 */ PlayerStatusRetail status;
+#else
     /* 0x238 */ PlayerStatus status;
+#endif
     /* 0x56C */ MenuNavigation menuNavigation;
     /* 0x5B8 */ GameSettings settings;
     /* 0x6C8 */ u8 castleFlags[0x300];
@@ -2190,10 +2291,16 @@ extern s32 g_WideShift;  // how much the room is moved to the right
 #define IF_WIDE_KEEP(wide, normal) (g_WideMargin ? (wide) : (normal))
 #define WIDE_SHIFT g_WideShift
 s32 Wide_Margin(void);
+bool PcHasStage(s32 stage);
 void Wide_ForgetEntity(const Entity* e);
 void Wide_NewFrame(void);
 void Wide_BeginRender(void);
 void Wide_EndRender(void);
+// for what the game does with a copy of the screen, which has 256 columns: the
+// sides of the background break in squares, or get dark (from 0 to 255)
+void Wide_KeepSides(void);
+void Wide_BreakSides(void);
+void Wide_DimSides(s32 dark);
 void Wide_BeginDraw(void);
 void Wide_RenderTilemap(void);
 Primitive* Wide_AdjustPrim(Primitive* prim, s32* tileWidth);

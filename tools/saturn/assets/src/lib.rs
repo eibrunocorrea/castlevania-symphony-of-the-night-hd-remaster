@@ -14,6 +14,7 @@ pub mod midi;
 pub mod player;
 pub mod psx_stage;
 pub mod seq;
+pub mod sfx;
 pub mod sheet;
 pub mod sprite;
 pub mod stage;

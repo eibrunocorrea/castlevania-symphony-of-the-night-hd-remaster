@@ -197,12 +197,22 @@ void InitStatsAndGear(bool isDeathTakingItems) {
         g_Status.statsFamiliars[i].unk8 = 0;
     }
 
+#ifdef PLATFORM_PSYZ
+    g_Status.godspeed = 0;
+    for (i = 0; i < HAND_ITEM_IDS; i++) {
+        g_Status.equipHandCount[i] = 0;
+    }
+    for (i = 0; i < HAND_ITEM_SLOTS; i++) {
+        g_Status.equipHandOrder[i] = HAND_ITEM_OF_SLOT(i);
+    }
+#else
     for (i = 0; i < 169; i++) {
         g_Status.equipHandCount[i] = 0;
         g_Status.equipHandOrder[i] = i;
     }
+#endif
 
-    for (i = 0; i < 90; i++) {
+    for (i = 0; i < LEN(g_Status.equipBodyCount); i++) {
         g_Status.equipBodyCount[i] = 0;
         g_Status.equipBodyOrder[i] = i;
     }

@@ -647,6 +647,10 @@ void EntityCutscenePhotograph(Entity* self) {
                 colorPtr[j] = newColor;
             }
         }
+#ifdef PLATFORM_PSYZ
+        // black by the time that this is a photo: blue has the most to go
+        Wide_DimSides((0x80 - prim->b0) * 0xFF / (0x80 - D_80182438[2]));
+#endif
 
         if (dualFlag == 0) {
             return;
@@ -655,6 +659,9 @@ void EntityCutscenePhotograph(Entity* self) {
         return;
 #endif
     case 3:
+#ifdef PLATFORM_PSYZ
+        Wide_DimSides(0xFF);
+#endif
         prim = self->ext.cutscenePhoto.prim;
         prim = prim->next;
 
@@ -741,6 +748,9 @@ void EntityCutscenePhotograph(Entity* self) {
         self->step++;
         break;
     case 4:
+#ifdef PLATFORM_PSYZ
+        Wide_DimSides(0xFF);
+#endif
         prim = self->ext.cutscenePhoto.prim;
         prim = prim->next;
         prim->drawMode = DRAW_HIDE;

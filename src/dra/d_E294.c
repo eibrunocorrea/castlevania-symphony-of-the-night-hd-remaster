@@ -1483,6 +1483,10 @@ s8 D_800B0188[] = {
     0x06, 0xF6, 0x0C, 0x07, 0x13, 0x06, 0x08, 0x08, 0x15, 0x0C, 0x0B, 0x09,
 };
 
+#ifdef PLATFORM_PSYZ
+extern AnimationFrame g_SpearWindup[], g_SpearDash[], g_SpearDashAtEdge[];
+#endif
+
 AnimationFrame* D_800B01B8[] = {
     D_800AE2A8, D_800AE2C0, D_800AE2C8, D_800AE2DC, D_800AE2E4, D_800AE340,
     D_800AE374, D_800AE394, D_800AE3D8, D_800AE3F8, D_800AE424, D_800AE42C,
@@ -1526,6 +1530,10 @@ AnimationFrame* D_800B01B8[] = {
     D_800B0054, D_800B007C, D_800B0084, D_800B00A8, D_800B00A8, D_800B00A8,
     D_800AFF08, D_800AFF38, D_800B00CC, D_800B00E8, D_800B00F8, D_800B0128,
     D_800AE5E0,
+#ifdef PLATFORM_PSYZ
+    [MOVE_SPEAR_DASH] = g_SpearDash,
+    [MOVE_SPEAR_DASH + 1] = g_SpearDashAtEdge,
+#endif
 };
 
 AnimationFrame* D_800B0594[] = {
@@ -1534,10 +1542,22 @@ AnimationFrame* D_800B0594[] = {
     D_800AEEB0, D_800AEADC, D_800AEB40, D_800AEB84, D_800AE308, D_800AE324,
     D_800AF14C, D_800AF374, D_800AF4A4, D_800AF574, D_800AF684, D_800AF7B8,
     D_800AF85C, D_800AF900, D_800AF9EC, D_800AE990, D_800AF2A8,
+#ifdef PLATFORM_PSYZ
+    [SPEAR_WINDUP] = g_SpearWindup,
+#endif
 };
 
 u8 D_800B0608[] = {
     0x41, 0x48, 0x4F, 0x56, 0x56, 0x68, 0x6F, 0x76, 0x7D, 0x84,
     0x8B, 0x92, 0x99, 0xA0, 0xA7, 0xAE, 0xB5, 0x41, 0x41, 0x41,
     0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41,
+#ifdef PLATFORM_PSYZ
+    [0x60 - 0x41] = 0x68,
+    [0x61 - 0x41] = 0x68,
+#endif
 };
+
+#ifdef PLATFORM_PSYZ
+STATIC_ASSERT(LEN(D_800B01B8) == MOVE_SPEAR_DASH + 2, "spear moves misplaced");
+STATIC_ASSERT(LEN(D_800B0594) == SPEAR_WINDUP + 1, "spear windup misplaced");
+#endif

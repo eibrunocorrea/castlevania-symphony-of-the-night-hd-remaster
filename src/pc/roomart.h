@@ -14,6 +14,9 @@ void RoomArt_Init(struct SDL_GPUDevice* device);
 void RoomArt_Destroy(void);
 void RoomArt_Toggle(void); // new art or the original one
 bool RoomArt_IsOn(void);
+void RoomArt_OnFrame(void);
+// "no3", from its number, or nothing for the title and others
+void RoomArt_GetStageName(int stage, char name[16]);
 
 // For RenderTilemap. Layer 0 is the room, the others are the backgrounds.
 // shift: how far to the side the layer is drawn, as the wide screen does with

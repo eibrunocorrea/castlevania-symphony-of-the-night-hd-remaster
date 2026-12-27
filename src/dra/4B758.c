@@ -365,7 +365,7 @@ void RenderEntities(void) {
                                r->spriteSheetIdx,
                                palette & PAL_UNK_FLAG ? palette & 0x7FFF
                                                       : animFrame[2] + palette,
-                               r->w, r->h, r->flipX != 0) &&
+                               r->w, r->h, r->flipX != 0, r->x, r->y) &&
                 !SpriteArt_AddWhole(
                     &r->ot[entity->zPriority], r->poly, r->index, r->xPivot,
                     r->yPivot, r->w, r->h, r->flipX != 0)) {

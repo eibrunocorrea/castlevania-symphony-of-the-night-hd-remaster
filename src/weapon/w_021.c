@@ -258,6 +258,32 @@ s32 func_97000_8017AF2C(Entity* self, s32 arg1) {
     return 1;
 }
 
+#ifdef ENABLE_SATURN_STAGES
+#define EXCLUSIVOS_FOOD
+#include "saturn_items/items.h"
+
+// The two that only the Saturn has go after the others, see HandleWeaponChr
+static s16** GetFoodSprites(void) {
+    static s16* sprites[LEN(g_Animset) + 1 + LEN(g_NewFood)];
+    u16* colors = (u16*)g_Clut + (g_HandId * N_WEAPON_PAL + 0x110 + 22) * 16;
+    s32 i;
+
+    for (i = 0; i < LEN(g_Animset); i++) {
+        sprites[i] = g_Animset[i];
+    }
+    if (g_Exclusivos) {
+        for (i = 0; i < LEN(g_NewFood); i++) {
+            sprites[LEN(g_Animset) + 1 + i] = g_NewFood[i];
+        }
+        for (i = 0; i < LEN(g_NewFoodColors) * COLORS_PER_PAL; i++) {
+            colors[i] = g_NewFoodColors[0][i];
+        }
+        LoadClut(g_Clut, 0, 0xF0);
+    }
+    return sprites;
+}
+#endif
+
 void EntityWeaponAttack(Entity* self) {
     Collider sp10;
     s16 xShift;
@@ -266,7 +292,11 @@ void EntityWeaponAttack(Entity* self) {
 
     switch (self->step) {
     case 0:
+#ifdef ENABLE_SATURN_STAGES
+        SetSpriteBank1(GetFoodSprites());
+#else
         SetSpriteBank1(g_Animset);
+#endif
         self->animSet = ANIMSET_OVL(0x10);
         self->palette = PAL_UNK_110;
         self->unk5A = 100;

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "maria.h"
+#ifdef ENABLE_SATURN_STAGES
+#include "../pc/exclusivos/maria_moves.h"
+#endif
 
 static s32 D_80174F80[11];
 static u8 D_80174FAC;
@@ -252,7 +255,11 @@ static PfnEntityUpdate entity_functions[] = {
     MarEntityDummy,
     MarEntityDummy,
     EntityMariaDollActivate,
+#ifdef ENABLE_SATURN_STAGES
+    MariaMoves_Entity,
+#else
     MarEntityDummy,
+#endif
     MarEntityDummy,
     MarEntityDummy,
     MarEntityDummy,
@@ -1517,7 +1524,12 @@ void MarEntityPlayerBlinkWhite(Entity* self) {
     self->posY.i.hi = PLAYER.posY.i.hi;
     self->posX.i.hi = PLAYER.posX.i.hi;
     self->facingLeft = PLAYER.facingLeft;
+#ifdef PLATFORM_PSYZ
+    // hers, or those and the ones of the Saturn: see maria_moves.c
+    sp44 = ((s16***)g_api.o.spriteBanks)[16][PLAYER.animCurFrame & 0x7FFF];
+#else
     sp44 = maria_spr[PLAYER.animCurFrame & 0x7FFF];
+#endif
     plSpriteIndex = *sp44++;
     plSpriteIndex &= 0x7FFF;
     selfX = self->posX.i.hi;

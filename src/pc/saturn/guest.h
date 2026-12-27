@@ -27,6 +27,37 @@
 #define SAT_COLLISION 0x0608FFF8u
 #define SAT_COLLISION_SIZE 0x2000
 #define SAT_FLASH_CLUTS 0x060846A8u
+// they point to the banks of pictures: of the stage, and that all stages share
+#define SAT_STAGE_BANKS 0x060645ECu
+#define SAT_SHARED_BANKS 0x06064650u
+
+// where the pictures find the colors of the first palette, in units of 8 bytes
+// of the memory of the VDP1. Every palette takes 4.
+#define SAT_COLOR_TABLES 0x1A2Cu
+// or, with this in SO_CLUT, right in the memory of the colors, after these
+#define SAT_CLUT_DIRECT 0x4000u
+#define SAT_DIRECT_COLORS 0x400u
+// all the pieces take the same one, when something was hit
+#define SAT_CLUT_HURT 0x8000u
+
+// of an object that shows a sprite, and of its pieces
+enum {
+    SO_FLAGS = 0x00,
+    SO_CLUT = 0x06,
+    SO_ROTATE = 0x08,
+    SO_SCALE_X = 0x0A,
+    SO_SCALE_Y = 0x0B,
+    SO_IMAGES = 0x1C,
+    SO_PARTS = 0x20,
+    SP_ATTRIBUTES = 0x00,
+    SP_OFFSET_X = 0x02,
+    SP_OFFSET_Y = 0x04,
+    SP_IMAGE = 0x06,
+    SP_NEXT = 0x0C,
+};
+#define SO_TURNED 0x40 // rotated or scaled
+#define SO_FLIP_X 0x10
+#define SO_FLIP_Y 0x20
 
 // offsets in the entity of the Saturn; the ones of the PS1 are not the same
 enum {
@@ -55,6 +86,7 @@ enum {
     SE_HITBOX_HEIGHT = 0x45,
     SE_HIT_FLAGS = 0x46,
     SE_INVINCIBILITY = 0x47,
+    SE_POSE = 0x52,
     SE_STUN_FRAMES = 0x54,
     SE_PARENT = 0x58,
     SE_NEXT_PART = 0x5C,
@@ -78,15 +110,27 @@ uint32_t SatGuest_EntityUpdate(int entityId);
 #define SAT_ORDERS 0x200
 typedef struct {
     int16_t priority; // below SAT_ORDERS
+    uint32_t object;  // that it is a piece of, or zero for a primitive
+    int32_t x, y;     // where that one is on the screen, 16.16
     uint8_t command[32];
 } SatSprite;
 // Ask the Saturn code what it would draw. The list is kept until next time.
-int SatGuest_BuildSprites(void);
+// 'more' is how many dots past each side of the screen to look, 0 for none
+int SatGuest_BuildSprites(int more);
 const SatSprite* SatGuest_Sprites(void);
 
 // provided by the bridge
 void SatBridge_PlaySfx(uint32_t id);
 void SatBridge_PlaySfxVolPan(uint32_t id, int volume, int pan);
+// by the stage: 'order' is the number that the Saturn gives to the music
+void SatStage_PlayMusic(uint32_t order);
+
+// the effects of the bank of the stage, see sound.c
+bool SatSound_Load(const char* name);
+void SatSound_Stop(void);
+bool SatSound_Play(uint32_t id, int volume, int pan);
+// the records of the bosses, that go with the save of the game
+int SatBridge_TimeAttack(int event, int action);
 
 // The queue of what is left to write in C: one entry per function of the four
 // stages. 'native' takes over from the interpreter as soon as it exists; it

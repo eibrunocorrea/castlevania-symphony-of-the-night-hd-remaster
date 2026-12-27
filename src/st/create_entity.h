@@ -416,6 +416,12 @@ void InitRoomEntities(s32 objLayoutId) {
     }
 #endif
 
+#ifdef PLATFORM_PSYZ
+    g_LayoutObjHorizontal =
+        Exclusivos_GetLayout(g_LayoutObjHorizontal, objLayoutId, false);
+    g_LayoutObjVertical =
+        Exclusivos_GetLayout(g_LayoutObjVertical, objLayoutId, true);
+#endif
     if (*g_LayoutObjHorizontal != LAYOUT_OBJ_START) {
         g_LayoutObjHorizontal++;
         temp = Random() & 0xFF;

@@ -1176,6 +1176,44 @@ pub fn verify(
     verify_collision(stitch, defs, saturn_collision, TILES, "NP3 shaft")
 }
 
+/// The PSX has a save room beside the shaft, that opens to the end of it. The
+/// Saturn has the end lower, and only rock there: without a way in, whoever left
+/// the save room would be inside the rock. This puts back the way of the PSX.
+#[derive(Clone, Copy)]
+struct SaveRoomWay {
+    /// The first row of the PSX in the stitched shaft.
+    shift: usize,
+    /// What comes from the PSX, in its own rows.
+    rows: (usize, usize),
+    columns: (usize, usize),
+    /// Its backdrop is of all the width there and in these rows, or it would show
+    /// where one begins.
+    backdrop: (usize, usize),
+    /// Where the ground of the PSX goes on and the shaft of the Saturn goes down:
+    /// row, column, tile and what is behind it, in the rows of the PSX too.
+    changed: &'static [(usize, usize, u16, u16)],
+}
+
+fn open_way_to_save_room(stitch: &mut Stitch, psx_fg: &[u16], psx_bg: &[u16], way: SaveRoomWay) {
+    for row in way.rows.0..=way.rows.1 {
+        for column in way.columns.0..=way.columns.1 {
+            let from = row * TILES + column;
+            let to = (row + way.shift) * TILES + column;
+            stitch.fg[to] = psx_fg[from];
+        }
+    }
+    for from in way.backdrop.0 * TILES..(way.backdrop.1 + 1) * TILES {
+        if psx_bg[from] != 0 {
+            stitch.bg[from + way.shift * TILES] = psx_bg[from];
+        }
+    }
+    for &(row, column, tile, behind) in way.changed {
+        let at = (row + way.shift) * TILES + column;
+        stitch.fg[at] = tile;
+        stitch.bg[at] = behind;
+    }
+}
+
 fn verify_collision(
     stitch: &Stitch,
     defs: &TileDefs,
@@ -1993,6 +2031,7 @@ struct ShaftStitchConfig {
     door_slot: u16,
     psx_entity_layout: usize,
     psx_entity_y_offset: i16,
+    save_room_way: SaveRoomWay,
     graft: AssetGraft,
 }
 
@@ -2080,6 +2119,9 @@ struct AssetGraft {
     room_right_overrides: &'static [(usize, i16)],
     cd: Option<(i16, i16)>,
     trigger: (i16, i16, i16),
+    /// Entities of the PSX that the room loses: its water was at the end of the
+    /// shaft, and now that it goes on it would be in the air. The Saturn has none.
+    dry: &'static [&'static str],
 }
 
 fn load_saturn_door(
@@ -2114,6 +2156,7 @@ fn write_stitched_entity_layout(
     layout: usize,
     y_offset: i16,
     door: &EntityRecord,
+    dry: &[&str],
 ) -> Result<()> {
     let direct = assets.join("entity_layouts.json");
     let path = if direct.exists() {
@@ -2141,6 +2184,7 @@ fn write_stitched_entity_layout(
             "PSX entity layout is missing its sentinels".to_string(),
         ));
     }
+    entities.retain(|entity| !dry.contains(&entity.id.as_str()));
     let end = entities.len() - 1;
     for entity in &mut entities[1..end] {
         entity.y = entity.y.checked_add(y_offset).ok_or_else(|| {
@@ -2514,7 +2558,7 @@ fn emit_stitched_asset_tree(
             &loaded.defs,
             &stitch.minted,
         )?;
-        write_stitched_entity_layout(staging, entity_layout, entity_y_offset, door)?;
+        write_stitched_entity_layout(staging, entity_layout, entity_y_offset, door, config.dry)?;
         write_stitched_rooms_and_layers(staging, config)
     })?;
     Ok(output)
@@ -2641,6 +2685,7 @@ const NO4_CONFIG: RoomStitchConfig = RoomStitchConfig {
         room_right_overrides: &[],
         cd: Some((36, 34)),
         trigger: (35, 34, 134),
+        dry: &[],
     },
 };
 
@@ -2707,6 +2752,7 @@ const RNO4_CONFIG: RoomStitchConfig = RoomStitchConfig {
         room_right_overrides: &[],
         cd: Some((27, 29)),
         trigger: (28, 29, 136),
+        dry: &[],
     },
 };
 
@@ -2793,6 +2839,7 @@ const NO0_CONFIG: RoomStitchConfig = RoomStitchConfig {
         room_right_overrides: &[],
         cd: Some((27, 36)),
         trigger: (28, 36, 133),
+        dry: &[],
     },
 };
 
@@ -2842,6 +2889,7 @@ const RNO0_CONFIG: RoomStitchConfig = RoomStitchConfig {
         room_right_overrides: &[],
         cd: Some((36, 27)),
         trigger: (35, 27, 135),
+        dry: &[],
     },
 };
 
@@ -3120,6 +3168,16 @@ const NP3_CONFIG: ShaftStitchConfig = ShaftStitchConfig {
     door_slot: 0x90,
     psx_entity_layout: 2,
     psx_entity_y_offset: 0,
+    save_room_way: SaveRoomWay {
+        shift: 0,
+        rows: (21, 28),
+        columns: (7, 15),
+        backdrop: (21, 29),
+        // A step as the others of the shaft, that one goes up and down through,
+        // instead of the end of the slope: the shaft goes on under it. Without
+        // it the rock above keeps whoever comes from below out of the way.
+        changed: &[(28, 7, 0x4F6, 0x59B), (28, 8, 0x4F6, 0x59B)],
+    },
     graft: AssetGraft {
         stage: "np3",
         data_dir: "",
@@ -3141,6 +3199,7 @@ const NP3_CONFIG: ShaftStitchConfig = ShaftStitchConfig {
         room_right_overrides: &[],
         cd: Some((3, 44)),
         trigger: (4, 44, 131),
+        dry: &["E_ID_18", "E_ID_2C"],
     },
 };
 
@@ -3156,6 +3215,13 @@ const RNO3_CONFIG: ShaftStitchConfig = ShaftStitchConfig {
     door_slot: 0x90,
     psx_entity_layout: 2,
     psx_entity_y_offset: (REVERSE_PSX_START * 16) as i16,
+    save_room_way: SaveRoomWay {
+        shift: REVERSE_PSX_START,
+        rows: (3, 10),
+        columns: (0, 8),
+        backdrop: (2, 10),
+        changed: &[(3, 8, 0, 0x577), (3, 7, 0, 0x570)],
+    },
     graft: AssetGraft {
         stage: "rno3",
         data_dir: "us",
@@ -3177,6 +3243,7 @@ const RNO3_CONFIG: ShaftStitchConfig = ShaftStitchConfig {
         room_right_overrides: &[(18, 58)],
         cd: Some((60, 19)),
         trigger: (59, 19, 132),
+        dry: &[],
     },
 };
 
@@ -3204,7 +3271,7 @@ pub fn stitch_np3(
     let (saturn_collision, saturn_art) =
         load_saturn_room_source(prg_path, map_path, &scratch, config.saturn)?;
 
-    let stitch = build(
+    let mut stitch = build(
         &saturn_art,
         &loaded.fg,
         &loaded.bg,
@@ -3226,6 +3293,7 @@ pub fn stitch_np3(
         config.reverse,
         0.98,
     )?;
+    open_way_to_save_room(&mut stitch, &loaded.fg, &loaded.bg, config.save_room_way);
     let door = load_saturn_door(prg_path, map_path, config.door_layout, config.door_slot)?;
     emit_stitched_asset_tree(
         np3_assets,
@@ -3297,7 +3365,7 @@ pub fn stitch_rno3(
     let aligned_start = TILES * REVERSE_PSX_START;
     aligned_fg[aligned_start..].copy_from_slice(&loaded.fg);
     aligned_bg[aligned_start..].copy_from_slice(&loaded.bg);
-    let stitch = build_room(
+    let mut stitch = build_room(
         &saturn_art,
         &aligned_fg,
         &aligned_bg,
@@ -3331,6 +3399,7 @@ pub fn stitch_rno3(
         // the rock is purple in this stage of the PSX and grey on the Saturn
         0.90,
     )?;
+    open_way_to_save_room(&mut stitch, &loaded.fg, &loaded.bg, config.save_room_way);
     let door = load_saturn_door(prg_path, map_path, config.door_layout, config.door_slot)?;
     emit_stitched_asset_tree(
         rno3_assets,
@@ -3491,6 +3560,7 @@ mod tests {
                 room_right_overrides: &[],
                 cd: Some((3, 44)),
                 trigger: (4, 44, 131),
+                dry: &["E_ID_18", "E_ID_2C"],
             },
         )
         .unwrap();

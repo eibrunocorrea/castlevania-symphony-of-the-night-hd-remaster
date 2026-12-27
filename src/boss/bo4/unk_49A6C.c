@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "bo4.h"
 #include "../../dra/subwpn_dagger.h"
+#ifdef PLATFORM_PSYZ
+#include "../../pc/spriteart.h"
+#endif
 
 // Used in dra/7E4BC, dra/bss, rbo5/unk_4907C, bo4/unk_49A6C
 typedef struct {
@@ -3662,6 +3665,9 @@ void EntityDopplegangerDissolves(Entity* self) {
         (self->step == 2 || self->step == 3)) {
         self->step = 4;
         LoadImage(&D_us_80181FE0, (u_long*)D_us_801D421C);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_DOUBLE_STATUE, (u_long*)D_us_801D421C);
+#endif
         self->ext.dissolve.unk7E = rand() & 0xFF;
         self->ext.dissolve.unk7C = 0x30;
         prim = &g_PrimBuf[self->primIndex];
@@ -3767,6 +3773,9 @@ void EntityDopplegangerDissolves(Entity* self) {
             }
         }
         LoadImage(&D_us_80181FD8, data);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_DOUBLE, data);
+#endif
         if (++self->ext.dissolve.unk7C == 8) {
             self->ext.dissolve.unk7C = 0;
             self->ext.dissolve.unk80 += 1;
@@ -3802,6 +3811,9 @@ void EntityDopplegangerDissolves(Entity* self) {
         }
 
         LoadImage(&D_us_80181FE0, data);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_DOUBLE_STATUE, data);
+#endif
         if (--self->ext.dissolve.unk7C <= 0) {
             if ((DOPPLEGANGER.step == Dop_Kill) || g_Dop.unk6A <= 0) {
                 if (self->ext.dissolve.unk7C < -0x1F) {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The title, and the screens that come before the game, with paintings.
+// The title, the screens that come before the game, the text that goes up after
+// the prologue and the end of the game, with paintings.
 //
 // They are in the effects.json of effectart.c:
 // "screens":[{"name":"title","items":[{"picture":"a.png","page":136,"clut":16,
@@ -13,19 +14,26 @@
 // nothing else is there in these screens. "margin":[6,6] is how many points of
 // the game the part has all around that are out of the piece. What the game
 // draws with half of its light goes that way too, but with "half":1 it is the
-// PNG that says how much of what is behind shows.
+// PNG that says how much of what is behind shows, and with "light":1 all of it
+// comes and goes with its light, as the letters at the end of the game.
+//
+// A screen that is only seen in some stages can have "stages":["st0"], to not
+// be in the GPU all the time.
 //
 // A screen can also have "wide":[{"picture":"b.png","at":[-88,0,88,240]}], for
 // what is out of the 4:3 picture on a wide screen, which is black otherwise. "at"
 // is where it goes, in the points of that screen (left, top, width and height).
 // It has the light of the first item, which has to be the background. Or else,
 // with "over":[24,[0,0,255,144]], it goes along with the items that have that
-// page and that cut, as something that moves in the background.
+// page and that cut, as something that moves in the background. With "along":1
+// "at" is from the corner of that item, and goes where it goes. "part" is the
+// same as in the items, for a picture with more than one of them.
 //
 // The fonts are as in dialogart.c. "text" is for the letters of 8 by 8 and for
 // the numbers, "label" for the words in the summary of a file, "info" for the
 // messages, "gothic" for the words of 16 by 16 and "name" for whose file it is.
-// Where a name is written each letter has its own place, and stays there.
+// Where a name is written each letter has its own place, and stays there. The
+// one of the text that goes up after the prologue is apart, in "scrollText".
 #include "screenart.h"
 #include <SDL3/SDL.h>
 #include <string.h>
@@ -33,9 +41,9 @@
 #include "effectart.h"
 #include "pc.h"
 
-#define MAX_ITEMS 256
-#define MAX_SIDES 32
-#define MAX_PICTURES 64
+#define MAX_ITEMS 1024
+#define MAX_SIDES 128
+#define MAX_PICTURES 256
 #define PAGE_BITS 0x19F // of a tpage: where it is and how many colors it has
 #define LINE_COUNT 16   // of the VRAM, for the messages
 #define LINE_HEIGHT 16
@@ -56,29 +64,41 @@
 #define SUMMARY_MIDDLE 0xC0
 #define CARD_MIDDLE 0x40 // the second one is a whole 0x100 to the right
 #define TEXT_BASE 7
+#define SCROLL_PAGE 8 // and the right side of the lines is in the next one
+#define SCROLL_PALETTE 0x221
+#define SCROLL_MIDDLE 251 // all of the lines are around it in the disk
 
 typedef struct {
-    SDL_GPUTexture* picture;
+    char* name;
+    void* texture; // or NULL while the player is in another stage
+    int size[2];
+    ArtStages stages;
+} Picture;
+
+typedef struct {
+    Picture* picture;
     int page, clut;
     float cut[4]; // left, top, right and bottom
     float uv[4];
     float out[2], outUv[2];
-    bool isHalf;
+    bool isHalf, isLight;
 } Item;
 
 typedef struct {
-    char* name;
-    SDL_GPUTexture* texture;
-    int size[2];
-} Picture;
-
-typedef struct {
-    SDL_GPUTexture* picture;
+    Picture* picture;
     float at[4]; // left, top, right and bottom
     int first;   // item of the background
     int page;    // or what it is over, or -1
     float cut[4];
+    float uv[4];
+    bool isAlong;
 } WideSide;
+
+// What is in a line of the text that goes up: only the first ones are there yet
+typedef struct {
+    char text[MAX_LETTERS];
+    int count;
+} ScrollLine;
 
 enum Side { SIDE_LEFT, SIDE_MIDDLE, SIDE_RIGHT };
 
@@ -92,13 +112,46 @@ static int pictureCount;
 static ArtFont text, label, info, gothic, name;
 static bool hasText;
 static SDL_AtomicInt isRead;
+static bool isMissed; // something whose picture is not here yet
 static char lines[LINE_COUNT][MAX_LETTERS];
 static bool isLineKept[LINE_COUNT];
+static ArtFont scroll;
+static bool hasScroll;
+static ScrollLine scrollLines[LINE_COUNT];
 
 // ---- reading
 
-static const Picture* ReadPicture(
-    SDL_GPUDevice* gpu, const char* folder, const Json* file) {
+// Only how big it is, from the start of the PNG
+static bool ReadSize(const char* folder, const char* name, int size[2]) {
+    static const u8 start[] = {0x89, 'P', 'N', 'G'};
+    u8 head[24];
+    char path[1024];
+    SDL_IOStream* f;
+    bool isRead;
+
+    SDL_snprintf(path, sizeof(path), "%s/%s", folder, name);
+    f = SDL_IOFromFile(path, "rb");
+    isRead = f && SDL_ReadIO(f, head, sizeof(head)) == sizeof(head) &&
+             !memcmp(head, start, sizeof(start));
+    SDL_CloseIO(f);
+    for (int i = 0; isRead && i < 2; i++) {
+        const u8* at = &head[16 + i * 4];
+
+        size[i] = at[0] << 24 | at[1] << 16 | at[2] << 8 | at[3];
+        isRead = size[i] > 0;
+    }
+    if (!isRead) {
+        WARNF("screenart: cannot read '%s'", path);
+    }
+    return isRead;
+}
+
+static SDL_GPUTexture* GetTexture(Picture* p) {
+    return SDL_GetAtomicPointer(&p->texture);
+}
+
+static Picture* ReadPicture(SDL_GPUDevice* gpu, const char* folder,
+                            const Json* file, const ArtStages* stages) {
     Picture* p = &pictures[pictureCount];
 
     if (!file || file->kind != JSON_TEXT) {
@@ -112,23 +165,31 @@ static const Picture* ReadPicture(
     if (pictureCount == MAX_PICTURES || !(p->name = SDL_strdup(file->text))) {
         return NULL;
     }
-    // one that cannot be read is only tried once
-    p->texture = ArtText_ReadPicture(gpu, folder, file, p->size, NULL);
+    // One that cannot be read is only tried once. The title can be the first
+    // thing of all, and goes later if the game starts somewhere else
+    p->stages = *stages;
+    if (!ArtText_IsOfStage(stages, "sel", false)) {
+        ReadSize(folder, p->name, p->size);
+    } else {
+        p->texture = ArtText_ReadPicture(gpu, folder, file, p->size, NULL);
+        p->size[0] = p->texture ? p->size[0] : 0;
+    }
     pictureCount++;
     return p;
 }
 
-static bool ReadItem(
-    SDL_GPUDevice* gpu, const char* folder, const Json* value, Item* to) {
-    const Picture* p =
-        ReadPicture(gpu, folder, ArtJson_Get(value, "picture"));
+static bool ReadItem(SDL_GPUDevice* gpu, const char* folder, const Json* value,
+                     const ArtStages* stages, Item* to) {
+    Picture* p =
+        ReadPicture(gpu, folder, ArtJson_Get(value, "picture"), stages);
     const Json* margin = ArtJson_Get(value, "margin");
     float cut[4], part[4], out[2] = {0};
 
     *to = (Item){.page = ArtJson_Number(value, "page", -1),
                  .clut = ArtJson_Number(value, "clut", -1),
-                 .isHalf = ArtJson_Number(value, "half", 0) != 0};
-    if (!p || !p->texture || to->page < 0 || to->clut < 0 ||
+                 .isHalf = ArtJson_Number(value, "half", 0) != 0,
+                 .isLight = ArtJson_Number(value, "light", 0) != 0};
+    if (!p || !p->size[0] || to->page < 0 || to->clut < 0 ||
         !ArtText_ReadNumbers(ArtJson_Get(value, "cut"), cut, 4) ||
         !ArtText_ReadNumbers(ArtJson_Get(value, "part"), part, 4) ||
         (margin && !ArtText_ReadNumbers(margin, out, 2))) {
@@ -149,20 +210,28 @@ static bool ReadItem(
         to->uv[i + 2] =
             (part[i] + part[i + 2]) / p->size[i] - to->outUv[i];
     }
-    to->picture = p->texture;
+    to->picture = p;
     return true;
 }
 
 static bool ReadSide(SDL_GPUDevice* gpu, const char* folder, const Json* value,
-                     int first, WideSide* to) {
-    const Picture* p =
-        ReadPicture(gpu, folder, ArtJson_Get(value, "picture"));
+                     const ArtStages* stages, int first, WideSide* to) {
+    Picture* p =
+        ReadPicture(gpu, folder, ArtJson_Get(value, "picture"), stages);
     const Json* over = ArtJson_Get(value, "over");
+    const Json* piece = ArtJson_Get(value, "part");
+    float part[4];
 
-    *to = (WideSide){.first = first, .page = -1};
-    if (!p || !p->texture ||
-        !ArtText_ReadNumbers(ArtJson_Get(value, "at"), to->at, 4)) {
+    *to = (WideSide){.first = first, .page = -1, .uv = {0, 0, 1, 1},
+                     .isAlong = ArtJson_Number(value, "along", 0) != 0};
+    if (!p || !p->size[0] ||
+        !ArtText_ReadNumbers(ArtJson_Get(value, "at"), to->at, 4) ||
+        (piece && !ArtText_ReadNumbers(piece, part, 4))) {
         return false;
+    }
+    for (int i = 0; piece && i < 2; i++) {
+        to->uv[i] = part[i] / p->size[i];
+        to->uv[i + 2] = (part[i] + part[i + 2]) / p->size[i];
     }
     if (over) {
         if (!over->first ||
@@ -175,12 +244,12 @@ static bool ReadSide(SDL_GPUDevice* gpu, const char* folder, const Json* value,
         to->at[i + 2] += to->at[i];
         to->cut[i + 2] += to->cut[i];
     }
-    to->picture = p->texture;
+    to->picture = p;
     return true;
 }
 
 void ScreenArt_Read(SDL_GPUDevice* gpu, const char* folder, const Json* list,
-                    const Json* words) {
+                    const Json* words, const Json* scrollFont) {
     const struct {
         const char* name;
         ArtFont* font;
@@ -195,14 +264,20 @@ void ScreenArt_Read(SDL_GPUDevice* gpu, const char* folder, const Json* list,
     for (; screen; screen = screen->next) {
         const Json* one = ArtJson_Get(screen, "items");
         const int start = itemCount;
+        ArtStages stages;
         int number = 1;
+
+        if (!ArtText_ReadStages(screen, &stages)) {
+            WARNF("screenart: the stages of a screen are invalid");
+            continue;
+        }
 
         for (one = one ? one->first : NULL; one; one = one->next, number++) {
             if (itemCount == MAX_ITEMS) {
                 WARNF("screenart: more than %d pieces", MAX_ITEMS);
                 break;
             }
-            if (ReadItem(gpu, folder, one, &items[itemCount])) {
+            if (ReadItem(gpu, folder, one, &stages, &items[itemCount])) {
                 itemCount++;
             } else {
                 WARNF("screenart: piece %d is invalid", number);
@@ -212,7 +287,8 @@ void ScreenArt_Read(SDL_GPUDevice* gpu, const char* folder, const Json* list,
         for (one = one ? one->first : NULL; one && itemCount > start;
              one = one->next) {
             if (sideCount == MAX_SIDES ||
-                !ReadSide(gpu, folder, one, start, &sides[sideCount])) {
+                !ReadSide(
+                    gpu, folder, one, &stages, start, &sides[sideCount])) {
                 WARNF("screenart: a side of a wide screen is invalid");
                 continue;
             }
@@ -227,11 +303,15 @@ void ScreenArt_Read(SDL_GPUDevice* gpu, const char* folder, const Json* list,
             WARNF("screenart: the letters '%s' are invalid", fonts[i].name);
         }
     }
-    SDL_SetAtomicInt(&isRead, itemCount > 0 || hasText);
+    hasScroll = scrollFont && ArtText_ReadFont(gpu, folder, scrollFont, &scroll);
+    if (scrollFont && !hasScroll) {
+        WARNF("screenart: the letters 'scrollText' are invalid");
+    }
+    SDL_SetAtomicInt(&isRead, itemCount > 0 || hasText || hasScroll);
 }
 
 void ScreenArt_Free(SDL_GPUDevice* gpu) {
-    ArtFont* const fonts[] = {&text, &label, &info, &gothic, &name};
+    ArtFont* const fonts[] = {&text, &label, &info, &gothic, &name, &scroll};
 
     SDL_SetAtomicInt(&isRead, 0);
     for (int i = 0; i < LEN(fonts); i++) {
@@ -243,7 +323,34 @@ void ScreenArt_Free(SDL_GPUDevice* gpu) {
         pictures[i] = (Picture){0};
     }
     pictureCount = itemCount = sideCount = 0;
-    hasText = false;
+    hasText = hasScroll = false;
+}
+
+void ScreenArt_ReadStage(
+    SDL_GPUDevice* gpu, const char* folder, const char* stage, bool isMaria) {
+    for (int i = 0; SDL_GetAtomicInt(&isRead) && i < pictureCount; i++) {
+        Picture* p = &pictures[i];
+
+        if (!ArtText_IsAlways(&p->stages) && p->size[0] && !GetTexture(p) &&
+            ArtText_IsOfStage(&p->stages, stage, isMaria)) {
+            const Json file = {.kind = JSON_TEXT, .text = p->name};
+            int size[2];
+
+            SDL_SetAtomicPointer(
+                &p->texture,
+                ArtText_ReadPicture(gpu, folder, &file, size, NULL));
+        }
+    }
+}
+
+void ScreenArt_LeaveStages(
+    SDL_GPUDevice* gpu, const char* stage, bool isMaria) {
+    for (int i = 0; i < pictureCount; i++) {
+        if (!ArtText_IsOfStage(&pictures[i].stages, stage, isMaria)) {
+            SDL_ReleaseGPUTexture(
+                gpu, SDL_SetAtomicPointer(&pictures[i].texture, NULL));
+        }
+    }
 }
 
 static bool IsOn(void) {
@@ -259,25 +366,40 @@ static const Item* FindItem(int page, int clut, const float taken[4]) {
         if (t->page == page && t->clut == clut && taken[0] >= t->cut[0] &&
             taken[1] >= t->cut[1] && taken[2] <= t->cut[2] &&
             taken[3] <= t->cut[3]) {
-            return t;
+            if (GetTexture(t->picture)) {
+                return t;
+            }
+            isMissed |= !ArtText_IsAlways(&t->picture->stages);
         }
     }
     return NULL;
 }
 
+bool ScreenArt_TakeMissed(void) {
+    const bool wasMissed = isMissed;
+
+    isMissed = false;
+    return wasMissed;
+}
+
 // What goes along with that item on a wide screen
-static bool AddSides(const Item* item, const float tint[3], float fade) {
-    static const float all[4] = {0, 0, 1, 1};
+static bool AddSides(const Item* item, const float box[4], const float tint[3],
+                     float fade) {
     bool isAdded = true;
 
     for (int i = 0; g_WideMargin && isAdded && i < sideCount; i++) {
         const WideSide* s = &sides[i];
+        SDL_GPUTexture* picture = GetTexture(s->picture);
         const bool isOver =
             s->page == item->page && !memcmp(s->cut, item->cut, sizeof(s->cut));
 
-        if (s->page < 0 ? item == &items[s->first] : isOver) {
-            isAdded =
-                EffectArt_AddPicture(s->picture, s->at, all, tint, fade);
+        if (picture && (s->page < 0 ? item == &items[s->first] : isOver)) {
+            float at[4];
+
+            for (int j = 0; j < 4; j++) {
+                at[j] = s->at[j] + (s->isAlong ? box[j & 1] : 0);
+            }
+            isAdded = EffectArt_AddPicture(picture, at, s->uv, tint, fade);
             hasSides |= isAdded && s->page < 0;
         }
     }
@@ -319,8 +441,13 @@ static bool AddItem(OT_TYPE* ot, const float box[4], const float taken[4],
         tint[i] = code & 1 ? 1 : rgb[i] / 128.0f;
     }
     fade = (code & 2) && !t->isHalf ? 0.5f : 0;
-    isAdded = EffectArt_AddPicture(t->picture, to, uv, tint, fade) &&
-              AddSides(t, tint, fade);
+    if (t->isLight) {
+        fade = 1 - MIN(tint[0], 1);
+        tint[0] = tint[1] = tint[2] = 1;
+    }
+    isAdded = EffectArt_AddPicture(
+                  GetTexture(t->picture), to, uv, tint, fade) &&
+              AddSides(t, box, tint, fade);
     EffectArt_End(ot, first, isAdded);
     return isAdded;
 }
@@ -617,6 +744,65 @@ static bool AddLines(OT_TYPE* ot, const SPRT* s) {
     return added == end - first;
 }
 
+// ---- the text after the prologue. Each letter is written when its line gets to
+// the bottom of the screen, and here it only shows from then on.
+
+void ScreenArt_ClearScroll(int line) {
+    if (line >= 0 && line < LINE_COUNT) {
+        scrollLines[line].count = 0;
+    }
+}
+
+void ScreenArt_TypeScroll(int line, const u8* str) {
+    ScrollLine* l;
+    int i = 0;
+
+    if (line < 0 || line >= LINE_COUNT) {
+        return;
+    }
+    l = &scrollLines[line];
+    if (!l->count++) {
+        for (; str[i] >= ART_FIRST_CODE && i < MAX_LETTERS - 1; i++) {
+            l->text[i] = str[i];
+        }
+        l->text[i] = 0;
+    }
+}
+
+// False if the letters of the game have to stay
+static bool AddScroll(OT_TYPE* ot, const SPRT* s, unsigned page) {
+    const ScrollLine* l = &scrollLines[s->v0 / LINE_HEIGHT];
+    const float width = GetWidth(&scroll, l->text);
+    const ArtStyle style = {0};
+    int first;
+    bool isAdded = true;
+
+    if (!l->count) {
+        return true;
+    }
+    if (width < 0) {
+        return false;
+    }
+    if (page != SCROLL_PAGE) {
+        return true; // it is all in the left side
+    }
+    first = EffectArt_Begin();
+    for (int pass = 0; first >= 0 && pass < 2; pass++) {
+        float pen = SCROLL_MIDDLE - width / 2;
+
+        for (int i = 0; isAdded && i < l->count && l->text[i]; i++) {
+            isAdded = ArtText_AddLetter(
+                &scroll, pass ? scroll.picture : scroll.shadow, l->text[i], pen,
+                s->y0 + scroll.base, &style);
+            pen += ArtText_GetAdvance(&scroll, l->text[i]);
+        }
+    }
+    if (first >= 0) {
+        EffectArt_End(ot, first, isAdded);
+    }
+    return true;
+}
+
 bool ScreenArt_AddSprite(
     OT_TYPE* ot, const SPRT* s, unsigned tpage, unsigned clut) {
     const float box[4] = {s->x0, s->y0, s->x0 + s->w, s->y0 + s->h};
@@ -625,6 +811,10 @@ bool ScreenArt_AddSprite(
 
     if (!IsOn()) {
         return false;
+    }
+    if (hasScroll && clut == SCROLL_PALETTE &&
+        (page == SCROLL_PAGE || page == SCROLL_PAGE + 1)) {
+        return AddScroll(ot, s, page);
     }
     if (hasText && page == LINE_PAGE && clut == LINE_PALETTE) {
         // the name of what is chosen in the first menu is there too, but only

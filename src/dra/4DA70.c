@@ -10,6 +10,7 @@
 #include "../pc/effectart.h"
 #include "../pc/dialogart.h"
 #include "../pc/screenart.h"
+#include "../pc/mapart.h"
 #endif
 
 static void DestroyPrimitive(Primitive* prim) {
@@ -556,6 +557,8 @@ void RenderPrimitives(void) {
                     if (!SpriteArt_AddPiece(
                             &r->ot[prim->priority], r->gt4, prim->clut) &&
                         !ScreenArt_AddPoly(
+                            &r->ot[prim->priority], r->gt4, prim->clut) &&
+                        !MapArt_Add(
                             &r->ot[prim->priority], r->gt4, prim->clut) &&
                         !EffectArt_Add(&r->ot[prim->priority], r->gt4,
                                        prim->clut, EFFECTART_PRIMITIVE)) {

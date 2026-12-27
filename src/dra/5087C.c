@@ -16,6 +16,7 @@ extern void (*D_psp_08CE9C48)();
 extern s32 D_psp_091CE570;
 #ifdef PLATFORM_PSYZ
 extern void SpawnPoint_Cancel(void);
+#include "../pc/mapart.h"
 #endif
 
 #if TARGET == TARGET_PSP
@@ -1144,6 +1145,11 @@ void DrawMapCursor(void) {
     if (tick == 0) {
         tick = 15;
     }
+#ifdef PLATFORM_PSYZ
+    if (MapArt_AddCursor(&gpu_ot[OTSIZE - 1], x + 16, y + 16, tick)) {
+        return;
+    }
+#endif
 
     x += tick;
     y += tick;

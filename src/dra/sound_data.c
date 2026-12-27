@@ -15,6 +15,9 @@ SeqData g_SeqInfo[] = {
 XaMusicConfig g_XaMusicConfigs[] = {
 #include GEN_VERSION(xa_music_config.h)
 #ifdef PLATFORM_PSYZ
+    // of the stages of the Saturn: theirs and the one of the boss
+    {0},
+    {0},
     {0},
     {0},
 #endif

@@ -12,6 +12,8 @@
 
 static SatSprite s_Sprites[MAX_SPRITES];
 static int s_SpriteCount;
+static uint32_t s_Object;
+static int32_t s_ObjectX, s_ObjectY;
 static const SatFunction* s_Functions;
 static int s_FunctionCount;
 
@@ -52,6 +54,17 @@ static void HookCopyBytes(void) {
     g_Sh2.r[0] = 0;
 }
 
+// about to draw an object: the same place that it works out for its pieces
+static void HookObject(void) {
+    uint32_t o = g_Sh2.r[4];
+
+    s_Object = o;
+    s_ObjectX = Sh2_Read32(o + 0x14) + (Sh2_Read16(o + 0x10) << 16) -
+                (Sh2_Read32(Sh2_Read32(0x0600B788)) << 16);
+    s_ObjectY = Sh2_Read32(o + 0x18) + (Sh2_Read16(o + 0x12) << 16) -
+                (Sh2_Read32(Sh2_Read32(0x0600B78C)) << 16);
+}
+
 // Same as SPR_2SetDrawPrty: what is past the last order goes in the last one,
 // and what is before the first is never drawn. The game hands out priorities
 // as 16 bits without a sign, so what goes below zero, like the bits that fly
@@ -62,6 +75,9 @@ static void HookSprite(void) {
     if (priority >= 0 && s_SpriteCount < MAX_SPRITES) {
         s_Sprites[s_SpriteCount].priority =
             priority < SAT_ORDERS ? priority : SAT_ORDERS - 1;
+        s_Sprites[s_SpriteCount].object = s_Object;
+        s_Sprites[s_SpriteCount].x = s_ObjectX;
+        s_Sprites[s_SpriteCount].y = s_ObjectY;
         memcpy(s_Sprites[s_SpriteCount].command, Sh2_Ptr(g_Sh2.r[5]), 32);
         s_SpriteCount++;
     }
@@ -72,6 +88,10 @@ static void HookPlaySfxVolPan(void) {
     SatBridge_PlaySfxVolPan(
         g_Sh2.r[4], (int32_t)g_Sh2.r[5], (int16_t)g_Sh2.r[6]);
     g_Sh2.r[0] = 0;
+}
+
+static void HookTimeAttack(void) {
+    g_Sh2.r[0] = SatBridge_TimeAttack(g_Sh2.r[4], g_Sh2.r[5]);
 }
 
 static bool Call(uint32_t address) { return Sh2_Call(address, 0, 0, 0, 0); }
@@ -93,8 +113,10 @@ bool SatGuest_Boot(const char* disc, const char* stage, int stageId) {
     Sh2_SetHook(0x0602371C, HookNothing);   // DMA_ScuResult
     Sh2_SetHook(0x060234F4, HookNothing);   // DMA_ScuInit
     Sh2_SetHook(0x06022E2C, HookSprite);    // SPR_2Cmd
+    Sh2_SetWatch(0x0600B4C4, HookObject);
     Sh2_SetHook(0x06011278, HookPlaySfx);
     Sh2_SetHook(0x06011AA0, HookPlaySfxVolPan);
+    Sh2_SetHook(0x0606F21C, HookTimeAttack);
 
     if (!Call(0x0601B1B4) ||     // entry points of GAME.PRG
         !Call(0x06007968) ||     // InitSpriteEngine
@@ -163,14 +185,39 @@ void SatGuest_DestroyEntity(int slot) {
     Sh2_Call(0x0600FFB8, SAT_ENTITY(slot), 0, 0, 0);
 }
 
-int SatGuest_BuildSprites(void) {
+// Sprites that are out of the screen are left out: what is compared with its
+// last column, 319, is in the middle of the code of the two ways to draw them.
+#define CAMERA_X 0x0605CD5Cu
+static void SetScreen(int more) {
+    Sh2_Write32(CAMERA_X, Sh2_Read32(CAMERA_X) - more);
+    Sh2_Write16(0x0600BA1C, 319 + (more > 0 ? more * 2 : 0));
+    Sh2_Write16(0x0600BCCC, 319 + (more > 0 ? more * 2 : 0));
+}
+
+static void MoveLeft(SatSprite* s, int dots) {
+    int i;
+
+    s->x -= dots << 16;
+    for (i = 12; i < 28; i += 4) {
+        PutBe16(&s->command[i], (s->command[i] << 8 | s->command[i + 1]) - dots);
+    }
+}
+
+int SatGuest_BuildSprites(int more) {
     uint8_t* shade;
     uint32_t base;
     int i, sprites;
 
     s_SpriteCount = 0;
+    s_Object = 0;
+    SetScreen(more);
     Call(0x0600BD68); // sprites
+    SetScreen(-more);
+    s_Object = 0;
     sprites = s_SpriteCount;
+    for (i = 0; more && i < sprites; i++) {
+        MoveLeft(&s_Sprites[i], more);
+    }
     Call(0x0600DE38); // primitives
     // Sprites point to their shading by address, primitives by number. Make it
     // a number for both.

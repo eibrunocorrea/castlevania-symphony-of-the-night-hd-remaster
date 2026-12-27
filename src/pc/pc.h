@@ -74,6 +74,13 @@ typedef struct FileUseContent {
     void* param;
 } FileLoad;
 
+// Folders of what is made out of its disc, in the one of the game or in the
+// one of the build: the four stages, and the ones that have a door to them
+#define SATURN_STAGES "saturn_stages"
+#define SATURN_ITEMS "saturn_items"
+#define SATURN_STITCHES "saturn_stitches/disks/us"
+FILE* SaturnFile_Open(const char* name, char* resolved, size_t size);
+
 #ifdef ENABLE_SATURN_STAGES
 // Doors to the stages that only the Saturn has. Off by default: the castle is
 // then the one of the PS1, file by file. Takes effect in the next stage that

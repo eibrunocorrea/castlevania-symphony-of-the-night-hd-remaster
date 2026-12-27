@@ -96,6 +96,11 @@ void func_8010E570(s32 arg0) {
 void func_8010E6AC(bool forceAnim13) {
     bool atLedge;
 
+#ifdef PLATFORM_PSYZ
+    if (Godspeed_StartWalk()) {
+        return;
+    }
+#endif
     atLedge = false;
     if (g_Player.vram_flag & IN_AIR_OR_EDGE) {
         atLedge = true;
@@ -129,13 +134,21 @@ void func_8010E6AC(bool forceAnim13) {
 }
 
 void func_8010E7AC(void) {
+#ifdef PLATFORM_PSYZ
+    bool isRunning = Godspeed_IsRunning();
+
+    Godspeed_CloseWindow();
+#endif
     SetPlayerStep(Player_Fall);
 
     if (g_Player.prev_step != Player_Walk) {
         SetPlayerAnim(28);
     }
 
-    PLAYER.velocityX = 0;
+#ifdef PLATFORM_PSYZ
+    if (!isRunning)
+#endif
+        PLAYER.velocityX = 0;
     PLAYER.velocityY = FIX(2);
     g_Player.timers[ALU_T_6] = 8;
 
@@ -149,13 +162,21 @@ void func_8010E7AC(void) {
 }
 
 void func_8010E83C(bool clearUnk44bit) {
+#ifdef PLATFORM_PSYZ
+    bool isRunning = Godspeed_IsRunning();
+
+#endif
     if (g_Player.unk72) {
         func_8010E7AC();
         return;
     }
     if (CheckMoveDirection()) {
         SetPlayerAnim(26);
+#ifdef PLATFORM_PSYZ
+        SetSpeedX(Godspeed_GetJumpSpeed());
+#else
         SetSpeedX(FIX(1.5));
+#endif
         g_Player.unk44 = 0;
     } else {
         SetPlayerAnim(22);
@@ -169,6 +190,9 @@ void func_8010E83C(bool clearUnk44bit) {
     if (g_Player.prev_step == Player_Walk) {
         g_Player.unk44 |= 0x10;
     }
+#ifdef PLATFORM_PSYZ
+    Godspeed_MarkJump(isRunning);
+#endif
 
     if (clearUnk44bit) {
         // clear the bit
@@ -560,6 +584,9 @@ block_45:
         return false;
     }
 
+#ifdef PLATFORM_PSYZ
+    Godspeed_CloseWindow();
+#endif
     var_s2 = equipped_item->playerAnim;
     switch (equipped_item->unk11) {
     case 29: // Muramasa
@@ -639,6 +666,9 @@ block_45:
         PlaySfx(SFX_VO_ALU_ATTACK_B);
         goto block_98;
     case 23: // Unknown, not a direct equippable item (but there are 4 of them)
+#ifdef PLATFORM_PSYZ
+    case ATTACK_SPEAR_DASH:
+#endif
         PLAYER.step = 0;
         CheckMoveDirection();
         SetSpeedX(FIX(5));
@@ -675,6 +705,9 @@ block_45:
         PlaySfx(SFX_VO_ALU_ATTACK_B);
         goto block_98;
     case 26: // Unknown, not a direct equippable item (but there are 2 of them)
+#ifdef PLATFORM_PSYZ
+    case ATTACK_SPEAR_THRUST:
+#endif
         PLAYER.step = 0;
         D_80139824 = 40;
         g_CurrentEntity->velocityY = 0;

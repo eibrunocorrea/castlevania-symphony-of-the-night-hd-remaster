@@ -8,6 +8,10 @@
 // each picture. It is off until F3 or the F1 menu turn it on. SOTN_ART is another
 // folder, and has it on from the start.
 //
+// With the doors to the stages of the Saturn, np3_sat-2-41 is tried before
+// np3-2-41, for the rooms that they change. Pictures of a room with another size
+// are left out.
+//
 //   {"version": 1, "size": [1792, 256],
 //    "actors": {"x": 224, "w": 455, "dy": 5, "shadow": 0.6},
 //    "pieces": [{"file": "parede.png", "layer": 0, "x": 0, "y": 0,
@@ -96,6 +100,8 @@
 #define ACTORS_RAMP 24    // pixels until everybody is as low as they get
 #define SHADOW_REACH 64.0f // no shadow for those who are higher than this
 #define PLAYER_ORDER 148
+#define FIRST_ROOM_LEFT 2 // of NO3, where Alucard comes in
+#define FIRST_ROOM_TOP 38
 #define ACTION_ORDER 0x60  // under this, the game draws backgrounds
 #define HUD_ORDER 0x1E0
 // The corridor takes 40 MB of the GPU (7168x1024 and two rails, and a third
@@ -548,8 +554,16 @@ static const char* GetRoot(void) {
 }
 
 // "no3", from its number
-static void GetStageName(int stage, char name[16]) {
-    snprintf(name, 16, "%s", g_StagesLba[stage].ovlName);
+void RoomArt_GetStageName(int stage, char name[16]) {
+    const char* saturn = SaturnStageOverlay(stage);
+
+    // the title and others have numbers past the end of the table
+    snprintf(name, 16, "%s",
+             saturn                                ? saturn
+             : stage == STAGE_SEL                  ? "sel"
+             : stage < 0 || stage > STAGE_TOP_ALT  ? ""
+             : !g_StagesLba[stage].ovlName         ? ""
+                                                   : g_StagesLba[stage].ovlName);
     for (int i = 0; name[i]; i++) {
         name[i] = tolower((unsigned char)name[i]);
     }
@@ -576,10 +590,22 @@ static Room* RequestRoom(int stage, int left, int top) {
             return r;
         }
     }
-    GetStageName(stage, name);
-    snprintf(dir, sizeof(dir), "%s/%s-%d-%d", GetRoot(), name, left, top);
-    snprintf(path, sizeof(path), "%s/room.json", dir);
-    text = SDL_LoadFile(path, &size);
+    RoomArt_GetStageName(stage, name);
+    text = NULL;
+#ifdef ENABLE_SATURN_STAGES
+    // the rooms that its doors change may have pictures of their own
+    if (g_SaturnDoorsNow) {
+        snprintf(dir, sizeof(dir), "%s/%s_sat-%d-%d", GetRoot(), name, left,
+                 top);
+        snprintf(path, sizeof(path), "%s/room.json", dir);
+        text = SDL_LoadFile(path, &size);
+    }
+#endif
+    if (!text) {
+        snprintf(dir, sizeof(dir), "%s/%s-%d-%d", GetRoot(), name, left, top);
+        snprintf(path, sizeof(path), "%s/room.json", dir);
+        text = SDL_LoadFile(path, &size);
+    }
     if (!text) {
         return NULL;
     }
@@ -676,7 +702,7 @@ static int ReadAheadOutside(const RoomHeader* h) {
     if (stage > STAGE_TOP_ALT || !SDL_GetAtomicInt(&isPaintedKnown)) {
         return 0;
     }
-    GetStageName(stage, name);
+    RoomArt_GetStageName(stage, name);
     for (int i = 0; i < paintedCount; i++) {
         const Painted* p = &painted[i];
 
@@ -779,6 +805,39 @@ static void UpdateRooms(void) {
         if (r->job && SDL_GetAtomicInt(&r->job->state) == READY) {
             FinishRoom(r);
         }
+    }
+}
+
+// Whoever loads a save arrives without walking there, and who has read the text
+// after the prologue too, but the game knows where to before it loads the stage.
+// To read it from then on takes less than what it has to do until the room shows
+void RoomArt_OnFrame(void) {
+    static int stage = -1, left, top;
+    int wasStage = stage, wasLeft = left, wasTop = top;
+    Room* r;
+
+    stage = -1;
+    if (!pipeline || !enabled) {
+        return;
+    }
+    if (g_GameState == Game_NowLoading &&
+        (D_8003C730 == 1 || D_8003C730 == 2)) {
+        stage = g_StageId;
+        left = g_Tilemap.left;
+        top = g_Tilemap.top;
+    } else if (g_GameState == Game_PrologueEnd && g_StageId == STAGE_ST0) {
+        stage = STAGE_NO3;
+        left = FIRST_ROOM_LEFT;
+        top = FIRST_ROOM_TOP;
+    }
+    if (stage < 0 || (stage == wasStage && left == wasLeft && top == wasTop)) {
+        return;
+    }
+    r = RequestRoom(stage, left, top);
+    if (r && r->job) {
+        SDL_LockMutex(jobsLock);
+        r->job->wanted = ++useCount;
+        SDL_UnlockMutex(jobsLock);
     }
 }
 
@@ -1132,9 +1191,15 @@ static void SetCommand(
 
 // The 3D view shows the original art, where the floor is not lower
 static bool IsActive(void) {
+    const Layer* l = room ? &room->layers[0] : NULL;
+
+    // Pictures of a room with another size are not of this one: the shaft of the
+    // entrance gets longer with the doors of the Saturn
     return pipeline && enabled && !View3D_IsShowing() && room && room->found &&
            roomStage == g_StageId && roomLeft == g_Tilemap.left &&
-           roomTop == g_Tilemap.top;
+           roomTop == g_Tilemap.top &&
+           (!l->tiles ||
+            (l->w == g_Tilemap.hSize * 16 && l->h == g_Tilemap.vSize * 16));
 }
 
 bool RoomArt_LowersActors(void) { return IsActive() && room->nDrops; }

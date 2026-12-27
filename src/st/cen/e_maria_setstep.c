@@ -217,6 +217,7 @@ static void func_pspeu_09241BD0(s32 max) {
     }
 }
 
+static s32 MarDoSubweapon(void);
 bool MarDoAttack(void) {
     s32 unused = 0;
     if (MarDoSubweapon() == 0) {

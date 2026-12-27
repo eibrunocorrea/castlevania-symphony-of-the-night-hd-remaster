@@ -26,10 +26,20 @@ SubweaponDef g_SubwpnDefs[] = {
 
 Equipment g_EquipDefs[] = {
 #include DRA_GEN_VERSION(equipment.h)
+#ifdef ENABLE_SATURN_STAGES
+#define EXCLUSIVOS_HANDS
+#include "saturn_items/items.h"
+#undef EXCLUSIVOS_HANDS
+#endif
 };
 
 Accessory g_AccessoryDefs[] = {
 #include DRA_GEN_VERSION(accessories.h)
+#ifdef ENABLE_SATURN_STAGES
+#define EXCLUSIVOS_BODY
+#include "saturn_items/items.h"
+#undef EXCLUSIVOS_BODY
+#endif
 };
 
 const char* g_MenuStr[] = {
@@ -242,10 +252,19 @@ RelicDesc g_RelicDefs[] = {
     {"Rib of Vlad", "１ of ５ Treasures． CON ＋１０", 267, 274, 0},
     {" Ring of Vlad", "１ of ５ Treasures． INT ＋１０", 271, 278, 0},
     {"Eye of Vlad", "１ of ５ Treasures． LCK ＋１０", 269, 276, 0},
+#ifdef PLATFORM_PSYZ
+    {"Godspeed Shoes", "Tap twice to run", SHOES_ICON, SHOES_ICON, 0},
+    {"", "", 0, 0, 0},
+#endif
 };
 
 EnemyDef g_EnemyDefs[] = {
 #include DRA_GEN_VERSION(enemydefs.h)
+#ifdef PLATFORM_PSYZ
+    // Maria, that only the PSP has: ENEMY_MARIA
+    {_S("Maria"), 400, 25, 33, 10, 0x33, 0x800, 0x1000, 0x200, 0, 46, 0, 0, 0,
+     0, 0, 0, 0, 0x08000010},
+#endif
 };
 
 // clang-format on

@@ -2991,7 +2991,7 @@ void EntityMariaCrashSummon(Entity* self) {
         if (self->ext.mariaCrashSummon.timer > 0) {
             prim = &g_PrimBuf[self->primIndex];
             prim->tpage = 0x17;
-            prim->clut = 0x13A;
+            prim->clut = PAL_CRASH & 0x3FF;
             prim->priority = 0x1C0;
             x = (self->ext.mariaCrashSummon.timer * 128) / 256;
             y = (self->ext.mariaCrashSummon.timer * 112) / 256;

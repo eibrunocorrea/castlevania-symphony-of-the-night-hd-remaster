@@ -72,6 +72,10 @@ s32 func_801B2E5C(s32 port) {
     return totalSize;
 }
 
+#ifdef FIX_UB
+const char* SaturnStageOverlay(int stageId); // see src/pc/pc.h
+#endif
+
 void HydrateSaveSummaryEntry(s32 port, s32 slot, s32 slotValue) {
     SaveData* save;
 
@@ -80,7 +84,8 @@ void HydrateSaveSummaryEntry(s32 port, s32 slot, s32 slotValue) {
 #ifdef FIX_UB
     // a damaged file would be read past the end of the icons and of the stages
     if (save->info.cardIcon < 0 || save->info.cardIcon >= 16 ||
-        save->info.stage < 0 || save->info.stage >= 80) {
+        save->info.stage < 0 ||
+        (save->info.stage >= 80 && !SaturnStageOverlay(save->info.stage))) {
         memset(&save->info, 0, sizeof(save->info));
     }
     save->info.name[sizeof(save->info.name) - 1] = '\0';

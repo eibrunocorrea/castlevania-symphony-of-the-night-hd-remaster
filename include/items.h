@@ -596,4 +596,9 @@ typedef enum ItemDrops {
     /* 0x182 */ ITEMDROP_ALUCART_MAIL,
 } ItemDrops;
 
+#ifndef PLATFORM_PSYZ
+#define HAND_SLOTS NUM_HAND_ITEMS
+#define BODY_SLOTS NUM_BODY_ITEMS
+#endif
+
 #endif

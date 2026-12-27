@@ -1365,7 +1365,7 @@ void ExecSoundCommands(void) {
         }
 
 #ifdef PLATFORM_PSYZ
-        if (id > 0x300 && id < 0x535) {
+        if (id > 0x300 && id < 0x537) {
 #elif REGION == REGION_JP
         if (id > 0x300 && id < 0x531) {
 #elif TARGET == TARGET_PSP

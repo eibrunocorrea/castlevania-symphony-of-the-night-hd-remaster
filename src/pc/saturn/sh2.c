@@ -19,6 +19,7 @@ static uint8_t s_Void[16];
 static uint8_t s_HookAt[RAM_SIZE / 2];
 static Sh2Hook s_Hooks[MAX_HOOKS];
 static int s_HookCount;
+static bool s_IsWatch[MAX_HOOKS];
 static uint32_t s_Div[8];
 static bool s_Fault;
 
@@ -160,7 +161,13 @@ void Sh2_SetHook(uint32_t addr, Sh2Hook hook) {
         return;
     }
     s_Hooks[++s_HookCount] = hook;
+    s_IsWatch[s_HookCount] = false;
     s_HookAt[(addr & (RAM_SIZE - 1)) >> 1] = s_HookCount;
+}
+
+void Sh2_SetWatch(uint32_t addr, Sh2Hook hook) {
+    Sh2_SetHook(addr, hook);
+    s_IsWatch[s_HookAt[(addr & (RAM_SIZE - 1)) >> 1]] = true;
 }
 
 static void Fault(const char* what, uint32_t pc, uint32_t op) {
@@ -735,7 +742,9 @@ static void Run(void) {
             return;
         }
         hook = s_HookAt[(pc & (RAM_SIZE - 1)) >> 1];
-        if (hook) {
+        if (hook && s_IsWatch[hook]) {
+            s_Hooks[hook]();
+        } else if (hook) {
             // the hook may call back into the Saturn code
             uint32_t pr = c->pr;
             s_Hooks[hook]();

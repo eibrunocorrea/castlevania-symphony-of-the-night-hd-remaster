@@ -4,7 +4,9 @@
 
 dialog_pack.py pack <folder of the effects> --font letters.ttf
     makes the PNG of the letters and of the panel and adds them to "dialog" in
-    the effects.json of the folder, which already has the frame
+    the effects.json of the folder, which already has the frame. The text that
+    scrolls after the prologue gets the same letters, in "scrollText"
+    (src/pc/screenart.c)
 dialog_pack.py measure <folder of the effects>
     measures every line of the US disc in those letters: the widest one, what
     would not fit in the box, and the letters that are missing
@@ -32,26 +34,30 @@ FONTS = {
     "text": (56, 500, (238, 234, 224), 4, 0, 7.5),
     "name": (52, 600, (232, 200, 130), 3, 2, 8),
 }
+# the text that scrolls: that screen has 512 points, and light stone behind it
+SCROLL = (92, 500, (238, 234, 224), 7, 1, 12)
+SCROLL_SCREEN = (3.75, 6)
 CURLY = {"'": "\u2019", "`": "\u2018"}
 
 
-def write_font(folder, kind, path):
-    size, weight, color, blur, between, base = FONTS[kind]
+def write_font(folder, kind, path, look, screen=SCREEN, dark_by=1.9):
+    size, weight, color, blur, between, base = look
     font = ImageFont.truetype(str(path), round(size * SHARP))
     font.set_variation_by_axes([weight])
     letters, x, y, row = [], 0, 0, 0
-    sheet = Image.new("L", (1024, 2048))
+    pad = max(PAD, round(blur * SHARP * 2.5))
+    sheet = Image.new("L", (1024 if size < 80 else 2048, 2048))
     for code in range(0x21, 0x7F):
         c = CURLY.get(chr(code), chr(code))
         left, top, right, bottom = font.getbbox(c, anchor="ls")
-        w, h = right - left + PAD * 2, bottom - top + PAD * 2
+        w, h = right - left + pad * 2, bottom - top + pad * 2
         if x + w > sheet.width:
             x, y, row = 0, y + row, 0
         ImageDraw.Draw(sheet).text(
-            (x + PAD - left, y + PAD - top), c, fill=255, font=font, anchor="ls")
-        advance = (font.getlength(c) / SHARP + between) / SCREEN[0]
+            (x + pad - left, y + pad - top), c, fill=255, font=font, anchor="ls")
+        advance = (font.getlength(c) / SHARP + between) / screen[0]
         letters.append(
-            [code, x, y, w, h, left - PAD, PAD - top, round(advance, 3)])
+            [code, x, y, w, h, left - pad, pad - top, round(advance, 3)])
         x, row = x + w, max(row, h)
     sheet = sheet.crop((0, 0, sheet.width, y + row))
     letter = Image.new("RGBA", sheet.size, color + (0,))
@@ -62,7 +68,7 @@ def write_font(folder, kind, path):
         one = Image.new("L", (w, h))
         one.paste(sheet.crop((x, y, x + w, y + h)), (3, 4))
         one = one.filter(ImageFilter.GaussianBlur(blur * SHARP))
-        dark.paste(one.point(lambda v: min(255, int(v * 1.9))), (x, y))
+        dark.paste(one.point(lambda v: min(255, int(v * dark_by))), (x, y))
     shadow = Image.new("RGBA", sheet.size, (0, 0, 0, 0))
     shadow.putalpha(dark)
     letter.save(folder / f"dialog-{kind}.png")
@@ -70,9 +76,9 @@ def write_font(folder, kind, path):
     return {
         "picture": f"dialog-{kind}.png",
         "shadow": f"dialog-{kind}-shadow.png",
-        "scale": [SCREEN[0] * SHARP, SCREEN[1] * SHARP],
+        "scale": [screen[0] * SHARP, screen[1] * SHARP],
         "base": base,
-        "space": round((font.getlength(" ") / SHARP + between) / SCREEN[0], 3),
+        "space": round((font.getlength(" ") / SHARP + between) / screen[0], 3),
         "letters": letters,
     }
 
@@ -97,8 +103,10 @@ def pack(args):
     root = json.loads(manifest.read_text())
     if "frame" not in root.get("dialog", {}):
         raise SystemExit(f"{manifest}: \"dialog\" has no frame")
-    for kind in FONTS:
-        root["dialog"][kind] = write_font(folder, kind, args.font)
+    for kind, look in FONTS.items():
+        root["dialog"][kind] = write_font(folder, kind, args.font, look)
+    root["scrollText"] = write_font(
+        folder, "scroll", args.font, SCROLL, SCROLL_SCREEN, 2.6)
     root["dialog"].update(write_panel(folder))
     manifest.write_text(json.dumps(root))
     print(f"{manifest}: the box of the dialogs is ready")

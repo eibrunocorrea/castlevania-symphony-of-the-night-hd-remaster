@@ -72,7 +72,11 @@ s32 func_800FD6C4(EquipKind equipTypeFilter) {
 
     switch (equipTypeFilter) {
     case EQUIP_HAND:
+#ifdef PLATFORM_PSYZ
+        return HAND_SLOTS;
+#else
         return NUM_HAND_ITEMS;
+#endif
     case EQUIP_HEAD:
         equipType = EQUIP_HEAD - 1;
         break;
@@ -87,7 +91,7 @@ s32 func_800FD6C4(EquipKind equipTypeFilter) {
         break;
     }
 
-    for (itemCount = 0, i = 0; i < NUM_BODY_ITEMS; i++) {
+    for (itemCount = 0, i = 0; i < BODY_SLOTS; i++) {
         if (g_AccessoryDefs[i].equipType == equipType) {
             itemCount++;
         }
@@ -410,7 +414,11 @@ s32 func_800FE044(s32 amount, s32 type) {
 
     // Collect a relic. "amount" here isn't an amount, it's the relic ID.
     if (type == 0x2000) {
+#ifdef PLATFORM_PSYZ
+        *Exclusivos_GetRelic(amount) = 3;
+#else
         g_Status.relics[amount] = 3;
+#endif
         if (g_RelicDefs[amount].unk0C) {
             g_Status.relics[amount] = 1;
         }

@@ -20,13 +20,31 @@ typedef struct {
     float dark[4];
 } SpriteDrawErased;
 
+// How far each point of a body goes, to the right and down, for its feet to
+// follow a slope: all of it from the ankles down, and nothing from the waist
+// up. And how far down all of him goes. In PS1 pixels, as the corners.
+#define SPRITE_BEND_KNOTS 6
+typedef struct {
+    int count; // of the points between which it changes evenly, or zero
+    float x[SPRITE_BEND_KNOTS], side[SPRITE_BEND_KNOTS], down[SPRITE_BEND_KNOTS];
+    float drop;
+    float waist, ankle;
+    // an arm that is as low as the feet goes down with them, and is not made
+    // shorter or longer: from the first x to the second one, and on. They are
+    // the same if there is none.
+    float arm[2];
+} SpriteBend;
+
 typedef struct {
     SDL_GPUTexture *picture, *cape;
+    SpriteBend bend;
     float x[4], y[4]; // POLY_GT4 order, in PS1 pixels
     Uint8 rgb[4][3];  // 128 leaves the texel unchanged
     float uv[4];      // left, top, right and bottom in it, in PS1 pixels
     bool sharp, flip, psx, isErased;
     bool wraps; // the picture goes on where it ends
+    bool isMask; // the game looks for it in the screen later: it gets the STP
+                 // bit. If it is the screen itself, only what has it blends
     int blend; // -1: opaque, 0 through 3: PS1 ABR
     enum SpriteDrawMode mode;
     float pixel[2];     // of the game, in fractions of the picture
@@ -44,6 +62,7 @@ typedef struct {
                          // top, left and bottom
     float box[4]; // of the original: left, top, right and bottom
     bool isWolf;  // the picture is the one of SpriteArt_DrawWolf
+    bool isBent;  // and it is a body on a slope, see BendView
     unsigned wolf;
 } EffectView;
 
@@ -76,9 +95,10 @@ enum SpriteDrawPass {
 // spriteart.c has these, and effectart.c draws with them too
 bool SpriteDraw_Init(SDL_GPUDevice* gpu);
 SDL_GPUSampler* SpriteDraw_GetSampler(bool sharp);
+#define SPRITE_DRAW_QUADS 32 // that can go at once, as in the vertex shader
 void SpriteDraw_DrawPass(
     SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const SpriteDrawQuad* q,
-    int scale, enum SpriteDrawPass drawPass);
+    int scale, enum SpriteDrawPass drawPass, int count);
 
 #endif
 
@@ -228,7 +248,7 @@ SDL_GPUSampler* SpriteDraw_GetSampler(bool sharp) {
 
 void SpriteDraw_DrawPass(
     SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const SpriteDrawQuad* q,
-    int scale, enum SpriteDrawPass drawPass) {
+    int scale, enum SpriteDrawPass drawPass, int count) {
     struct {
         Sint32 blend, psxScale, pass, mode;
         float pixel[2], corner[2];
@@ -237,7 +257,7 @@ void SpriteDraw_DrawPass(
     } options = {
         q->blend,   q->psx ? scale : 0,         drawPass,
         q->mode,    {q->pixel[0], q->pixel[1]}, {q->corner[0], q->corner[1]},
-        q->isErased, 0,                         q->wraps};
+        q->isErased, q->isMask,                 q->wraps};
 
     memcpy(options.colors, q->colors, sizeof(options.colors));
     memcpy(options.outline, q->outline, sizeof(options.outline));
@@ -246,7 +266,108 @@ void SpriteDraw_DrawPass(
     if (q->isErased) {
         SDL_PushGPUFragmentUniformData(cmd, 1, &q->erased, sizeof(q->erased));
     }
-    SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
+    SDL_DrawGPUPrimitives(pass, 4, count, 0, 0);
+}
+
+typedef struct {
+    float positionUv[4][4], tint[4][4]; // as in the vertex shader
+} SpriteDrawVertices;
+
+#define SPRITE_BEND_ROWS 9 // from the waist to the ankles
+#define SPRITE_BEND_CELLS ((SPRITE_BEND_ROWS + 2) * (SPRITE_BEND_KNOTS + 1))
+
+static float SpriteBend_GetLeg(const SpriteBend* b, float y) {
+    const float a =
+        SDL_clamp((y - b->waist) / (b->ankle - b->waist), 0.0f, 1.0f);
+
+    // a softer curve would fold the leg that goes up the most
+    return a * (0.5f + a * (1.5f - a));
+}
+
+static float SpriteBend_GetWeight(const SpriteBend* b, float x, float y) {
+    const float leg = SpriteBend_GetLeg(b, y);
+    const float length = b->arm[1] - b->arm[0];
+    const float arm =
+        length ? SDL_clamp((x - b->arm[0]) / length, 0.0f, 1.0f) *
+                     SDL_clamp((y - b->waist) / 8, 0.0f, 1.0f)
+               : 0;
+
+    return leg + (1 - leg) * arm;
+}
+
+// of a list with a number for each of its points
+static float SpriteBend_At(const SpriteBend* b, const float* list, float x) {
+    int i = 1;
+
+    while (i < b->count - 1 && x > b->x[i]) {
+        i++;
+    }
+    x = SDL_clamp(x, b->x[0], b->x[b->count - 1]);
+    return list[i - 1] + (list[i] - list[i - 1]) * (x - b->x[i - 1]) /
+                             (b->x[i] - b->x[i - 1]);
+}
+
+static void SpriteBend_Move(
+    const SpriteBend* b, float x, float y, float move[2]) {
+    move[0] = SpriteBend_At(b, b->side, x) * SpriteBend_GetLeg(b, y);
+    move[1] =
+        b->drop + SpriteBend_At(b, b->down, x) * SpriteBend_GetWeight(b, x, y);
+}
+
+// Cuts a picture that is upright in the pieces that the bend needs. The ones
+// that touch have the same corners, so there is nothing between them.
+static int SpriteBend_Cut(const SpriteBend* b, const SpriteDrawVertices* whole,
+                          const float x[4], const float y[4],
+                          const float unit[2],
+                          SpriteDrawVertices cells[SPRITE_BEND_CELLS]) {
+    float column[SPRITE_BEND_KNOTS + 2], row[SPRITE_BEND_ROWS + 3];
+    int columns = 0, rows = 0, count = 0;
+
+    column[columns++] = SDL_min(x[0], x[1]);
+    for (int i = 0; i < b->count; i++) {
+        if (b->x[i] > column[0] && b->x[i] < SDL_max(x[0], x[1])) {
+            column[columns++] = b->x[i];
+        }
+    }
+    column[columns++] = SDL_max(x[0], x[1]);
+    row[rows++] = SDL_min(y[0], y[2]);
+    for (int i = 0; i <= SPRITE_BEND_ROWS; i++) {
+        const float at =
+            b->waist + (b->ankle - b->waist) * i / SPRITE_BEND_ROWS;
+
+        if (at > row[0] && at < SDL_max(y[0], y[2])) {
+            row[rows++] = at;
+        }
+    }
+    row[rows++] = SDL_max(y[0], y[2]);
+    for (int j = 0; j < rows - 1; j++) {
+        for (int i = 0; i < columns - 1; i++) {
+            SpriteDrawVertices* cell = &cells[count++];
+
+            for (int k = 0; k < 4; k++) {
+                const float atX = column[i + (k & 1)], atY = row[j + (k >> 1)];
+                const float a = (atX - x[0]) / (x[1] - x[0]);
+                const float c = (atY - y[0]) / (y[2] - y[0]);
+                float move[2];
+
+                for (int n = 0; n < 4; n++) {
+                    const float(*from)[4] = whole->positionUv;
+                    const float(*tint)[4] = whole->tint;
+
+                    cell->positionUv[k][n] =
+                        (from[0][n] * (1 - a) + from[1][n] * a) * (1 - c) +
+                        (from[2][n] * (1 - a) + from[3][n] * a) * c;
+                    cell->tint[k][n] =
+                        (tint[0][n] * (1 - a) + tint[1][n] * a) * (1 - c) +
+                        (tint[2][n] * (1 - a) + tint[3][n] * a) * c;
+                }
+                SpriteBend_Move(b, atX, atY, move);
+                cell->positionUv[k][0] += move[0] * unit[0];
+                cell->positionUv[k][1] -= move[1] * unit[1];
+            }
+        }
+    }
+    return count;
 }
 
 static void SpriteDraw_Draw(const PsyzDrawTarget_SDL3GPU* t, void* data) {
@@ -266,9 +387,9 @@ static void SpriteDraw_Draw(const PsyzDrawTarget_SDL3GPU* t, void* data) {
     // lab pictures do the same. A painting is stored at the size it is drawn:
     // without the shift each of its points falls on one of the screen.
     const float shift = q->psx ? 0.5f : 0.0f;
-    struct {
-        float positionUv[4][4], tint[4][4];
-    } vertices = {0};
+    SpriteDrawVertices vertices = {0}, cells[SPRITE_BEND_CELLS];
+    const SpriteDrawVertices* first = &vertices;
+    int count = 1;
 
     // The strip uses the same diagonal (corners 1 and 2) as a PS1 quad.
     for (int i = 0; i < 4; i++) {
@@ -297,15 +418,30 @@ static void SpriteDraw_Draw(const PsyzDrawTarget_SDL3GPU* t, void* data) {
     }
     SDL_SetGPUScissor(pass, &t->area);
     SDL_BindGPUFragmentSamplers(pass, 0, textures, 2);
-    SDL_PushGPUVertexUniformData(t->cmd, 0, &vertices, sizeof(vertices));
-    if (q->blend == 2) {
-        SpriteDraw_DrawPass(t->cmd, pass, q, t->scale, SPRITE_DRAW_SUBTRACT);
+    if (q->bend.count) {
+        const float unit[2] = {2.0f * t->scale / t->w, 2.0f * t->scale / t->h};
+
+        first = cells;
+        count = SpriteBend_Cut(&q->bend, &vertices, q->x, q->y,
+                               unit, cells);
     }
-    if (q->blend != 2 || q->psx) {
-        SpriteDraw_DrawPass(t->cmd, pass, q, t->scale, SPRITE_DRAW_OVER);
-    }
-    if (q->psx) {
-        SpriteDraw_DrawPass(t->cmd, pass, q, t->scale, SPRITE_DRAW_MASK);
+    for (int i = 0; i < count; i += SPRITE_DRAW_QUADS) {
+        const int now = SDL_min(count - i, SPRITE_DRAW_QUADS);
+
+        SDL_PushGPUVertexUniformData(
+            t->cmd, 0, &first[i], now * sizeof(*first));
+        if (q->blend == 2) {
+            SpriteDraw_DrawPass(
+                t->cmd, pass, q, t->scale, SPRITE_DRAW_SUBTRACT, now);
+        }
+        if (q->blend != 2 || q->psx) {
+            SpriteDraw_DrawPass(
+                t->cmd, pass, q, t->scale, SPRITE_DRAW_OVER, now);
+        }
+        if (q->psx) {
+            SpriteDraw_DrawPass(
+                t->cmd, pass, q, t->scale, SPRITE_DRAW_MASK, now);
+        }
     }
     SDL_EndGPURenderPass(pass);
 }
@@ -408,9 +544,9 @@ static void SpriteShape_Draw(const PsyzDrawTarget_SDL3GPU* t, void* data) {
     SDL_BindGPUFragmentSamplers(pass, 0, textures, 2);
     for (int half = 0;
          half < (s->sectionCount ? s->sectionCount - 1 : s->halves); half++) {
-        struct {
-            float positionUv[4][4], tint[4][4];
-        } vertices = {0};
+        SpriteDrawVertices vertices = {0}, cells[SPRITE_BEND_CELLS];
+        const SpriteDrawVertices* first = &vertices;
+        int count = 1;
 
         for (int i = 0; i < 4; i++) {
             const SpriteShapeSection* section =
@@ -447,7 +583,14 @@ static void SpriteShape_Draw(const PsyzDrawTarget_SDL3GPU* t, void* data) {
         // no point is in both halves, or in none: only this one changes
         shape.side[3] =
             s->sectionCount || s->halves == 1 ? 0 : half ? 1 : -1;
-        SDL_PushGPUVertexUniformData(t->cmd, 0, &vertices, sizeof(vertices));
+        if (q->bend.count) { // only with one half, see SetBend
+            const float unit[2] = {
+                2.0f * t->scale / t->w, 2.0f * t->scale / t->h};
+
+            first = cells;
+            count = SpriteBend_Cut(&q->bend, &vertices, s->x[0], s->y[0],
+                                   unit, cells);
+        }
         for (int i = 0; i < SPRITE_DRAW_PASS_COUNT; i++) {
             if (i == SPRITE_DRAW_OVER ? q->blend == 2 && !q->psx && !s->partly
                 : i == SPRITE_DRAW_SUBTRACT ? q->blend != 2
@@ -463,7 +606,13 @@ static void SpriteShape_Draw(const PsyzDrawTarget_SDL3GPU* t, void* data) {
                 SDL_PushGPUFragmentUniformData(
                     t->cmd, 2, &q->erased, sizeof(q->erased));
             }
-            SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
+            for (int j = 0; j < count; j += SPRITE_DRAW_QUADS) {
+                const int now = SDL_min(count - j, SPRITE_DRAW_QUADS);
+
+                SDL_PushGPUVertexUniformData(
+                    t->cmd, 0, &first[j], now * sizeof(*first));
+                SDL_DrawGPUPrimitives(pass, 4, now, 0, 0);
+            }
         }
     }
     SDL_EndGPURenderPass(pass);

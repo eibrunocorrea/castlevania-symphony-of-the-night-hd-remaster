@@ -4,6 +4,12 @@
 #include "spriteart.h"
 #include "stages/overlay.h"
 #include <string.h>
+#ifdef ENABLE_SATURN_STAGES
+#define EXCLUSIVOS_FOOD
+#include "saturn_items/items.h"
+#define NEW_WEAPONS 60 // the first of the ones that only the Saturn has
+#define FOOD 21
+#endif
 
 void EntityWeaponAttackDummy(Entity* self) { NOT_IMPLEMENTED; }
 s32 func_ptr_80170004Dummy(Entity* self) { NOT_IMPLEMENTED; }
@@ -62,6 +68,18 @@ void HandleWeaponPrg(unsigned handId, unsigned weaponId) {
     SpriteArt_SetWeapon(handId, weaponId);
 }
 
+// what the PS1 does not have goes in the right side of the page, that is empty
+static void AddFood(u8* page, unsigned weaponId) {
+#ifdef ENABLE_SATURN_STAGES
+    int y;
+
+    for (y = 0; g_Exclusivos && weaponId == FOOD && y < LEN(g_NewFoodDots);
+         y++) {
+        memcpy(&page[y * 128 + 64], g_NewFoodDots[y], sizeof(g_NewFoodDots[y]));
+    }
+#endif
+}
+
 void HandleWeaponChr(unsigned handId, unsigned weaponId) {
     const int Width = 256;
     const int Height = 128;
@@ -70,13 +88,27 @@ void HandleWeaponChr(unsigned handId, unsigned weaponId) {
     char path[512];
 
     snprintf(path, sizeof(path), SOTN_DATA_DIR "/BIN/WEAPON%d.BIN", handId);
+#ifdef ENABLE_SATURN_STAGES
+    if (weaponId >= NEW_WEAPONS) {
+        char name[64];
+        FILE* f;
+
+        snprintf(name, sizeof(name), SATURN_ITEMS "/f_%03d.bin", weaponId);
+        if ((f = SaturnFile_Open(name, path, sizeof(path)))) {
+            fclose(f);
+        }
+        weaponId = 0;
+    }
+#endif
     switch (handId) {
     case 0:
         FileReadToBuf(path, g_Pix[0], weaponId * EntryLen, PixLen);
+        AddFood((u8*)g_Pix[0], weaponId);
         LoadTPage(g_Pix[0], 0, 0, 0x240, 0x100, Width, Height);
         break;
     case 1:
         FileReadToBuf(path, g_Pix[2], weaponId * EntryLen, PixLen);
+        AddFood((u8*)g_Pix[2], weaponId);
         LoadTPage(g_Pix[2], 0, 0, 0x240, 0x180, Width, Height);
         break;
     default:

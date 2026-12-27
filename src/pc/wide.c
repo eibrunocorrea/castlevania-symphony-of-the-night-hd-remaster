@@ -27,6 +27,7 @@
 #include "../dra/dra_bss.h"
 #include "../dra/menu.h"
 #include "stage.h"
+#include "wideshot.h"
 #include <psyz/video.h>
 #include <SDL3/SDL.h>
 #include <stdlib.h>
@@ -55,6 +56,33 @@ static s32 roomLeft, roomRight; // of the room being shown, in tilemap pixels
 static bool inRoom;             // showing the game, not a menu or a loading
 
 static TILE curtains[2][2];
+
+// the picture that melts when the player dies
+#define MELT_ORDER 0x1FF
+#define MELT_PAGE 0x10C
+static struct {
+    s16 y;
+    u8 wait, slow;
+} columns[WIDE_COLUMNS];
+static bool isMelting;
+static s32 meltShift; // g_WideShift when it was taken
+static u32 seed = 1;  // not of the game, which counts the ones it uses
+
+// the sides of the background that breaks in squares, of the size that
+// EntityDematerializeStageBg in src/st/st0/3D8F0.c has them
+#define CELL_W 17
+#define CELL_H 16
+#define CELL_COLUMNS 15 // that the game has
+#define CELL_MORE 6     // to each side
+#define CELL_LIFE 24    // frames until one that breaks is gone
+#define SHOT_ORDER 0x68 // with the background and nothing else, as the game
+#define SIDES_ORDER 0x6C
+#define DIM_ORDER 0x1F9
+static s16 cells[CELL_COLUMNS][CELL_MORE * 2]; // frames until each one breaks
+static bool isBreaking, takesSides;
+static s32 breakTime, sidesDark;
+static DR_MODE dimMode[2];
+static TILE dimmers[2][2];
 
 // who a primitive belongs to, when its priority does not tell it
 enum { OWNER_UNKNOWN, OWNER_ROOM, OWNER_SCREEN };
@@ -384,18 +412,28 @@ static void FindOwners(void) {
     }
 }
 
+// the player is dead, or the game goes back to the title
+static bool IsLastPicture(void) {
+    return g_GameState == Game_GameOver && g_StageId != STAGE_ST0 &&
+           (g_GameStep <= Gameover_AllocResources ||
+            g_GameStep >= Gameover_Alt);
+}
+
 void Wide_BeginRender(void) {
     s32 scroll, left;
 
     if (!g_WideMargin) {
         return;
     }
-    g_WideShift = 0;
-    // while the next stage loads, the last picture of this one stays on screen
+    // while the next stage loads, or the game ends, the last picture of this one
+    // stays on screen
     inRoom =
-        g_GameState == Game_Play &&
-        (g_GameStep == Play_Default || (inRoom && g_GameStep > Play_Default)) &&
+        ((g_GameState == Game_Play &&
+          (g_GameStep == Play_Default ||
+           (inRoom && g_GameStep > Play_Default))) ||
+         (inRoom && IsLastPicture())) &&
         g_CurrentBuffer->draw.clip.w == DISP_STAGE_W;
+    g_WideShift = 0;
     if (!inRoom) {
         return;
     }
@@ -434,6 +472,145 @@ static void DrawCurtains(s32 left, s32 right, s32 priority) {
     }
 }
 
+static u32 GetRandom(void) {
+    seed = seed * 1103515245 + 12345;
+    return seed >> 16;
+}
+
+// Each one has a column of the copy of the screen
+static bool IsColumn(const Primitive* prim) {
+    return prim->type == PRIM_GT4 && prim->priority == MELT_ORDER &&
+           prim->tpage >= MELT_PAGE && prim->tpage < MELT_PAGE + 4;
+}
+
+// As func_800E5358 in src/dra/game_handlers.c does, for the columns it does not
+// have. The others are where it has them.
+static void Melt(void) {
+    WidePart list[WIDE_COLUMNS];
+    const Primitive* prim;
+    s32 i, x, count = 0;
+
+    for (prim = g_PrimBuf; prim < &g_PrimBuf[MAX_PRIM_COUNT]; prim++) {
+        if (IsColumn(prim)) {
+            x = (prim->tpage - MELT_PAGE) * 64 + prim->u0;
+            columns[x + g_WideMargin + meltShift].y = prim->y0;
+        }
+    }
+    for (i = 0; i < WIDE_COLUMNS; i++) {
+        x = i - g_WideMargin - meltShift;
+        if ((x < 0 || x >= DISP_STAGE_W) && g_GameStep >= Gameover_5 &&
+            columns[i].y < DISP_ALL_H) {
+            if (columns[i].wait) {
+                columns[i].wait--;
+            } else if (columns[i].slow < 10 && (GetRandom() & 1)) {
+                columns[i].slow++;
+            } else {
+                columns[i].y += (GetRandom() & 3) ? 1 : 2;
+            }
+        }
+        if (columns[i].y < DISP_ALL_H) {
+            list[count++] =
+                (WidePart){x, 0, 1, DISP_ALL_H - columns[i].y,
+                           i - g_WideMargin, columns[i].y};
+        }
+    }
+    WideShot_Put(&g_CurrentBuffer->ot[MELT_ORDER], list, count);
+}
+
+// Takes the last picture, and then lets it fall. True if it did
+static bool UpdateMelting(void) {
+    s32 i;
+
+    if (g_GameState != Game_GameOver || g_StageId == STAGE_ST0 ||
+        g_GameStep >= Gameover_10) {
+        isMelting = false;
+        return false;
+    }
+    if (inRoom && g_GameStep == Gameover_AllocResources) {
+        // nothing is drawn in this frame: it is still there from the last one
+        WideShot_Take(&g_CurrentBuffer->ot[MELT_ORDER]);
+        isMelting = true;
+        meltShift = g_WideShift;
+        for (i = 0; i < WIDE_COLUMNS; i++) {
+            columns[i].y = columns[i].slow = 0;
+            columns[i].wait = (GetRandom() & 0x1F) + 1;
+        }
+    } else if (isMelting && g_GameStep > Gameover_AllocResources) {
+        Melt();
+        return true;
+    }
+    return false;
+}
+
+void Wide_KeepSides(void) { takesSides = true; }
+
+void Wide_BreakSides(void) {
+    s32 i, j, x, y;
+
+    if (!isBreaking) {
+        isBreaking = true;
+        breakTime = 0;
+        for (i = 0; i < CELL_COLUMNS; i++) {
+            for (j = 0; j < CELL_MORE * 2; j++) {
+                x = (j < CELL_MORE ? j - CELL_MORE : j - CELL_MORE + CELL_COLUMNS) *
+                        CELL_W + 8 - 0x80;
+                y = i * CELL_H + 8 - 0x80;
+                cells[i][j] =
+                    SquareRoot0(x * x + y * y) * 3 / 2 - (GetRandom() & 0x1F);
+            }
+        }
+    }
+}
+
+void Wide_DimSides(s32 dark) { sidesDark = dark; }
+
+static void DrawSides(void) {
+    WidePart list[CELL_COLUMNS * CELL_MORE * 2];
+    const s32 buffer = g_CurrentBuffer == &g_GpuBuffers[1];
+    s32 i, j, x, y, age, w, h, count = 0;
+
+    if (takesSides) {
+        WideShot_Take(&g_CurrentBuffer->ot[SHOT_ORDER]);
+        takesSides = false;
+    }
+    for (i = 0; isBreaking && i < CELL_COLUMNS; i++) {
+        for (j = 0; j < CELL_MORE * 2; j++) {
+            x = (j < CELL_MORE ? j - CELL_MORE : j - CELL_MORE + CELL_COLUMNS) *
+                CELL_W;
+            y = i * CELL_H;
+            age = CLAMP(breakTime - cells[i][j], 0, CELL_LIFE);
+            w = CELL_W * (CELL_LIFE - age) / CELL_LIFE;
+            h = CELL_H * (CELL_LIFE - age) / CELL_LIFE;
+            if (w && h) {
+                x += (CELL_W - w) / 2;
+                y += (CELL_H - h) / 2;
+                list[count++] = (WidePart){x, y, w, h, x, y};
+            }
+        }
+    }
+    if (isBreaking) {
+        breakTime++;
+        isBreaking = count > 0 && g_StageId == STAGE_ST0;
+        WideShot_Put(&g_CurrentBuffer->ot[SIDES_ORDER], list, count);
+    }
+    if (sidesDark) {
+        TILE* tile = dimmers[buffer];
+
+        for (i = 0; i < 2; i++, tile++) {
+            setTile(tile);
+            setSemiTrans(tile, true);
+            setRGB0(tile, sidesDark, sidesDark, sidesDark);
+            setXY0(tile, i ? DISP_STAGE_W : -320, 0);
+            setWH(tile, 320, DISP_ALL_H);
+            addPrim(&g_CurrentBuffer->ot[DIM_ORDER], tile);
+        }
+        // what is there gets that much darker
+        SetDrawMode(&dimMode[buffer], 0, 0, 2 << 5, NULL);
+        addPrim(&g_CurrentBuffer->ot[DIM_ORDER], &dimMode[buffer]);
+        sidesDark = 0;
+    }
+}
+
 #ifdef PSYZ_SHADOW_1X
 static void Audit(void);
 #endif
@@ -449,12 +626,20 @@ void Wide_EndRender(void) {
         Audit();
     }
 #endif
+    if (UpdateMelting()) {
+        // under what falls, and under the sides of a painting
+        DrawCurtains(0, DISP_STAGE_W, 0);
+        ScreenArt_TakesSides();
+        return;
+    }
     if (!inRoom) {
+        isBreaking = takesSides = false;
         if (!ScreenArt_TakesSides()) {
             DrawCurtains(0, g_CurrentBuffer->draw.clip.w, OTSIZE - 1);
         }
         return;
     }
+    DrawSides();
     left = roomLeft - g_Tilemap.scrollX.i.hi;
     right = roomRight - g_Tilemap.scrollX.i.hi;
     if (left > -g_WideMargin - g_WideShift ||
@@ -730,6 +915,11 @@ Primitive* Wide_AdjustPrim(Primitive* prim, s32* tileWidth) {
         out = *prim;
         out.x0 -= prim->x0 ? 0 : MENU_MORE;
         *tileWidth = prim->u0 + MENU_MORE;
+        return &out;
+    }
+    if (isMelting && IsColumn(prim)) {
+        out = *prim; // it is a part of what falls, see Melt
+        out.x0 = out.x1 = out.x2 = out.x3 = -DISP_STAGE_W;
         return &out;
     }
     if (!inRoom || type == PRIM_ENV) {

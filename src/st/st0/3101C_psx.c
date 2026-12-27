@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "st0.h"
 #include <cutscene.h>
+#ifdef PLATFORM_PSYZ
+#include "../../pc/screenart.h"
+#endif
 
 // This file uses g_Dialogue with a different struct than cutscene.c
 typedef struct {
@@ -95,6 +98,9 @@ void func_801B1198(s16 yVal) {
     rect.h = 0x10;
 
     ClearImage(&rect, 0, 0, 0);
+#ifdef PLATFORM_PSYZ
+    ScreenArt_ClearScroll(yVal);
+#endif
 }
 
 u16* func_801B11E8(u8 ch) {
@@ -165,6 +171,10 @@ void func_801B1298(Entity* self) {
                     ++g_Dialogue.nextLineX;
                     break;
                 }
+#ifdef PLATFORM_PSYZ
+                ScreenArt_TypeScroll(
+                    g_Dialogue.nextLineX, g_Dialogue.scriptCur - 1);
+#endif
                 glyph = func_801B11E8(nextChar);
                 if (glyph) {
                     glyphPtr = D_801BEE90[glyphIndex];
@@ -239,6 +249,10 @@ void func_801B1298(Entity* self) {
                 return;
             }
         } while (0);
+#ifdef PLATFORM_PSYZ
+        ScreenArt_TypeScroll(
+            g_Dialogue.nextLineX, g_Dialogue.scriptCur - 1);
+#endif
         glyph = func_801B11E8(nextChar);
 
         if (glyph) {

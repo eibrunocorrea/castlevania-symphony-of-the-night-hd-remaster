@@ -208,6 +208,10 @@ static s32 g_IsCutsceneDone;
 #if TARGET != TARGET_PSP
 extern u8 cutscene_data[];
 #endif
+#ifdef MARIA_FIGHT
+// the one of the PSP is in parts, around the fight: src/pc/exclusivos
+u8* MariaFight_GetScene(int params);
+#endif
 
 void EntityCutscene(Entity* self) {
     Primitive* prim;
@@ -310,7 +314,11 @@ void EntityCutscene(Entity* self) {
             DestroyEntity(self);
             break;
         }
+#ifdef MARIA_FIGHT
+        scriptLoaded = SetCutsceneScript(MariaFight_GetScene(self->params));
+#else
         scriptLoaded = SetCutsceneScript(cutscene_data);
+#endif
 #endif
         if (scriptLoaded) {
             self->flags |= FLAG_HAS_PRIMS | FLAG_UNK_2000;

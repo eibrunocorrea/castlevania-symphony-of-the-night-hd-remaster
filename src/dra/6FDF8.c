@@ -74,7 +74,10 @@ bool func_8010FDF8(s32 branchFlags) {
                     CreateEntFactoryFromEntity(g_CurrentEntity, BP_0, 0);
                 } else {
                     if (g_Player.unk44 & 0x10) {
-                        func_8010E6AC(1);
+#ifdef PLATFORM_PSYZ
+                        if (!Godspeed_Land())
+#endif
+                            func_8010E6AC(1);
                     } else {
                         func_8010E570(0);
                     }
@@ -94,7 +97,10 @@ bool func_8010FDF8(s32 branchFlags) {
                 PlaySfx(SFX_STOMP_HARD_B);
                 CreateEntFactoryFromEntity(g_CurrentEntity, BP_0, 0);
             } else if (g_Player.unk44 & 0x10) {
-                func_8010E6AC(1);
+#ifdef PLATFORM_PSYZ
+                if (!Godspeed_Land())
+#endif
+                    func_8010E6AC(1);
                 PlaySfx(SFX_STOMP_SOFT_B, SFX_arg, 0);
             } else if (abs(PLAYER.velocityX) > FIX(2)) {
                 PlaySfx(SFX_STOMP_HARD_B);

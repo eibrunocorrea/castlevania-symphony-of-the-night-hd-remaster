@@ -9,10 +9,14 @@
 #include <psyz/module.h>
 #include "pc.h"
 #include "music/xa_config.h"
+#ifdef SATURN_STAGE_HAS_BOSS
+#include "boss/xa_config.h"
+#endif
 #endif
 #include "overlay.h"
 #ifndef SATURN_STAGE_ROOM_TEST
 #include "../saturn/bridge.h"
+#include "../saturn/guest.h"
 #include "../saturn/st/satst.h"
 #endif
 
@@ -45,6 +49,7 @@ static u16 s_SaturnStageMasonryPalette[SATURN_STAGE_MASONRY_PALETTE_WORDS];
 static u16 s_SaturnStageMasonryTpage;
 static bool s_SaturnStageMasonryReady;
 static bool s_SaturnStageMusicStarted;
+static bool s_HasBossMusic;
 
 static bool SaturnStageLoadMasonry(void) {
     s32 length;
@@ -68,31 +73,69 @@ extern XaMusicConfig g_XaMusicConfigs[];
 enum {
     SATURN_STAGE_MUSIC = 0x533,
     SATURN_STAGE_MUSIC_LOOP_POINT,
+    SATURN_BOSS_MUSIC,
+    SATURN_BOSS_MUSIC_LOOP_POINT,
 };
 
-static void SaturnStageConfigureMusic(void) {
-    XaMusicConfig* start = &g_XaMusicConfigs[SATURN_STAGE_MUSIC - 0x300];
-    XaMusicConfig* loop =
-        &g_XaMusicConfigs[SATURN_STAGE_MUSIC_LOOP_POINT - 0x300];
-    u32 base = 0U - (u32)g_CurCdPos;
+static void SetMusic(int id, u32 base, u32 intro, u32 loopSector, u32 loopTime,
+                     int file, int channel, int volume) {
+    XaMusicConfig* config = &g_XaMusicConfigs[id - 0x300];
 
-    Psyz_CdSetDiskPath(SATURN_STAGE_ASSET_DIR "/music/audio.cue");
-    *start = (XaMusicConfig){
-        base,
-        SATURN_XA_INTRO_VSYNC,
-        SATURN_XA_FILE_NUMBER,
-        SATURN_XA_CHANNEL,
-        80,
-        0,
-        1};
-    *loop = (XaMusicConfig){
-        base + SATURN_XA_LOOP_SECTOR,
-        SATURN_XA_LOOP_VSYNC,
-        SATURN_XA_FILE_NUMBER,
-        SATURN_XA_CHANNEL,
-        80,
-        0,
-        0};
+    config[0] = (XaMusicConfig){base, intro, file, channel, volume, 0, 1};
+    config[1] = (XaMusicConfig){
+        base + loopSector, loopTime, file, channel, volume, 0, 0};
+}
+
+static void SaturnStageConfigureMusic(void) {
+    const u32 base = 0U - (u32)g_CurCdPos;
+    char path[512];
+    FILE* f;
+
+    if ((f = SaturnFile_Open(
+             SATURN_STAGE_ASSET_DIR "/music/audio.cue", path, sizeof(path)))) {
+        fclose(f);
+        Psyz_CdSetDiskPath(path);
+    }
+    SetMusic(SATURN_STAGE_MUSIC, base, SATURN_XA_INTRO_VSYNC,
+             SATURN_XA_LOOP_SECTOR, SATURN_XA_LOOP_VSYNC, SATURN_XA_FILE_NUMBER,
+             SATURN_XA_CHANNEL, SATURN_XA_VOLUME);
+#ifdef SATURN_BOSS_XA_VOLUME
+    s_HasBossMusic = false;
+    if ((f = SaturnFile_Open(
+             SATURN_STAGE_ASSET_DIR "/boss/audio.xa", path, sizeof(path)))) {
+        int first = Psyz_CdAddTrack(path);
+
+        fclose(f);
+        s_HasBossMusic = first >= 0;
+        SetMusic(SATURN_BOSS_MUSIC, base + first, SATURN_BOSS_XA_INTRO_VSYNC,
+                 SATURN_BOSS_XA_LOOP_SECTOR, SATURN_BOSS_XA_LOOP_VSYNC,
+                 SATURN_BOSS_XA_FILE_NUMBER, SATURN_BOSS_XA_CHANNEL,
+                 SATURN_BOSS_XA_VOLUME);
+    }
+#endif
+}
+
+// The numbers are the ones of the files of the disc: 0x12B is SD2B.PCM. A boss
+// asks for its own and then for the one of the stage.
+#define ORDER_SKELETON_LEADER 0x12B
+void SatStage_PlayMusic(u32 order) {
+    s32 music = SATURN_STAGE_MUSIC;
+
+    INFOF("saturn: music order %08X", order);
+    if (order >> 28 != 0xE) {
+        return;
+    }
+    if ((order & 0xFFFF) == ORDER_SKELETON_LEADER) {
+        if (!s_HasBossMusic) {
+            return;
+        }
+        music = SATURN_BOSS_MUSIC;
+    }
+    if (music != currentMusicId) {
+        // the menu stops the music, and plays this one when it closes
+        currentMusicId = music;
+        g_api.PlaySfx(music);
+    }
 }
 #endif
 
@@ -241,12 +284,21 @@ typedef struct {
     u_long code[1];
 } SaturnStageGridCommand;
 
+#ifdef SATURN_STAGE_ROOM_TEST
+#define g_WideMargin 0
+#define Wide_Shift() 0
+#endif
+// the columns that show, which are more in the wide screen, see wide.c
+#define SATURN_STAGE_LEFT (-g_WideMargin - Wide_Shift() - (g_WideMargin ? 4 : 0))
+#define SATURN_STAGE_RIGHT                                                     \
+    (DISP_STAGE_W + g_WideMargin - Wide_Shift() + (g_WideMargin ? 4 : 0))
+
 static SaturnStageNativeLayer s_NativeLayers[SATURN_STAGE_NATIVE_LAYERS];
 static SaturnStageGridCommand s_GridCommands[2][SATURN_STAGE_NATIVE_LAYERS][2];
 // The polygons of the game are prepared once and only filled in afterwards, so
 // they cannot be borrowed for another kind.
 #define SATURN_STAGE_MAX_BLOCKS                                                \
-    (SATURN_STAGE_NATIVE_LAYERS * (SATURN_STAGE_SATURN_W / 8 + 2) *            \
+    (SATURN_STAGE_NATIVE_LAYERS * (SATURN_STAGE_SATURN_W / 8 + 18) *           \
      (DISP_STAGE_H / 8 + 1))
 static POLY_FT4 s_Blocks[2][SATURN_STAGE_MAX_BLOCKS];
 static s32 s_BlockCount;
@@ -371,7 +423,7 @@ static bool SaturnStageLoadNativeRoom(s32 room) {
 
 static void SaturnStageDrawNativeBlock(
     SaturnStageNativeLayer* native, s32 order, s32 mapX, s32 mapY,
-    s32 blockWidth, s32 blockHeight, s32 x0, s32 y0, s32 x1) {
+    s32 blockWidth, s32 blockHeight, s32 x0, s32 y0, s32 x1, bool flip) {
     POLY_FT4* poly;
     u16 pnd;
     u16 character;
@@ -385,7 +437,9 @@ static void SaturnStageDrawNativeBlock(
     s32 dx;
     s32 dy;
 
-    if (x1 <= 0 || x0 >= SATURN_STAGE_SATURN_W || y0 <= -blockHeight * 8 ||
+    if (x1 <= SATURN_STAGE_TO_SATURN_X(SATURN_STAGE_LEFT) ||
+        x0 >= SATURN_STAGE_TO_SATURN_X(SATURN_STAGE_RIGHT) ||
+        y0 <= -blockHeight * 8 ||
         y0 >= DISP_STAGE_H || s_BlockCount >= SATURN_STAGE_MAX_BLOCKS) {
         return;
     }
@@ -416,6 +470,10 @@ static void SaturnStageDrawNativeBlock(
     u0 = index % SATURN_STAGE_ATLAS_COLUMNS * SATURN_STAGE_CHAR_SIZE;
     v0 = index / SATURN_STAGE_ATLAS_COLUMNS * SATURN_STAGE_CHAR_SIZE;
     u1 = u0 + blockWidth * SATURN_STAGE_CHAR_SIZE;
+    if (flip) {
+        u1 = u0;
+        u0 += blockWidth * SATURN_STAGE_CHAR_SIZE;
+    }
     v1 = v0 + blockHeight * SATURN_STAGE_CHAR_SIZE;
 
     poly = &s_Blocks[g_CurrentBuffer == &g_GpuBuffers[0] ? 0 : 1]
@@ -470,25 +528,26 @@ static void SaturnStageDrawNativeLayer(s32 layer, s32 order, bool wrap) {
     s32 mapY;
     s32 x0;
     s32 y0;
+    bool flip;
 
     if (layer == 1) {
-        scrollX = 0;
+        // it stays where it is when the picture slides
+        scrollX = SATURN_STAGE_TO_SATURN_X(Wide_Shift());
         scrollY = 10;
     }
     if (wrap) {
-        scrollX %= native->width * SATURN_STAGE_CHAR_SIZE;
         scrollY %= native->height * SATURN_STAGE_CHAR_SIZE;
-        if (scrollX < 0) {
-            scrollX += native->width * SATURN_STAGE_CHAR_SIZE;
-        }
         if (scrollY < 0) {
             scrollY += native->height * SATURN_STAGE_CHAR_SIZE;
         }
     }
     SaturnStageAddGridCommand(&grid[1], order, DISP_STAGE_W);
-    startX = scrollX / SATURN_STAGE_CHAR_SIZE;
+    startX = (scrollX + SATURN_STAGE_TO_SATURN_X(SATURN_STAGE_LEFT)) >> 3;
     startY = scrollY / SATURN_STAGE_CHAR_SIZE;
-    endX = startX + SATURN_STAGE_SATURN_W / SATURN_STAGE_CHAR_SIZE + 1;
+    endX = startX +
+           SATURN_STAGE_TO_SATURN_X(SATURN_STAGE_RIGHT - SATURN_STAGE_LEFT) /
+               SATURN_STAGE_CHAR_SIZE +
+           1;
     endY = startY + DISP_STAGE_H / SATURN_STAGE_CHAR_SIZE;
     for (logicalY = startY; logicalY <= endY; logicalY++) {
         mapY = wrap ? logicalY % native->height : logicalY;
@@ -497,13 +556,18 @@ static void SaturnStageDrawNativeLayer(s32 layer, s32 order, bool wrap) {
         }
         y0 = logicalY * SATURN_STAGE_CHAR_SIZE - scrollY;
         for (logicalX = startX; logicalX <= endX; logicalX++) {
-            mapX = wrap ? logicalX % native->width : logicalX;
+            mapX = logicalX;
+            // the sky is one screen wide: past it comes its reflection
+            flip = wrap && (mapX < 0 || mapX >= native->width);
+            if (flip) {
+                mapX = mapX < 0 ? -1 - mapX : native->width * 2 - 1 - mapX;
+            }
             if (mapX < 0 || mapX >= native->width) {
                 continue;
             }
             x0 = logicalX * SATURN_STAGE_CHAR_SIZE - scrollX;
             SaturnStageDrawNativeBlock(native, order, mapX, mapY, 1, 1, x0, y0,
-                                       x0 + SATURN_STAGE_CHAR_SIZE);
+                                       x0 + SATURN_STAGE_CHAR_SIZE, flip);
         }
     }
     SaturnStageAddGridCommand(&grid[0], order, SATURN_STAGE_SATURN_W);
@@ -525,8 +589,8 @@ static void SaturnStageDrawBackScreen(void) {
     SetTile(tile);
     SetSemiTrans(tile, false);
     setRGB0(tile, BACKDROP_RED, BACKDROP_GREEN, BACKDROP_BLUE);
-    setXY0(tile, g_cameraOffsetX, g_cameraOffsetY);
-    setWH(tile, DISP_STAGE_W, DISP_STAGE_H);
+    setXY0(tile, g_cameraOffsetX + SATURN_STAGE_LEFT, g_cameraOffsetY);
+    setWH(tile, SATURN_STAGE_RIGHT - SATURN_STAGE_LEFT, DISP_STAGE_H);
     AddPrim(&g_CurrentBuffer->ot[BACKDROP_PRIORITY], tile);
 }
 
@@ -644,6 +708,7 @@ void EntityRedDoor(Entity* self);
 void EntityIntenseExplosion(Entity* self);
 void EntitySoulStealOrb(Entity* self);
 void EntityRoomForeground(Entity* self);
+void EntityStageNamePopup(Entity* self);
 void EntityEquipItemDrop(Entity* self);
 void EntityRelicOrb(Entity* self);
 void EntityPersistentItemDrop(Entity* self);
@@ -669,18 +734,44 @@ static void EntitySaturnStageForeground(Entity* self) {
     EntityRoomForeground(self);
 }
 
+// What is dropped inside of the ground goes away. The Venus Man Trap walks with
+// its feet on the first dot of it, so in the Saturn it takes the shield along.
+static void LiftDrop(Entity* self) {
+    Collider collider;
+
+    if (self->step != 1) {
+        return;
+    }
+    g_api.CheckCollision(self->posX.i.hi, self->posY.i.hi, &collider, 0);
+    if (collider.effects & EFFECT_NOTHROUGH_PLUS) {
+        g_api.CheckCollision(
+            self->posX.i.hi, self->posY.i.hi - 1, &collider, 0);
+        if (!(collider.effects & EFFECT_NOTHROUGH_PLUS)) {
+            self->posY.i.hi--;
+        }
+    }
+}
+static void EntitySaturnStagePrizeDrop(Entity* self) {
+    LiftDrop(self);
+    EntityPrizeDrop(self);
+}
+static void EntitySaturnStageItemDrop(Entity* self) {
+    LiftDrop(self);
+    EntityEquipItemDrop(self);
+}
+
 static void SaturnStageSetUpdates(void) {
     static const PfnEntityUpdate common[] = {
         EntitySaturn, // what candles are made of changes with the stage
         EntityExplosion,
-        EntityPrizeDrop,
+        EntitySaturnStagePrizeDrop,
         EntityDamageDisplay,
         EntityRedDoor,
         EntityIntenseExplosion,
         EntitySoulStealOrb,
         EntitySaturnStageForeground,
-        EntitySaturn, // name of the stage
-        EntityEquipItemDrop,
+        EntityStageNamePopup, // the Saturn has none in the inverted castle
+        EntitySaturnStageItemDrop,
         EntityRelicOrb,
         EntityPersistentItemDrop,
         EntityEnemyBlood,
@@ -828,6 +919,7 @@ void Psyz_ModuleStart(void* param) {
     SaturnStageSetUpdates();
     SaturnStageSetLayouts();
     SatBridge_Start(SATURN_STAGE_SOURCE, SATURN_STAGE_ID);
+    SatSound_Load(SATURN_STAGE_ASSET_DIR "/sounds.bin");
     SaturnStageConfigureMusic();
     s_SaturnStageMusicStarted = false;
     s_SaturnStageMasonryReady = SaturnStageLoadMasonry();
@@ -853,6 +945,7 @@ void Psyz_ModuleStop(void) {
 #endif
 #ifndef SATURN_STAGE_ROOM_TEST
     SatBridge_Stop();
+    SatSound_Stop();
     SaturnStageFreeLayouts();
     Psyz_CdSetDiskPath(g_GameParams.diskPath);
 #endif

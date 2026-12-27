@@ -171,6 +171,7 @@ static bool parseArgs(
 #ifdef ENABLE_SATURN_STAGES
         } else if (strcmp(argv[i], "--saturn") == 0) {
             g_SaturnDoors = true;
+            g_Exclusivos = true;
 #endif
         } else if (strcmp(argv[i], "--wide") == 0) {
             outParams->wide = true;

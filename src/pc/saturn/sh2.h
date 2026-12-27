@@ -36,6 +36,8 @@ void Sh2_Reset(void);
 // r[4] to r[7], the result goes in r[0].
 typedef void (*Sh2Hook)(void);
 void Sh2_SetHook(uint32_t addr, Sh2Hook hook);
+// The same, but the Saturn code at that address runs too, after it.
+void Sh2_SetWatch(uint32_t addr, Sh2Hook hook);
 // Call a function and wait for it to return. False when it went off the rails:
 // the reason is printed and the caller must give up on what it was doing.
 bool Sh2_Call(uint32_t addr, uint32_t a, uint32_t b, uint32_t c, uint32_t d);

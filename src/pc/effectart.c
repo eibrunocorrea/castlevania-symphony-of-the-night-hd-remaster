@@ -24,12 +24,18 @@
 // place of, or all of them if there is none: the same piece can be there again
 // for others, and the first one that fits is taken.
 // "light" adds up on "solid", which then hides what is behind. "psx":true is
-// for the lab exporter, as in spriteart.c.
+// for the lab exporter, as in spriteart.c. With "stages":["no3","np3"], as the
+// folders of the rooms are called, it is only read when the player gets to one
+// of them, and goes when he leaves. With "player":"maria", when she is the player,
+// besides the stages that it has. The others are always there.
+// "mask":true is for letters that the game then takes from the screen, to pass a
+// light over them and not over what is behind.
 // With "window" the piece is a texture of the size of a texture window: only
 // the figures that take one whole turn of it have it, and it goes on around.
 // With "mesh" it can be cut in any way, as Dracula is when he turns into the
 // demon: his two bodies go from one to the other out of the screen, adding up,
-// and what comes out is shown on it.
+// and what comes out is shown on it. Olrox does too, but the second one is what
+// the game draws there before, painted already.
 //
 // What is on the screen all the time asks for more. "slice":[2,3] keeps those
 // many points of the top and of the bottom as they are when a figure is
@@ -64,11 +70,13 @@
 // "cape":"c.cape.png" the cape in it takes the colors that the player gives to
 // the one of Joseph, as spriteart.c does with the body and a map like that.
 //
-// In the prologue the game also shows the screen again: broken in squares when
-// Dracula changes, and as a photo at the end. The PS1 takes it from the VRAM,
-// where a painting has no more points than anything else. Here it is taken
-// from what was drawn, with all of them. The pillar of light that he comes in
-// is made of lines, each in a color of its own: here one goes into the next.
+// The game also shows again what is in the screen, or what it draws out of it
+// to bend it: the prologue breaks in squares when Dracula changes and becomes a
+// photo at the end, and many bosses melt or burn that way. The PS1 takes it from
+// the VRAM, where a painting has no more points than anything else. Here it is
+// taken from what was drawn, with all of them. The pillar of light that Dracula
+// comes in is made of lines, each in a color of its own: here one goes into the
+// next.
 //
 // The mist that he becomes has no picture: the game takes whatever there is in
 // a part of the VRAM. Here it is noise that moves, in the same figures.
@@ -87,7 +95,8 @@
 // of the body were made with, and SOTN_EFFECTS_SKIP=1 leaves out what has a
 // painting, to see where it falls. SOTN_EFFECTS_NO_MIST=1 leaves the mist as
 // the game has it, which the pictures of the lab can be compared with, and
-// SOTN_EFFECTS_NO_GRAINS=1 does the same with the squares.
+// SOTN_EFFECTS_NO_GRAINS=1 does the same with the squares, and
+// SOTN_EFFECTS_NO_SCREENS=1 with the screen that is shown again.
 #include "effectart.h"
 #include <SDL3/SDL.h>
 #include <math.h>
@@ -95,10 +104,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include "art_json.h"
+#include "art_text.h"
 #include "art_texture.h"
 #include "dialogart.h"
+#include "mapart.h"
 #include "menuart.h"
 #include "pc.h"
+#include "roomart.h"
 #include "screenart.h"
 #include "spriteart.h"
 #include "spriteart_draw.h"
@@ -111,8 +123,9 @@
 #define LOOKS_BACK 16 // how far to look for the same one
 #define PAGE_BITS 0x19F // of a tpage: where it is and how many colors it has
 #define DEFAULT_FOLDER "art/effects"
-#define MANIFEST_LIMIT (1u << 20)
-#define MAX_CELLS 512
+#define MANIFEST_LIMIT (8u << 20)
+#define MAX_CELLS 8192 // of all the stages: just to not take any number
+#define OLD_FRAMES 3 // that can still show the pieces of the last stage
 #define MAX_CELL_PALETTES 16
 #define MAX_PORTRAITS 32
 #define MAX_ICONS 512
@@ -133,6 +146,7 @@
 #define SCREEN_SIZE 256   // of what is taken from the screen
 #define PAGE_COUNT 32
 #define MIST_PALETTE 0x10F
+#define DOUBLE_MIST_PALETTE 0x20F
 #define MIST_X 0x60 // the middle of what the mist takes from the body page
 #define MIST_Y 0xA0
 #define MIST_RADIUS 32
@@ -211,7 +225,7 @@ typedef struct {
     int w, h; // of the picture
     int page, rect[4];
     float anchor[2], scale[2];
-    bool tones, psx, window, mesh, flat, isSliced, hasFront;
+    bool tones, psx, window, mesh, flat, isSliced, hasFront, isMask;
     float slice[2], front[4]; // left, top, right and bottom
     float shifts[MAX_SHIFTS][2];
     int shiftCount;
@@ -229,6 +243,9 @@ typedef struct {
     u8 heat[5]; // colors of the palette for the tones
     u32 hash;
     SDL_GPUTexture *before, *after; // of a cross, with their light in them
+    char *beforeName, *beforeLight;
+    ArtStages stages;
+    bool isListed;  // in firstCells: the others are up to the workers
     SDL_GPUTexture* cape;           // what is lining and what is outside
 } Cell;
 
@@ -255,14 +272,21 @@ typedef struct {
     unsigned draws;
 } Use;
 
+bool IsScreenBlack(void); // src/dra/624DC.c
+
 static SDL_GPUDevice* device;
 static bool ready;
 static Frame frames[2];
-static bool isSkipped, hasMist, hasGrains;
+static bool isSkipped, hasMist, hasGrains, hasScreens;
 static Use* uses;
 static unsigned useCount;
 static Cell* cells;
 static int cellCount, firstCells[PAGE_COUNT];
+static char cellStage[ART_STAGE_NAME]; // whose pieces are here
+static bool isCellMaria; // and if the ones of Maria, the player, are too
+static SDL_Thread* stageWorker;
+static SDL_AtomicInt isStageRead;
+static int oldTime; // frames until what is not of cellStage goes
 static Cell portraits[MAX_PORTRAITS];
 static int portraitCount;
 static struct {
@@ -374,37 +398,59 @@ static void SaveUses(void) {
     fclose(f);
 }
 
-static void DrawPiece(const PsyzDrawTarget_SDL3GPU* t, SDL_GPURenderPass* pass,
-                      const Piece* p, const SpriteDrawQuad* look) {
+// Some pieces in a row with the same look, which is a lot faster than each one
+// alone.
+static void DrawPieces(
+    const PsyzDrawTarget_SDL3GPU* t, SDL_GPURenderPass* pass, const Piece* p,
+    int count, const SpriteDrawQuad* look) {
     // see SpriteDraw_Draw: the screen is as Psyz draws it too
     const bool isShifted = look->psx || look->mode == SPRITE_DRAW_SCREEN;
     const float shift = isShifted ? 0.5f : 0.0f;
     struct {
         float positionUv[4][4], tint[4][4];
-    } vertices = {0};
+    } quads[SPRITE_DRAW_QUADS];
 
-    for (int i = 0; i < 4; i++) {
-        const float x = t->x + p->x[i] * t->scale + shift;
-        const float y = t->y + p->y[i] * t->scale + shift;
+    for (int i = 0; i < count * 4; i++) {
+        const Piece* q = &p[i / 4];
+        const int corner = i % 4;
+        const float x = t->x + q->x[corner] * t->scale + shift;
+        const float y = t->y + q->y[corner] * t->scale + shift;
+        float* to = quads[i / 4].positionUv[corner];
 
-        vertices.positionUv[i][0] = 2 * x / t->w - 1;
-        vertices.positionUv[i][1] = 1 - 2 * y / t->h;
-        vertices.positionUv[i][2] = p->u[i];
-        vertices.positionUv[i][3] = p->v[i];
-        memcpy(vertices.tint[i], p->tint[i], sizeof(p->tint[i]));
-        vertices.tint[i][3] = p->fade;
+        to[0] = 2 * x / t->w - 1;
+        to[1] = 1 - 2 * y / t->h;
+        to[2] = q->u[corner];
+        to[3] = q->v[corner];
+        to = quads[i / 4].tint[corner];
+        memcpy(to, q->tint[corner], sizeof(q->tint[corner]));
+        to[3] = q->fade;
     }
-    SDL_PushGPUVertexUniformData(t->cmd, 0, &vertices, sizeof(vertices));
+    SDL_PushGPUVertexUniformData(t->cmd, 0, quads, count * sizeof(quads[0]));
     if (look->blend == 2) {
         SpriteDraw_DrawPass(
-            t->cmd, pass, look, t->scale, SPRITE_DRAW_SUBTRACT);
+            t->cmd, pass, look, t->scale, SPRITE_DRAW_SUBTRACT, count);
     }
-    if (look->blend != 2 || look->psx) {
-        SpriteDraw_DrawPass(t->cmd, pass, look, t->scale, SPRITE_DRAW_OVER);
+    if (look->blend != 2 || look->psx ||
+        (look->isMask && look->mode == SPRITE_DRAW_SCREEN)) {
+        SpriteDraw_DrawPass(
+            t->cmd, pass, look, t->scale, SPRITE_DRAW_OVER, count);
     }
-    if (look->psx) {
-        SpriteDraw_DrawPass(t->cmd, pass, look, t->scale, SPRITE_DRAW_MASK);
+    if (look->psx || (look->isMask && look->mode != SPRITE_DRAW_SCREEN)) {
+        SpriteDraw_DrawPass(
+            t->cmd, pass, look, t->scale, SPRITE_DRAW_MASK, count);
     }
+}
+
+// How many from that one on can go together: with more than one pass each one
+// has to be finished before the next.
+static int CountPieces(const Piece* p, int left, const SpriteDrawQuad* look) {
+    int count = 1;
+
+    while (count < left && count < SPRITE_DRAW_QUADS && !look->psx &&
+           !look->isMask && p[count].look == p->look) {
+        count++;
+    }
+    return count;
 }
 
 typedef struct {
@@ -426,16 +472,15 @@ static void DrawBatch(const PsyzDrawTarget_SDL3GPU* t, void* data) {
         .store_op = SDL_GPU_STOREOP_STORE,
     };
     SDL_GPURenderPass* pass;
-    SDL_GPUTexture* wolf = NULL;
     SDL_GPUTexture* screen = screens[t->scale == 1].texture;
     int bound = -1;
 
-    for (int i = 0; i < batch->count && !wolf; i++) {
+    for (int i = 0; i < batch->count; i++) {
         const Figure* f = &batch->frame->figures[batch->figures[i]];
         const Look* look = GetLook(batch->frame, batch->figures[i]);
 
         if (f->count && look->isWolf) { // it has passes of its own
-            wolf = SpriteArt_DrawWolf(t, look->wolf);
+            SpriteArt_DrawWolf(t, look->wolf);
         }
     }
     if (!(pass = SDL_BeginGPURenderPass(t->cmd, &target, 1, NULL))) {
@@ -445,14 +490,16 @@ static void DrawBatch(const PsyzDrawTarget_SDL3GPU* t, void* data) {
     for (int i = 0; i < batch->count; i++) {
         const Figure* f = &batch->frame->figures[batch->figures[i]];
 
-        for (int j = f->first; j < f->first + f->count; j++) {
+        for (int j = f->first, count; j < f->first + f->count; j += count) {
             const Piece* p = &batch->frame->pieces[j];
             const Look* style = &batch->frame->looks[p->look];
             const SpriteDrawQuad* look = &style->quad;
-            SDL_GPUTexture* picture = style->isWolf   ? wolf
+            SDL_GPUTexture* picture = style->isWolf
+                                          ? SpriteArt_DrawWolf(t, style->wolf)
                                       : style->screen ? screen
                                                       : look->picture;
 
+            count = CountPieces(p, f->first + f->count - j, look);
             if (!picture) {
                 continue;
             }
@@ -472,7 +519,7 @@ static void DrawBatch(const PsyzDrawTarget_SDL3GPU* t, void* data) {
                 SDL_BindGPUFragmentSamplers(pass, 0, textures, 2);
                 bound = p->look;
             }
-            DrawPiece(t, pass, p, look);
+            DrawPieces(t, pass, p, count, look);
         }
     }
     SDL_EndGPURenderPass(pass);
@@ -826,7 +873,8 @@ static bool SameLook(const Look* a, const Look* b) {
 
     return p->picture == q->picture && p->cape == q->cape &&
            p->mode == q->mode && p->blend == q->blend &&
-           a->isWolf == b->isWolf && a->screen == b->screen &&
+           a->isWolf == b->isWolf && a->wolf == b->wolf &&
+           a->screen == b->screen &&
            a->filter == b->filter &&
            !memcmp(p->colors, q->colors, sizeof(p->colors)) &&
            !memcmp(p->outline, q->outline, sizeof(p->outline));
@@ -1028,14 +1076,25 @@ static void MakeMist(void) {
     free(pixels);
 }
 
+// The colors that the mist has now, or NULL if that is no palette of it: the
+// Doppelganger has his own.
+static const u16* GetMistColors(unsigned clut) {
+    if (clut != MIST_PALETTE &&
+        (clut != DOUBLE_MIST_PALETTE ||
+         (g_StageId != STAGE_BO4 && g_StageId != STAGE_RBO5))) {
+        return NULL;
+    }
+    return &g_Clut[clut >> 8][(clut & 0xFF) * COLORS_PER_PAL];
+}
+
 // How much of a figure is mist, from 0 to 1. The slices of the body start in
 // its colors, over nothing, and end in the ones of the mist, over them too.
 static float GetMist(const POLY_GT4* p, unsigned clut) {
-    const u16* now = &g_Clut[1][(MIST_PALETTE & 0xFF) * COLORS_PER_PAL];
+    const u16* now = GetMistColors(clut);
     int behind = 0, highest = 1;
 
     // the page of the wolf has colors and not numbers: he only fades away
-    if (clut != MIST_PALETTE || !mist || !areCellsReady ||
+    if (!now || !mist || !areCellsReady ||
         !(getcode(p) & 2) || (p->tpage & PAGE_BITS) == EFFECTART_WOLF_PAGE) {
         return 0;
     }
@@ -1064,11 +1123,11 @@ static POLY_GT4 Dim(const POLY_GT4* poly, float light) {
 }
 
 // Two layers that go different ways add up, so that it never looks the same.
-static bool AddMist(Frame* f, const POLY_GT4* poly, int blend) {
+static bool AddMist(
+    Frame* f, const POLY_GT4* poly, const u16* now, int blend) {
     static const struct {
         float size, x, y;
     } layers[2] = {{0.30f, 0.0011f, -0.0016f}, {0.47f, -0.0013f, -0.0007f}};
-    const u16* now = &g_Clut[1][(MIST_PALETTE & 0xFF) * COLORS_PER_PAL];
     const EffectView view = {.look = {.picture = mist}};
     const int look = AddLook(f, &view, blend, LOOK_WRAPS);
     float color[3] = {0, 0, 0};
@@ -1220,6 +1279,10 @@ static bool ReadExtras(Cell* c, const Json* value) {
     return !corners || (i == LEN(c->corners) && c->full > 0);
 }
 
+static char* CopyText(const Json* value) {
+    return value && value->kind == JSON_TEXT ? strdup(value->text) : NULL;
+}
+
 static bool ReadCell(Cell* c, const Json* value) {
     const Json* solid = ArtJson_Get(value, "solid");
     const Json* light = ArtJson_Get(value, "light");
@@ -1233,12 +1296,15 @@ static bool ReadCell(Cell* c, const Json* value) {
     float rect[4], colors[5] = {10, 11, 13, 14, 15};
     const Json* flat = ArtJson_Get(value, "flat");
     const Json* front = ArtJson_Get(value, "front");
+    const Json* from = ArtJson_Get(value, "from");
+    const Json* mask = ArtJson_Get(value, "mask");
 
     c->page = ArtJson_Number(value, "page", -1);
     c->hash = ArtJson_Number(value, "hash", 0);
     c->tones = tones && tones->kind == JSON_TRUE;
     c->psx = psx && psx->kind == JSON_TRUE;
     c->window = window && window->kind == JSON_TRUE;
+    c->isMask = mask && mask->kind == JSON_TRUE;
     c->mesh = mesh && mesh->kind == JSON_TRUE;
     for (one = list && list->kind == JSON_ARRAY ? list->first : NULL; one;
          one = one->next) {
@@ -1284,10 +1350,14 @@ static bool ReadCell(Cell* c, const Json* value) {
         c->front[2] += c->front[0];
         c->front[3] += c->front[1];
     }
+    if (!ArtText_ReadStages(value, &c->stages)) {
+        return false;
+    }
     c->flat = flat && flat->kind == JSON_TRUE;
-    c->solidName = strdup(solid->text);
-    c->lightName =
-        light && light->kind == JSON_TEXT ? strdup(light->text) : NULL;
+    c->solidName = CopyText(solid);
+    c->lightName = CopyText(light);
+    c->beforeName = CopyText(ArtJson_Get(from, "solid"));
+    c->beforeLight = CopyText(ArtJson_Get(from, "light"));
     return c->solidName != NULL;
 }
 
@@ -1439,22 +1509,33 @@ static void MakeGrains(void) {
                                WIDTH, GRAIN_SIZE, true, pixels, sizeof(pixels));
 }
 
-static void ReadCross(const char* folder, Cell* c, const Json* from) {
-    const Json* solid = ArtJson_Get(from, "solid");
-    const Json* light = ArtJson_Get(from, "light");
-
-    if (!c->solid || c->psx || !solid || solid->kind != JSON_TEXT) {
+static void ReadCross(const char* folder, Cell* c) {
+    if (!c->solid || c->psx || !c->beforeName) {
         return;
     }
-    c->before = ReadLit(
-        folder, solid->text,
-        light && light->kind == JSON_TEXT ? light->text : NULL, c);
+    c->before = ReadLit(folder, c->beforeName, c->beforeLight, c);
     if (c->before) {
         c->after = ReadLit(folder, c->solidName, c->lightName, c);
     }
     if (c->after && !halo) {
         MakeHalo();
     }
+}
+
+static const char* GetFolder(void) {
+    const char* folder = getenv("SOTN_EFFECTS");
+
+    return folder && *folder ? folder : DEFAULT_FOLDER;
+}
+
+static void ReadCellPictures(Cell* c) {
+    const char* folder = GetFolder();
+
+    c->solid = ReadPicture(folder, c->solidName, c);
+    if (c->lightName && c->solid) {
+        c->light = ReadPicture(folder, c->lightName, c);
+    }
+    ReadCross(folder, c);
 }
 
 static void ReadPortraits(const char* folder, const Json* list) {
@@ -1592,16 +1673,13 @@ static void ReadIcons(const char* folder, const Json* list) {
 }
 
 static int SDLCALL ReadCells(void* ignored) {
-    const char* folder = getenv("SOTN_EFFECTS");
+    const char* folder = GetFolder();
     const Json *list, *one;
     Json* root = NULL;
     SDL_PathInfo info;
     char path[1024], *text;
 
     (void)ignored;
-    if (!folder || !*folder) {
-        folder = DEFAULT_FOLDER;
-    }
     snprintf(path, sizeof(path), "%s/effects.json", folder);
     if (SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE) {
         text = info.size <= MANIFEST_LIMIT ? SDL_LoadFile(path, NULL) : NULL;
@@ -1616,14 +1694,20 @@ static int SDLCALL ReadCells(void* ignored) {
     if (ArtJson_Number(root, "version", 0) == 1) {
         // the title comes long before all the rest is needed
         ScreenArt_Read(device, folder, ArtJson_Get(root, "screens"),
-                       ArtJson_Get(root, "screenText"));
+                       ArtJson_Get(root, "screenText"),
+                       ArtJson_Get(root, "scrollText"));
     }
     list = ArtJson_Get(root, "cells");
     if (ArtJson_Number(root, "version", 0) == 1 && list &&
         list->kind == JSON_ARRAY) {
-        cells = calloc(MAX_CELLS, sizeof(*cells));
+        int room = 0;
+
+        for (one = list->first; one && room < MAX_CELLS; one = one->next) {
+            room++;
+        }
+        cells = calloc(room, sizeof(*cells));
         for (one = list->first; cells && one; one = one->next) {
-            if (cellCount == MAX_CELLS) {
+            if (cellCount == room) {
                 WARNF("effectart: more than %d pieces", MAX_CELLS);
                 break;
             }
@@ -1631,13 +1715,11 @@ static int SDLCALL ReadCells(void* ignored) {
 
             if (!ReadCell(c, one)) {
                 WARNF("effectart: piece %d is invalid", cellCount);
-                continue; // without a picture it is never drawn
+                free(c->solidName); // without a picture it is never drawn
+                c->solidName = NULL;
+            } else if (ArtText_IsAlways(&c->stages)) {
+                ReadCellPictures(c);
             }
-            c->solid = ReadPicture(folder, c->solidName, c);
-            if (c->lightName && c->solid) {
-                c->light = ReadPicture(folder, c->lightName, c);
-            }
-            ReadCross(folder, c, ArtJson_Get(one, "from"));
         }
     }
     if (ArtJson_Number(root, "version", 0) == 1) {
@@ -1646,6 +1728,7 @@ static int SDLCALL ReadCells(void* ignored) {
         ReadIcons(folder, ArtJson_Get(root, "icons"));
         ReadMenu(folder, ArtJson_Get(root, "menu"));
         MenuArt_Read(device, folder, ArtJson_Get(root, "menuText"));
+        MapArt_Read(device, ArtJson_Get(root, "map"));
     }
     ArtJson_Free(root);
     if (hasMist) {
@@ -1692,10 +1775,11 @@ static void OnVramWrite(int x, int y, int w, int h, const void* pixels) {
     VramCopy_OnWrite(x, y, w, h, pixels);
     DialogArt_OnWrite(x, y, w, h);
     MenuArt_OnWrite(x, y, w, h);
+    MapArt_OnWrite(x, y, w, h);
     for (int i = 0; areCellsReady && i < cellCount; i++) {
         Cell* c = &cells[i];
 
-        if (!c->isMana &&
+        if (c->isListed && !c->isMana &&
             IsWritten(c->page, c->rect[0] / 4, c->rect[1],
                       (c->rect[2] + 3) / 4, c->rect[3], x, y, w, h)) {
             const int left = ((c->page & 15) * 64 - x) * 4;
@@ -1885,7 +1969,7 @@ static enum LookFilter GetFilter(const Cell* c) {
 
 // The colors that a palette of the game has now. Lightning in the background
 // makes a number stand for another palette, see src/st/e_background_lightning.h
-static const u16* GetColors(unsigned clut) {
+const u16* EffectArt_GetColors(unsigned clut) {
     const int id = g_ClutIds[clut];
     const int x = id & 63, y = (id >> 6) - 0xF0;
     // see func_800EAD7C for how they are in the VRAM
@@ -1906,9 +1990,12 @@ static bool ViewCell(
     if (clut >= LEN(g_Clut) << 8) {
         return false;
     }
-    now = GetColors(clut);
+    now = EffectArt_GetColors(clut);
     *view = (EffectView){
-        .look = {.picture = c->solid, .psx = c->psx, .wraps = c->window},
+        .look = {.picture = c->solid,
+                 .psx = c->psx,
+                 .wraps = c->window,
+                 .isMask = c->isMask},
         .box = {c->rect[0], c->rect[1], c->rect[2], c->rect[3]}};
     view->look.pixel[0] = c->scale[0] / c->w;
     view->look.pixel[1] = c->scale[1] / c->h;
@@ -2243,8 +2330,7 @@ static bool AddPortrait(Frame* f, const POLY_GT4* poly, const Cell* c) {
 // ---- the screen, shown again
 
 static bool TakesScreen(const POLY_GT4* p) {
-    // others may take it to change it many times: not seen yet
-    return g_StageId == STAGE_ST0 && (p->tpage & 0x180) == 0x100 &&
+    return (p->tpage & 0x180) == 0x100 && hasScreens &&
            (p->tpage & PAGE_BITS) != EFFECTART_WOLF_PAGE;
 }
 
@@ -2254,6 +2340,8 @@ static bool AddScreen(Frame* f, const POLY_GT4* poly, int blend) {
                                 .sharp = true,
                                 .pixel = {1.0f / SCREEN_SIZE,
                                           1.0f / SCREEN_SIZE}}};
+    const bool isMirrored = poly->u0 > poly->u1;
+    const bool isShort = poly->u0 - poly->u1 == poly->x1 - poly->x0 - 1;
     Look* look = &f->looks[f->lookCount];
     Source s;
 
@@ -2263,14 +2351,22 @@ static bool AddScreen(Frame* f, const POLY_GT4* poly, int blend) {
     *look = (Look){
         .quad = view.look, .screen = poly->tpage & PAGE_BITS};
     look->quad.blend = blend;
+    // in the prologue all of it blends, painted or not
+    look->quad.isMask = blend >= 0 && g_StageId != STAGE_ST0;
     if (!f->lookCount || !SameLook(look - 1, look)) {
         f->lookCount++;
     }
     EffectView_Place(&view, 0, 0, corner, scale);
     ReadSource(&s, poly);
     for (int i = 0; i < 4; i++) { // and what it takes, between two points
-        s.u[i] += 1.0f / 512 + (poly->u0 > poly->u1); // as in AddView
+        // As in AddView, but some mirrored ones do not count the last point,
+        // and still the PS1 goes on by one at a time
+        s.u[i] += isMirrored ? !(isShort && (i & 1)) - 1.0f / 512 : 1.0f / 512;
         s.v[i] += 1.0f / 512;
+        if (f->corner >= 0) { // Olrox turns into what the game drew there
+            s.x[i] += fractions[f->corner + i][0];
+            s.y[i] += fractions[f->corner + i][1];
+        }
     }
     return AddPlain(f, &s, &view, f->lookCount - 1);
 }
@@ -2466,34 +2562,133 @@ static void StartCells(void) {
                  : NULL;
 }
 
+// The ones that are of the stage and have a picture, in the order of the file
+static void ListCells(void) {
+    for (int i = 0; i < PAGE_COUNT; i++) {
+        firstCells[i] = -1;
+    }
+    for (int i = cellCount - 1; i >= 0; i--) {
+        Cell* c = &cells[i];
+        const bool isNew = !c->isListed;
+
+        // a worker may be with those that were not there yet
+        c->isListed = ArtText_IsOfStage(&c->stages, cellStage, isCellMaria) &&
+                      (stageWorker ? c->isListed : c->solid != NULL);
+        if (c->isListed) {
+            c->isKnown = c->isKnown && !isNew;
+            c->next = firstCells[c->page];
+            firstCells[c->page] = i;
+        }
+    }
+}
+
 static void FinishCells(void) {
     if (worker) {
         SDL_WaitThread(worker, NULL);
         worker = NULL;
-        for (int i = 0; i < PAGE_COUNT; i++) {
-            firstCells[i] = -1;
+        ListCells();
+        areCellsReady = true;
+    }
+}
+
+static int SDLCALL ReadStage(void* ignored) {
+    const Uint64 start = SDL_GetTicks();
+    int count = 0;
+
+    (void)ignored;
+    for (int i = 0; i < cellCount; i++) {
+        Cell* c = &cells[i];
+
+        if (!ArtText_IsAlways(&c->stages) && c->solidName &&
+            ArtText_IsOfStage(&c->stages, cellStage, isCellMaria)) {
+            if (!c->solid) {
+                ReadCellPictures(c);
+            }
+            count++;
         }
-        for (int i = cellCount - 1; i >= 0; i--) {
-            if (cells[i].solid) {
-                cells[i].next = firstCells[cells[i].page];
-                firstCells[cells[i].page] = i;
+    }
+    ScreenArt_ReadStage(device, GetFolder(), cellStage, isCellMaria);
+    INFOF("effectart: %d of the %d pieces are of '%s', in %d ms", count,
+          cellCount, cellStage, (int)(SDL_GetTicks() - start));
+    SDL_SetAtomicInt(&isStageRead, 1);
+    return 0;
+}
+
+static void FinishStage(void) {
+    if (stageWorker) {
+        SDL_WaitThread(stageWorker, NULL);
+        stageWorker = NULL;
+        ListCells();
+    }
+}
+
+static void ReleaseCell(Cell* c) {
+    SDL_ReleaseGPUTexture(device, c->solid);
+    SDL_ReleaseGPUTexture(device, c->light);
+    SDL_ReleaseGPUTexture(device, c->before);
+    SDL_ReleaseGPUTexture(device, c->after);
+    c->solid = c->light = c->before = c->after = NULL;
+}
+
+// The number of the stage changes before the game reads it from the disk. If
+// the pieces take longer than the black screen, the game waits as it does for
+// the room, or for a screen that is already there. "sel" is the title and the
+// screens before the game, that stay for a while after the number changes.
+static void UpdateStage(void) {
+    static bool wasBlack;
+    const bool isBlack = IsScreenBlack();
+    const bool isTitle =
+        g_GameState == Game_Title || g_GameState == Game_MainMenu;
+    const bool isMissed = ScreenArt_TakeMissed();
+    // not while a game is chosen: there is a fade and the disk before it starts
+    const bool waits = getenv("SOTN_SPRITES_WAIT") && !isTitle;
+    const bool isMaria = g_PlayableCharacter == PLAYER_MARIA;
+    char stage[ART_STAGE_NAME];
+
+    if (stageWorker && (SDL_GetAtomicInt(&isStageRead) ||
+                        (wasBlack && !isBlack && g_GameState == Game_Play) ||
+                        isMissed || waits)) {
+        FinishStage();
+    }
+    wasBlack = isBlack;
+    if (oldTime && !(isTitle && strcmp(cellStage, "sel")) && !--oldTime) {
+        for (int i = 0; i < cellCount; i++) {
+            if (!ArtText_IsOfStage(&cells[i].stages, cellStage, isCellMaria)) {
+                ReleaseCell(&cells[i]);
             }
         }
-        areCellsReady = true;
+        ScreenArt_LeaveStages(device, cellStage, isCellMaria);
+    }
+    RoomArt_GetStageName(g_StageId, stage);
+    if (stageWorker || (!strcmp(stage, cellStage) && isMaria == isCellMaria)) {
+        return;
+    }
+    strcpy(cellStage, stage);
+    isCellMaria = isMaria;
+    oldTime = OLD_FRAMES;
+    SDL_SetAtomicInt(&isStageRead, 0);
+    stageWorker = SDL_CreateThread(ReadStage, "effect art", NULL);
+    ListCells();
+    if (!stageWorker) {
+        ReadStage(NULL);
+        ListCells();
+    } else if (waits) {
+        FinishStage();
     }
 }
 
 static void FreeCells(void) {
     FinishCells();
+    FinishStage();
+    cellStage[0] = 0;
     SDL_ReleaseGPUTexture(device, white);
     white = NULL;
     for (int i = 0; i < cellCount; i++) {
-        SDL_ReleaseGPUTexture(device, cells[i].solid);
-        SDL_ReleaseGPUTexture(device, cells[i].light);
-        SDL_ReleaseGPUTexture(device, cells[i].before);
-        SDL_ReleaseGPUTexture(device, cells[i].after);
+        ReleaseCell(&cells[i]);
         free(cells[i].solidName);
         free(cells[i].lightName);
+        free(cells[i].beforeName);
+        free(cells[i].beforeLight);
     }
     for (int i = 0; i < portraitCount; i++) {
         SDL_ReleaseGPUTexture(device, portraits[i].solid);
@@ -2512,6 +2707,7 @@ static void FreeCells(void) {
     DialogArt_Free(device);
     MenuArt_Free(device);
     ScreenArt_Free(device);
+    MapArt_Free();
     free(cells);
     cells = NULL;
     cellCount = portraitCount = iconCount = menuPieceCount = 0;
@@ -2567,7 +2763,7 @@ static bool AddFigure(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut,
         return false;
     }
     f->corner = isTriangle ? -1 : FindCorner(f, page, clut);
-    if (mistPart == 1 || (clut == MIST_PALETTE && !mist)) {
+    if (mistPart == 1 || (GetMistColors(clut) && !mist)) {
         // no picture is needed, or there is no mist yet
     } else if (!isTriangle && origin == EFFECTART_PRIMITIVE &&
                (isScreen = TakesScreen(poly))) {
@@ -2583,7 +2779,7 @@ static bool AddFigure(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut,
         view = SpriteArt_View(page, clut);
     }
     // the picture of the wolf has a background, which only adds nothing
-    if (view && view->isWolf && blend != 1 && blend != 3) {
+    if (view && view->isWolf && !view->isBent && blend != 1 && blend != 3) {
         view = NULL;
     }
     ot -= cell && cell->after && IsBehindCross(poly);
@@ -2594,11 +2790,11 @@ static bool AddFigure(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut,
         const POLY_GT4 body = Dim(poly, sqrtf(1 - mistPart));
         const POLY_GT4 fog = Dim(poly, mistPart);
 
-        isNew = mistPart == 1 ? AddMist(f, poly, blend)
+        isNew = mistPart == 1 ? AddMist(f, poly, GetMistColors(clut), blend)
                 : mistPart    ? (cell ? AddCell(f, &body, cell, clut, blend)
                                      : AddView(f, &body, view, blend,
                                                LOOK_PLAIN)) &&
-                                 AddMist(f, &fog, blend)
+                                 AddMist(f, &fog, GetMistColors(clut), blend)
                 : portrait    ? AddPortrait(f, poly, portrait)
                 : isScreen    ? AddScreen(f, poly, blend)
                 : cell        ? AddCross(f, poly, cell) ||
@@ -2833,7 +3029,8 @@ bool EffectArt_IsReady(void) {
 
 bool EffectArt_IsReadyForScreens(void) {
     return ready && SpriteArt_IsOn() && !View3D_IsShowing() &&
-           (g_GameState == Game_Title || g_GameState == Game_MainMenu);
+           (g_GameState == Game_Title || g_GameState == Game_MainMenu ||
+            g_GameState == Game_PrologueEnd || g_GameState == Game_GameOver);
 }
 
 bool EffectArt_HasRoom(int pieces) {
@@ -2882,17 +3079,22 @@ void EffectArt_Init(SDL_GPUDevice* gpu) {
     isSkipped = getenv("SOTN_EFFECTS_SKIP") != NULL;
     hasMist = getenv("SOTN_EFFECTS_NO_MIST") == NULL;
     hasGrains = getenv("SOTN_EFFECTS_NO_GRAINS") == NULL;
+    hasScreens = getenv("SOTN_EFFECTS_NO_SCREENS") == NULL;
 }
 
 void EffectArt_OnFrame(void) {
     static int frame;
 
     DialogArt_OnFrame();
+    MapArt_OnFrame();
     if (++frame % 60 == 0) {
         SaveUses();
     }
     if (worker && SDL_GetAtomicInt(&areCellsRead)) {
         FinishCells();
+    }
+    if (areCellsReady) {
+        UpdateStage();
     }
     if (ready || !device || !SpriteArt_IsOn()) {
         return;

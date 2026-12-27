@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "maria.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/spriteart.h"
+#endif
 
 // Same function in DRA is func_8010D59C (InitPlayerAfterImage)
 static u8 mar_801545B0[] = {
@@ -47,6 +50,9 @@ void InitMariaAfterImage(void) {
             prim->y1 = 0;
             prim->x2 = PLAYER.facingLeft;
             prim->y2 = PLAYER.palette;
+#ifdef PLATFORM_PSYZ
+            SpriteArt_KeepTrail(i);
+#endif
         }
     }
     g_Entities[E_AFTERIMAGE_1].pose = 2;
@@ -95,6 +101,9 @@ void DrawMariaAfterImage(void) {
             g_Entities[i / 2 + E_AFTERIMAGE_1].posX.i.hi = prim->x0;
             g_Entities[i / 2 + E_AFTERIMAGE_1].posY.i.hi = prim->y0;
             g_Entities[i / 2 + E_AFTERIMAGE_1].animCurFrame = prim->x1;
+#ifdef PLATFORM_PSYZ
+            SpriteArt_ShowTrail(i / 2 + E_AFTERIMAGE_1, i);
+#endif
             g_Entities[i / 2 + E_AFTERIMAGE_1].blendMode = prim->y1;
             g_Entities[i / 2 + E_AFTERIMAGE_1].facingLeft = prim->x2;
             g_Entities[i / 2 + E_AFTERIMAGE_1].palette = prim->y2;

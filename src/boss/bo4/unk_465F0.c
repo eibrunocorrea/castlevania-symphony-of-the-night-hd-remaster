@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "bo4.h"
 #include "../../dra/subwpn_dagger.h"
+#ifdef PLATFORM_PSYZ
+#include "../../pc/spriteart.h"
+#endif
 
 // Used in dra/7E4BC, dra/bss, rbo5/unk_4907C, bo4/unk_465F0
 typedef struct {
@@ -754,6 +757,9 @@ void DopplegangerStepKill(DamageParam* damage, s16 dopStep, s16 arg2) {
             D_us_801D3D30 &= 0xFF;
         }
         LoadImage(&D_us_80181FD8, (u_long*)data);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_DOUBLE, data);
+#endif
         if (--D_us_801D3D34 == 0) {
             DOPPLEGANGER.velocityY = 0;
             plDraw->enableColorBlend = 0;

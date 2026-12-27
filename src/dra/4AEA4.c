@@ -323,7 +323,11 @@ void LoadEquipIcon(s32 equipIcon, s32 palette, s32 index) {
     s32 x, y;
 
     if (D_801374F8[index] != equipIcon) {
+#ifdef PLATFORM_PSYZ
+        LoadTPage((u_long*)Exclusivos_GetIcon(equipIcon), 0, 0,
+#else
         LoadTPage((u_long*)&g_GfxEquipIcon[equipIcon * (16 * 16 / 2)], 0, 0,
+#endif
                   ((index & 7) * 4) + 0x280, (index / 8) * 0x10 + 0x180, 16,
                   16);
     }
@@ -331,7 +335,11 @@ void LoadEquipIcon(s32 equipIcon, s32 palette, s32 index) {
     if (D_80137538[index] != palette) {
         for (i = 0; i < 16; i++) {
             g_Clut[1][index * COLORS_PER_PAL + i + 0xD00] =
+#ifdef PLATFORM_PSYZ
+                Exclusivos_GetIconColors(palette)[i];
+#else
                 g_PalEquipIcon[palette * 0x10 + i];
+#endif
         }
 #if TARGET == TARGET_PSP
         x = index & 0xF;

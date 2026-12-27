@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "bo0.h"
+#ifdef PLATFORM_PSYZ
+#include "../../pc/effectart.h"
+#endif
 
 extern Pos D_us_801CD6E4[];
 
@@ -400,6 +403,13 @@ void func_us_801B0930(Entity* self) {
             LOW(prim->r3) = LOW(prim->r0);
             prim = prim->next;
         }
+#ifdef PLATFORM_PSYZ
+        EffectArt_KeepMesh(NULL, NULL, NULL, 0);
+        EffectArt_KeepMesh(self->ext.et_801B0930.prim7C,
+                           (const s32(*)[2])D_us_801CD6E4, D_us_80180FFC, 26);
+        EffectArt_KeepMesh(self->ext.et_801B0930.prim0,
+                           (const s32(*)[2])D_us_801CD6E4, D_us_801810BC, 39);
+#endif
         self->ext.et_801B0930.timer0--;
         self->ext.et_801B0930.brightness =
             (self->ext.et_801B0930.timer0 + 16) * 256;

@@ -19,6 +19,11 @@ extern LayoutEntity** g_pStObjLayoutVertical;
 extern u8 cutscene_cen_alucard[];
 extern u8 cutscene_cen_maria[];
 
+#ifdef MARIA_FIGHT
+void MariaFight_Start(Overlay* o);
+void MariaFight_Stop(void);
+#endif
+
 static void InitCutscenePc(void) {
     static const CutsceneSymbolRange symbols[] = {
         {cutscene_cen_alucard, 0x80181f40, 0xd80},
@@ -35,6 +40,13 @@ void Psyz_ModuleStart(void* param) {
     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
     g_pStObjLayoutVertical = entityLayoutVertical;
     InitCutscenePc();
+#ifdef MARIA_FIGHT
+    MariaFight_Start(o);
+#endif
 }
 
-void Psyz_ModuleStop(void) {}
+void Psyz_ModuleStop(void) {
+#ifdef MARIA_FIGHT
+    MariaFight_Stop();
+#endif
+}

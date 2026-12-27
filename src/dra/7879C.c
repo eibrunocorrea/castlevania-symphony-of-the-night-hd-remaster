@@ -1841,6 +1841,12 @@ Entity* CreateEntFactoryFromEntity(
 
 static FactoryBlueprint blueprints[] = {
 #include GEN_VERSION(blueprints.h)
+#ifdef PLATFORM_PSYZ
+    // Out of its place, so that all the ones in between make nothing. The hand
+    // that asks for it adds to the entity, that is func_ptr_8017000C.
+    [BP_SPEAR_SPARKS] = B_MAKE(3, 1, 1, true, false, 1, B_KIND_0,
+                               B_ORIGIN_DEFAULT, 0),
+#endif
 };
 STATIC_ASSERT(LEN(blueprints) == NUM_BLUEPRINTS, "bp array wrong size");
 

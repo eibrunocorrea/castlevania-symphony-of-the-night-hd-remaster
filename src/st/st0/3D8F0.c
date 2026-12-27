@@ -126,6 +126,9 @@ void EntityDematerializeStageBg(Entity* self) {
         prim->priority = 0x6A;
         prim->drawMode = DRAW_UNK_800;
 #endif
+#ifdef PLATFORM_PSYZ
+        Wide_KeepSides();
+#endif
         self->step++;
         break;
     case 4:
@@ -178,6 +181,9 @@ void EntityDematerializeStageBg(Entity* self) {
     case 5:
         g_Tilemap.flags &= 0xFFFE;
         g_BgLayers[0].flags &= 0xFFFE;
+#ifdef PLATFORM_PSYZ
+        Wide_BreakSides();
+#endif
         prim = self->ext.prim;
         unkStr = D_801C06B0;
         for (i = 0; i < 15 * 15; i++, unkStr++) {

@@ -326,7 +326,7 @@ static bool Run(char* line) {
         g_Status.subWeapon = a;
     } else if (!strcmp(name, "relic")) {
         sscanf(s, "%d %d", &a, &b);
-        g_Status.relics[a] = b;
+        *Exclusivos_GetRelic(a) = b;
     } else if (!strcmp(name, "servant")) {
         sscanf(s, "%d", &a);
         g_Servant = a;
@@ -435,10 +435,12 @@ static bool Run(char* line) {
         TestThings_Changes(scene);
     } else if (!strcmp(name, "tell")) {
         printf("moves: %s stage %X room %d,%d at %d,%d step %d.%d hp %d mp %d "
-               "hearts %d subweapon %d\n",
+               "hearts %d subweapon %d room x %.2f speed %.4f\n",
                scene, g_StageId, g_Tilemap.left, g_Tilemap.top,
                PLAYER.posX.i.hi, PLAYER.posY.i.hi, PLAYER.step, PLAYER.step_s,
-               g_Status.hp, g_Status.mp, g_Status.hearts, g_Status.subWeapon);
+               g_Status.hp, g_Status.mp, g_Status.hearts, g_Status.subWeapon,
+               (PLAYER.posX.val + g_Tilemap.scrollX.val) / 65536.0,
+               PLAYER.velocityX / 65536.0);
     } else {
         ERRORF("moves: unknown command '%s'", name);
     }

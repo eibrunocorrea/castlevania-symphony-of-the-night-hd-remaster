@@ -16,6 +16,8 @@
 //   give hand 12 1       amount of a hand (or body) item, by its id
 //   relic 3 1            flags of a relic
 //   explore              the whole map of both castles is known
+//   state 3              go to that g_GameState from its first step: 3 in the
+//                        prologue is the text that comes after it
 //   learn 0              learn a spell
 //   castle 3d 1          a flag of the castle, by its hex id
 //   settle               skip the "until" patience: go on when it times out
@@ -309,11 +311,16 @@ static bool Step(void) {
         return true;
     }
     if (!strcmp(cmd, "relic")) {
-        g_Status.relics[atoi(arg)] = n;
+        *Exclusivos_GetRelic(atoi(arg)) = n;
         return true;
     }
     if (!strcmp(cmd, "explore")) {
         memset(g_CastleMap, 0xFF, sizeof(g_CastleMap));
+        return true;
+    }
+    if (!strcmp(cmd, "state")) {
+        g_GameState = atoi(arg);
+        g_GameStep = 0;
         return true;
     }
     if (!strcmp(cmd, "learn")) {

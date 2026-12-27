@@ -9,6 +9,10 @@ pub const FRAMES_PER_SECTOR: usize = 2_016;
 const GROUPS_PER_SECTOR: usize = 18;
 const GROUP_SIZE: usize = 128;
 
+/// how loud the music of the PS1 is, on average, and at which volume
+const LEVEL: f64 = 3200.0;
+const VOLUME: f64 = 80.0;
+
 const FILTER_POS: [i32; 4] = [0, 60, 115, 98];
 const FILTER_NEG: [i32; 4] = [0, 0, -52, -55];
 
@@ -28,6 +32,8 @@ pub struct Manifest {
     pub loop_sector: usize,
     pub intro_vsync: usize,
     pub loop_vsync: usize,
+    pub rms: usize,
+    pub volume: usize,
     pub xa: String,
     pub cue: String,
     pub config_header: String,
@@ -156,21 +162,23 @@ fn encode_sector(
     sector
 }
 
-fn write_config_header(path: &Path, manifest: &Manifest) -> Result<()> {
+fn write_config_header(path: &Path, prefix: &str, manifest: &Manifest) -> Result<()> {
     let text = format!(
-        "#ifndef SATURN_XA_CONFIG_H\n#define SATURN_XA_CONFIG_H\n\n\
-         #define SATURN_XA_FILE_NUMBER {}\n\
-         #define SATURN_XA_CHANNEL {}\n\
-         #define SATURN_XA_SECTORS {}\n\
-         #define SATURN_XA_LOOP_SECTOR {}\n\
-         #define SATURN_XA_INTRO_VSYNC {}\n\
-         #define SATURN_XA_LOOP_VSYNC {}\n\n#endif\n",
+        "#ifndef {prefix}_CONFIG_H\n#define {prefix}_CONFIG_H\n\n\
+         #define {prefix}_FILE_NUMBER {}\n\
+         #define {prefix}_CHANNEL {}\n\
+         #define {prefix}_SECTORS {}\n\
+         #define {prefix}_LOOP_SECTOR {}\n\
+         #define {prefix}_INTRO_VSYNC {}\n\
+         #define {prefix}_LOOP_VSYNC {}\n\
+         #define {prefix}_VOLUME {}\n\n#endif\n",
         manifest.file_number,
         manifest.channel,
         manifest.sectors,
         manifest.loop_sector,
         manifest.intro_vsync,
-        manifest.loop_vsync
+        manifest.loop_vsync,
+        manifest.volume
     );
     std::fs::write(path, text)?;
     Ok(())
@@ -181,6 +189,7 @@ pub fn export_saturn_stereo(
     output_dir: &Path,
     file_number: u8,
     channel: u8,
+    prefix: &str,
 ) -> Result<Manifest> {
     if channel > 31 {
         return Err(Error::Format(format!(
@@ -238,6 +247,11 @@ pub fn export_saturn_stereo(
         format!("FILE \"{XA_NAME}\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n"),
     )?;
 
+    // each was recorded at a level of its own: here all sound as the PS1's
+    let power: f64 = samples.iter().map(|&s| (s as f64).powi(2)).sum();
+    let rms = (power / samples.len() as f64).sqrt();
+    let volume = (VOLUME * LEVEL / rms.max(1.0)).round().clamp(1.0, 127.0) as usize;
+
     let frames = sectors * FRAMES_PER_SECTOR;
     let manifest = Manifest {
         format: "playstation-xa-adpcm".into(),
@@ -257,11 +271,13 @@ pub fn export_saturn_stereo(
         loop_sector,
         intro_vsync: (loop_frame * 60 + SAMPLE_RATE as usize / 2) / SAMPLE_RATE as usize,
         loop_vsync: ((frames - loop_frame) * 60 + SAMPLE_RATE as usize / 2) / SAMPLE_RATE as usize,
+        rms: rms as usize,
+        volume,
         xa: XA_NAME.into(),
         cue: CUE_NAME.into(),
         config_header: HEADER_NAME.into(),
     };
-    write_config_header(&output_dir.join(HEADER_NAME), &manifest)?;
+    write_config_header(&output_dir.join(HEADER_NAME), prefix, &manifest)?;
     let mut json = serde_json::to_string_pretty(&manifest)?;
     json.push('\n');
     std::fs::write(output_dir.join(MANIFEST_NAME), json)?;

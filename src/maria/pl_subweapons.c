@@ -397,7 +397,8 @@ void EntityMariaCatAttack(Entity* self) {
         break;
     }
     if (self->step != 5) {
-        if (self->posX.i.hi < -8 || self->posX.i.hi > 264 ||
+        if (self->posX.i.hi < SCREEN_LEFT - 8 ||
+            self->posX.i.hi > SCREEN_RIGHT + 8 ||
             self->posY.i.hi > 264) {
             self->step = 5;
         }
@@ -523,7 +524,8 @@ void EntityMariaCatCrashAttack(Entity* self) {
         if (self->poseTimer < 0) {
             self->step = 2;
         }
-        if (self->posX.i.hi < -16 || self->posX.i.hi > 272) {
+        if (self->posX.i.hi < SCREEN_LEFT - 16 ||
+            self->posX.i.hi > SCREEN_RIGHT + 16) {
             self->step = 2;
         }
         break;
@@ -587,7 +589,8 @@ void EntityMariaDragonAttack(Entity* self) {
             g_api.PlaySfx(SFX_WING_FLAP_B);
         }
         self->ext.mariaDragon.timer++;
-        if (self->posX.i.hi < -16 || self->posX.i.hi > 272) {
+        if (self->posX.i.hi < SCREEN_LEFT - 16 ||
+            self->posX.i.hi > SCREEN_RIGHT + 16) {
             self->step = 3;
             return;
         }
@@ -1529,7 +1532,8 @@ void EntityMariaCardinalCrashFireball(Entity* self) {
                 prim = prim->next;
             }
             if (self->ext.mariaCardinalCrash.timer > 35 &&
-                (self->posX.i.hi < -16 || self->posX.i.hi > 272)) {
+                (self->posX.i.hi < SCREEN_LEFT - 16 ||
+                 self->posX.i.hi > SCREEN_RIGHT + 16)) {
                 self->step = 2;
             }
         }

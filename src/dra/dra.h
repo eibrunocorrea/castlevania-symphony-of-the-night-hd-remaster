@@ -318,6 +318,9 @@ enum AluBlueprints {
     BP_120,
     BP_TELEPORT,
     BP_SLEEP_ZZZ,
+#ifdef PLATFORM_PSYZ
+    BP_SPEAR_SPARKS = 127, // the number that it has on the Saturn
+#endif
     NUM_BLUEPRINTS,
 };
 
@@ -605,12 +608,22 @@ extern EnemyDef* g_EnemyDefs;
 extern Accessory* g_AccessoryDefs;
 extern Equipment* g_EquipDefs;
 #else
+#ifdef PLATFORM_PSYZ
+extern RelicDesc g_RelicDefs[32];
+#else
 extern RelicDesc g_RelicDefs[30];
+#endif
 extern SpellDef g_SpellDefs[28];
 extern const char* g_MenuStr[110];
+#ifdef PLATFORM_PSYZ
+extern EnemyDef g_EnemyDefs[];
+extern Accessory g_AccessoryDefs[];
+extern Equipment g_EquipDefs[];
+#else
 extern EnemyDef g_EnemyDefs[400];
 extern Accessory g_AccessoryDefs[90];
 extern Equipment g_EquipDefs[217];
+#endif
 #endif
 extern s32 g_ExpNext[];
 extern s16 D_800AC958[];

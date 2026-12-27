@@ -154,7 +154,7 @@ static void Snapshot(void) {
     // up to the function pointer, and from the damage palette on
     memcpy(now.player, &g_Player, 0x370);
     memcpy(now.player + 0x390, &g_Player.damagePalette, 0x40);
-    memcpy(now.status, &g_Status, sizeof(now.status));
+    Exclusivos_StoreStatus((PlayerStatusRetail*)now.status);
     memcpy(now.castleFlags, g_CastleFlags, sizeof(now.castleFlags));
     memcpy(now.graphics, &g_unkGraphicsStruct, sizeof(now.graphics));
     now.layers[0][0] = g_Tilemap.scrollX.val;

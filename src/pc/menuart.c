@@ -252,7 +252,7 @@ static void EndButton(void) {
 
 bool MenuArt_AddStr(const char* str, int x, int y, const MenuContext* ctx,
                     int dim, bool isCentered) {
-    const u8* s = (const u8*)str;
+    const u8* s = (const u8*)Exclusivos_GetFullName(str);
     const ArtFont* f;
     Letter letters[MAX_LETTERS];
     bool hasCapital = false, hasSmall = false;

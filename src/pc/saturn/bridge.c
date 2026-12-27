@@ -2,12 +2,14 @@
 #include "bridge.h"
 #include "guest.h"
 #include <items.h>
+#include <math.h>
 #include <stage.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <psyz/gpu.h>
 #include "../pc.h"
+#include "../spriteart.h"
 #include "st/satst.h"
 
 extern PfnEntityUpdate* PfnEntityUpdates;
@@ -56,25 +58,49 @@ static Entity* FromSatEntity(u32 address) {
                : NULL;
 }
 
-// The Saturn has seven more things to hold in a hand, which the PS1 lacks, so
-// what is worn starts further on. A drop that does not exist here becomes the
-// closest thing that does.
+// The Saturn has seven more things to hold in a hand and three more to wear, in
+// the middle of the others, and lacks the Crystal cloak. What does not exist
+// here, or the player did not ask for, becomes the closest thing that does.
 static u16 ItemFromSaturn(u16 item) {
-    enum { SAT_HAND_ITEMS = 176 };
+    enum { SAT_HAND_ITEMS = 176, SAT_BODY_ITEMS = 92 };
+    static const struct {
+        u8 at, drop;
+    } hands[] = {{70, ITEM_SMELLY_RICE},       {71, ITEM_DELICIOUS_MEAL},
+                 {169, ITEM_PENCIL_BOARD},     {172, ITEM_ALUCARD_SPEAR},
+                 {173, ITEM_WOODLAND_SHIELD},  {174, ITEM_ASTRAL_DAGGER},
+                 {175, ITEM_DOUBLE_BLADE_AXE}},
+      body[] = {{52, ITEM_RAINBOW_MANTLE},
+                {53, ITEM_GLARING_CLOTH},
+                {76, ITEM_LYRICS_CARD}};
+    int i, n, before = 0;
 
     if (item < 0x80) {
         return item;
     }
-    item -= 0x80;
-    if (item >= SAT_HAND_ITEMS + NUM_BODY_ITEMS) {
-        item = 0;
-    } else if (item >= SAT_HAND_ITEMS) {
-        item += NUM_HAND_ITEMS - SAT_HAND_ITEMS;
-    } else if (item >= NUM_HAND_ITEMS) {
-        INFOF("saturn: weapon %d does not exist here", item);
-        return ITEMDROP_LARGE_HEART;
+    n = item - 0x80;
+    if (n < SAT_HAND_ITEMS) {
+        for (i = 0; i < LEN(hands); i++) {
+            if (hands[i].at == n) {
+                return g_Exclusivos ? DROP_OF_NEW_HAND(hands[i].drop) + 0x80
+                                    : ITEMDROP_LARGE_HEART;
+            }
+            before += hands[i].at < n;
+        }
+        return n - before + 0x80;
     }
-    return item + 0x80;
+    n -= SAT_HAND_ITEMS;
+    if (n >= SAT_BODY_ITEMS) {
+        return 0x80;
+    }
+    for (i = 0; i < LEN(body); i++) {
+        if (body[i].at == n) {
+            return g_Exclusivos ? DROP_OF_NEW_BODY(body[i].drop) + 0x80
+                                : ITEMDROP_LARGE_HEART;
+        }
+        before += body[i].at < n;
+    }
+    // the Crystal cloak is number 52 here
+    return n - before + (n > 53) + NUM_HAND_ITEMS + 0x80;
 }
 
 // The function of the items that stay taken points to the list of them
@@ -466,6 +492,26 @@ static void PrepareSprite(int slot) {
     }
 }
 
+// For the log: what the Saturn changes in its own copy of the player's things,
+// that nothing brings back here
+static void LogStatus(int entityId) {
+    static u8 before[SAT_CASTLE_FLAGS - SAT_STATUS];
+    static int wanted = -1;
+    const u8* now = Sh2_Ptr(SAT_STATUS);
+    int i;
+
+    if (wanted < 0) {
+        wanted = getenv("SOTN_SAT_LOG") != NULL;
+    }
+    for (i = 0; wanted && i < LEN(before); i++) {
+        if (before[i] != now[i]) {
+            INFOF("saturn: status %03X was %02X is %02X, entity %X", i,
+                  before[i], now[i], entityId);
+            before[i] = now[i];
+        }
+    }
+}
+
 void EntitySaturn(Entity* self) {
     int slot = self - g_Entities;
 
@@ -488,6 +534,7 @@ void EntitySaturn(Entity* self) {
     }
     PullWorld();
     PullEntities(slot);
+    LogStatus(self->entityId);
 }
 
 void SatBridge_BeginFrame(void) {
@@ -525,7 +572,9 @@ void SatBridge_EndFrame(void) {
         }
     }
     PullCollision();
-    s_Sprites = SatGuest_BuildSprites();
+    // the picture can also slide by as much as it has more on each side
+    s_Sprites = SatGuest_BuildSprites(
+        g_WideMargin ? TO_SAT(g_WideMargin * 2 + 16) : 0);
 }
 
 void SatBridge_InitRoom(void) {
@@ -549,7 +598,8 @@ void SatBridge_Stop(void) {
     s_On = false;
 }
 
-// The Saturn numbers its sounds like the PS1 and goes on for longer
+// The Saturn numbers its sounds like the PS1 and goes on for longer. These are
+// the ones that are not of the bank of the stage.
 #define FIRST_SFX 0x600
 #define LAST_SFX 0x8E0
 static bool HasSfx(u32 id) {
@@ -563,16 +613,27 @@ static bool HasSfx(u32 id) {
 
 void SatBridge_PlaySfx(u32 id) {
     if (id >= 0xE0000000) {
-        // orders to the music player of the Saturn
-        INFOF("saturn: music order %08X", id);
-    } else if (HasSfx(id)) {
+        SatStage_PlayMusic(id);
+    } else if (!SatSound_Play(id, 127, 0) && HasSfx(id)) {
         g_api.PlaySfx(id);
     }
 }
 void SatBridge_PlaySfxVolPan(u32 id, int volume, int pan) {
-    if (HasSfx(id)) {
+    if (!SatSound_Play(id, volume, pan) && HasSfx(id)) {
         g_api.PlaySfxVolPan(id, volume, pan);
     }
+}
+
+// The Skeleton Leader is one more, among the ones of the PS1. His takes a
+// place that nothing of the PS1 uses, but that its saves have.
+#define SAT_SKELETON_LEADER 22
+int SatBridge_TimeAttack(int event, int action) {
+    if (event == SAT_SKELETON_LEADER) {
+        event = TIMEATTACK_EVENT_UNUSED_29;
+    } else if (event > SAT_SKELETON_LEADER) {
+        event--;
+    }
+    return g_api.TimeAttackController(event, action);
 }
 
 // -------------------------------------------------------------- the picture
@@ -766,10 +827,21 @@ static u16 ReadColor(u32 value) {
     return value ? value : 0x8000; // black is not a hole
 }
 
+// The first tables are the ones of the game, that no stage brings: how things
+// look when they are hit. They are in the same order as the ones of the PS1,
+// that change all the time.
 static void ReadPalette(u32 drawMode, u32 color, u16* out) {
+    const u32 row = (color - SAT_COLOR_TABLES) / 4;
     int i;
 
     out[0] = 0;
+    if ((drawMode >> 3 & 7) == 1 && color >= SAT_COLOR_TABLES && row < 16) {
+        for (i = 1; i < 16; i++) {
+            out[i] = ReadColor(
+                ((u16*)g_Clut)[(PAL_CC_FIRE_EFFECT + row) * 16 + i] | 0x8000);
+        }
+        return;
+    }
     for (i = 1; i < 16; i++) {
         out[i] = (drawMode >> 3 & 7) == 1
                      ? ReadColor(Sh2_Read16(SH2_VDP1_RAM + color * 8 + i * 2))
@@ -788,7 +860,163 @@ static u8 Shade(u32 value) { return MIN(value * 8, 255); }
         (b) = swap_;                                                           \
     } while (0)
 
-static void DrawSprite(const SatSprite* s) {
+// None of the columns that show has any of it
+static bool IsOutside(const s32 x[4]) {
+    const s32 left = TO_SAT(-g_WideMargin - Wide_Shift()) - 8;
+    const s32 right = TO_SAT(DISP_STAGE_W + g_WideMargin - Wide_Shift()) + 8;
+    int i, before = 0, after = 0;
+
+    for (i = 0; i < 4; i++) {
+        before += x[i] < left;
+        after += x[i] > right;
+    }
+    return before == 4 || after == 4;
+}
+
+static POLY_GT4* GetPolys(void) {
+    return s_Polys[g_CurrentBuffer == &g_GpuBuffers[0] ? 0 : 1];
+}
+
+// The bank that the pictures of a sprite come from
+static u32 FindBank(u32 images) {
+    static const u32 lists[] = {SAT_STAGE_BANKS, SAT_SHARED_BANKS};
+    static u32 lastImages, lastBank;
+    u32 bank, list;
+    int i;
+
+    if (images == lastImages && lastBank && R32(lastBank) == images) {
+        return lastBank;
+    }
+    for (i = 0; i < LEN(lists); i++) {
+        for (list = R32(lists[i]); list && (bank = R32(list)); list += 4) {
+            if (R32(bank) == images) {
+                lastImages = images;
+                lastBank = bank;
+                return bank;
+            }
+        }
+    }
+    return 0;
+}
+
+// The part of the screen that has sprites also says how much each is in front:
+// one of eight, in the color. The sixth is the only one that adds to what is
+// behind, see SCL_SetPriority and SCL_SetColMixMode in src/saturn/game.c: the
+// light around the candles, the Will O' Wisp and the Specter, that goes away as
+// its colors go to black. The colors that are not in a table have no such thing.
+static bool IsAdded(u32 mode, u32 color) {
+    return (mode >> 3 & 7) == 0 && color >> 12 == 5;
+}
+
+// All that a painting has to know of the sprite of an entity. The arithmetic
+// is the one of func_0600BA24, for the corners of all the pieces at once.
+static bool DescribeSprite(const SatSprite* s, SpriteArtSaturn* out) {
+    u32 o = s->object, images, part, image;
+    u32 flags, clut, row;
+    float x[2], y[2], sx = 1, sy = 1, turn = 0, half = 0;
+    float px, py, cosine, sine;
+    s16* corner[4][2] = {
+        {&out->corners.x0, &out->corners.y0},
+        {&out->corners.x1, &out->corners.y1},
+        {&out->corners.x2, &out->corners.y2},
+        {&out->corners.x3, &out->corners.y3},
+    };
+    int i, count, left, top, w, h;
+
+    if (!o) {
+        return false;
+    }
+    for (i = FIRST; i < SLOTS; i++) {
+        if (R32(SAT_ENTITY(i) + SE_SPRITE) == o && IsShell(&g_Entities[i])) {
+            break;
+        }
+    }
+    images = R32(o + SO_IMAGES);
+    if (i == SLOTS || !(out->bank = FindBank(images))) {
+        return false;
+    }
+    out->slot = i;
+    out->pose = RS16(SAT_ENTITY(i) + SE_POSE);
+    flags = R16(o + SO_FLAGS);
+    count = flags >> 8 & 0x3F;
+    out->left = out->top = 0x7FFF;
+    out->right = out->bottom = -0x7FFF;
+    for (part = R32(o + SO_PARTS); part && count--;
+         part = R32(part + SP_NEXT)) {
+        image = images + R16(part + SP_IMAGE) * 4;
+        w = Sh2_Read8(image) * 2;
+        h = Sh2_Read8(image + 1) * 2;
+        left = RS16(part + SP_OFFSET_X) - w / 2;
+        top = RS16(part + SP_OFFSET_Y) - h / 2;
+        out->left = MIN(out->left, left);
+        out->top = MIN(out->top, top);
+        out->right = MAX(out->right, left + w);
+        out->bottom = MAX(out->bottom, top + h);
+    }
+    if (out->right <= out->left || out->bottom <= out->top) {
+        return false;
+    }
+    if (flags & SO_TURNED) {
+        sx = Sh2_Read8(o + SO_SCALE_X) / 64.0f;
+        sy = Sh2_Read8(o + SO_SCALE_Y) / 64.0f;
+        turn = RS16(o + SO_ROTATE) * (float)M_PI / 0x800;
+        half = 0.5f; // only these are rounded
+    }
+    out->flip = (flags & SO_FLIP_X) != 0;
+    x[0] = (out->flip ? out->right : out->left) * sx;
+    x[1] = (out->flip ? out->left : out->right) * sx;
+    y[0] = out->top * sy;
+    y[1] = out->bottom * sy;
+    cosine = cosf(turn);
+    sine = sinf(turn);
+    for (i = 0; i < 4; i++) {
+        px = x[i & 1] * cosine - y[i >> 1] * sine;
+        py = x[i & 1] * sine + y[i >> 1] * cosine;
+        *corner[i][0] = (int)floorf(s->x / 65536.0f +
+                                    (flags & SO_FLIP_X ? -px : px) + half) +
+                        TO_SAT(g_cameraOffsetX);
+        *corner[i][1] = (int)floorf(s->y / 65536.0f +
+                                    (flags & SO_FLIP_Y ? -py : py) + half) +
+                        g_cameraOffsetY;
+    }
+    clut = R16(o + SO_CLUT);
+    out->isHurt = (clut & SAT_CLUT_HURT) != 0;
+    for (i = 0; i < LEN(out->colors); i++) {
+        row = (clut & 0x3FFF) + (out->isHurt ? 0 : i);
+        if (clut & SAT_CLUT_DIRECT) {
+            ReadPalette(0, SAT_DIRECT_COLORS + row * 16, out->colors[i]);
+        } else {
+            ReadPalette(1 << 3, SAT_COLOR_TABLES + row * 4, out->colors[i]);
+        }
+    }
+    return true;
+}
+
+// For the log: where the pieces are on the screen against the corners above
+static void CheckSprite(const SpriteArtSaturn* a, u32 object,
+                        const u8* command, int priority,
+                        const POLY_GT4* pieces, int count, bool isPainted) {
+    const POLY_GT4* p = &a->corners;
+    int left = 0x7FFF, top = 0x7FFF, right = -0x7FFF, bottom = -0x7FFF;
+    int i;
+
+    for (i = 0; i < count; i++) {
+        const POLY_GT4* q = &pieces[i];
+
+        left = MIN(left, MIN(MIN(q->x0, q->x1), MIN(q->x2, q->x3)));
+        right = MAX(right, MAX(MAX(q->x0, q->x1), MAX(q->x2, q->x3)));
+        top = MIN(top, MIN(MIN(q->y0, q->y1), MIN(q->y2, q->y3)));
+        bottom = MAX(bottom, MAX(MAX(q->y0, q->y1), MAX(q->y2, q->y3)));
+    }
+    INFOF("saturn: sprite %08X:%d slot %d priority %d flags %04X pieces %d box %d,%d,%d,%d "
+          "is %d,%d %d,%d %d,%d %d,%d clut %04X mode %02X%02X color %02X%02X %s",
+          a->bank, a->pose, a->slot, priority, R16(object), count, left, top, right,
+          bottom, p->x0, p->y0, p->x1, p->y1, p->x2, p->y2, p->x3, p->y3,
+          R16(object + SO_CLUT), command[4], command[5], command[6],
+          command[7], isPainted ? "new" : "old");
+}
+
+static bool DrawSprite(const SatSprite* s) {
     const u8* c = s->command;
 #define C16(i) ((u16)(c[i] << 8 | c[i + 1]))
 #define CS16(i) ((s16)C16(i))
@@ -797,6 +1025,7 @@ static void DrawSprite(const SatSprite* s) {
     s32 x[4], y[4], i, u0, v0, u1, v1;
     bool flipX = control & 0x10, flipY = control & 0x20;
     bool seeThrough = (mode & 7) == 3 || (mode & 7) == 7 || mode & 0x100;
+    const bool isAdded = kind != 4 && IsAdded(mode, color);
     u16 colors[16], flat, shade;
     u32 table;
     u8 rgb[4][3];
@@ -804,7 +1033,7 @@ static void DrawSprite(const SatSprite* s) {
     POLY_GT4* poly;
 
     if (s_PolyCount >= MAX_POLYS) {
-        return;
+        return false;
     }
     // corners in order: up left, up right, down right, down left
     for (i = 0; i < 4; i++) {
@@ -824,7 +1053,7 @@ static void DrawSprite(const SatSprite* s) {
         x[3] = x[0];
         y[3] = y[2];
     } else if (kind != 2 && kind != 4) {
-        return;
+        return false;
     }
     for (i = 0; i < 4; i++) {
         rgb[i][0] = rgb[i][1] = rgb[i][2] = (mode & 3) == 2 ? 0x40 : 0x80;
@@ -847,6 +1076,10 @@ static void DrawSprite(const SatSprite* s) {
         t = GetTexture(0, 0x0108, false, false);
         u0 = u1 = v0 = v1 = 0;
     } else {
+        // in the wide screen there are some on the way, see SatBridge_EndFrame
+        if (g_WideMargin && IsOutside(x)) {
+            return false;
+        }
         ReadPalette(mode, color, colors);
         // the ones that turn around come with their corners the other way
         if (x[1] + x[2] < x[0] + x[3]) {
@@ -870,16 +1103,19 @@ static void DrawSprite(const SatSprite* s) {
     }
     if (!t) {
         s_Dropped++;
-        return;
+        return false;
+    }
+    for (i = 1; isAdded && i < 16; i++) {
+        colors[i] |= 0x8000; // or the PS1 would not add it
     }
     u0 += t->x * CELL;
     u1 += t->x * CELL;
     v0 += t->y * CELL;
     v1 += t->y * CELL;
 
-    poly = &s_Polys[g_CurrentBuffer == &g_GpuBuffers[0] ? 0 : 1][s_PolyCount++];
+    poly = &GetPolys()[s_PolyCount++];
     SetPolyGT4(poly);
-    SetSemiTrans(poly, seeThrough);
+    SetSemiTrans(poly, seeThrough || isAdded);
     setRGB0(poly, rgb[0][0], rgb[0][1], rgb[0][2]);
     setRGB1(poly, rgb[1][0], rgb[1][1], rgb[1][2]);
     setRGB2(poly, rgb[3][0], rgb[3][1], rgb[3][2]);
@@ -896,11 +1132,123 @@ static void DrawSprite(const SatSprite* s) {
     poly->u1 = poly->u3 = u1;
     poly->v0 = poly->v1 = v0;
     poly->v2 = poly->v3 = v1;
-    poly->tpage = getTPage(0, 0, PAGE_X + t->page * 0x40, PAGE_Y);
+    poly->tpage = getTPage(0, isAdded, PAGE_X + t->page * 0x40, PAGE_Y);
     poly->clut = GetPalette(colors);
-    AddPrim(&g_CurrentBuffer->ot[s->priority], poly);
+    return true;
 #undef C16
 #undef CS16
+}
+
+// The Specter is not drawn as the others: it hides its sprite, that stays in the
+// first pose, and shows the picture of each pose on its own, bent as it wants.
+// These are its bank, the list of its poses, that is only in its code, and how
+// many it has.
+#define SPECTER_BANK 0x060ECB58
+#define SPECTER_POSES 0x060ECE10
+#define SPECTER_LAST_POSE 25
+
+// The same as DescribeSprite, for one of those. It is the one in the pose that
+// the picture is of, and the closest to it if there are more.
+static bool DescribeLoose(const SatSprite* s, SpriteArtSaturn* out) {
+    const u8* c = s->command;
+#define C16(i) ((u16)(c[i] << 8 | c[i + 1]))
+#define CS16(i) ((s16)C16(i))
+    const u32 mode = C16(4), color = C16(6), size = C16(10);
+    s32 x[4], y[4], i, middle, away, nearest = 0x7FFF;
+    u32 o, part;
+    int pose;
+
+    if (g_StageId != STAGE_ID_SATURN_16 || (c[1] & 0xF) != 2 ||
+        !IsAdded(mode, color)) {
+        return false;
+    }
+    for (i = 0; i < 4; i++) {
+        x[i] = CS16(12 + i * 4);
+        y[i] = CS16(14 + i * 4);
+    }
+    middle = (x[0] + x[1] + x[2] + x[3]) / 4;
+    for (i = FIRST; i < SLOTS; i++) {
+        o = R32(SAT_ENTITY(i) + SE_SPRITE);
+        pose = RS16(SAT_ENTITY(i) + SE_POSE);
+        if (!IsShell(&g_Entities[i]) || !o || pose < 1 ||
+            pose > SPECTER_LAST_POSE ||
+            FindBank(R32(o + SO_IMAGES)) != SPECTER_BANK) {
+            continue;
+        }
+        part = R32(SPECTER_POSES + pose * 4) + 4; // it has only one
+        if (R16(R32(o + SO_IMAGES) + R16(part + SP_IMAGE) * 4) !=
+            ((size >> 8 & 0x3F) * 4 << 8 | (size & 0xFF) / 2)) {
+            continue;
+        }
+        away = abs(middle - RS16(SAT_ENTITY(i) + SE_POS_X)) +
+               abs((y[0] + y[2]) / 2 - RS16(SAT_ENTITY(i) + SE_POS_Y));
+        if (away < nearest) {
+            nearest = away;
+            out->slot = i;
+            out->bank = SPECTER_BANK;
+            out->pose = pose;
+            out->left = RS16(part + SP_OFFSET_X) - (size >> 8 & 0x3F) * 4;
+            out->top = RS16(part + SP_OFFSET_Y) - (size & 0xFF) / 2;
+        }
+    }
+    if (nearest == 0x7FFF || y[2] + y[3] < y[0] + y[1]) {
+        return false;
+    }
+    out->right = out->left + (size >> 8 & 0x3F) * 8;
+    out->bottom = out->top + (size & 0xFF);
+    out->flip = (C16(0) & 0x10) != 0;
+    if (x[1] + x[2] < x[0] + x[3]) {
+        SWAP(x[0], x[1]);
+        SWAP(y[0], y[1]);
+        SWAP(x[3], x[2]);
+        SWAP(y[3], y[2]);
+        out->flip = !out->flip;
+    }
+    setXY4(&out->corners, x[0] + TO_SAT(g_cameraOffsetX),
+           y[0] + g_cameraOffsetY, x[1] + TO_SAT(g_cameraOffsetX),
+           y[1] + g_cameraOffsetY, x[3] + TO_SAT(g_cameraOffsetX),
+           y[3] + g_cameraOffsetY, x[2] + TO_SAT(g_cameraOffsetX),
+           y[2] + g_cameraOffsetY);
+    out->isHurt = false;
+    for (i = 0; i < LEN(out->colors); i++) {
+        ReadPalette(mode, color, out->colors[i]);
+    }
+    return true;
+#undef C16
+#undef CS16
+}
+
+// The pieces of the same sprite as the last one, which is the first to go in
+// the list. Returns how many more there were.
+static int DrawObject(const SatSprite* sprites, int last, int first) {
+    static SpriteArtSaturn art;
+    const SatSprite* s = &sprites[last];
+    OT_TYPE* ot = &g_CurrentBuffer->ot[s->priority];
+    int i, count = 1, before = s_PolyCount;
+    bool isPainted, hasEntity;
+
+    while (s->object && last - count >= first &&
+           sprites[last - count].object == s->object &&
+           sprites[last - count].priority == s->priority) {
+        count++;
+    }
+    isPainted = s->object ? DescribeSprite(s, &art) : DescribeLoose(s, &art);
+    hasEntity = isPainted;
+    isPainted = isPainted && SpriteArt_FindSaturn(&art);
+    for (i = 0; i < count; i++) {
+        if (DrawSprite(&sprites[last - i]) && !isPainted) {
+            AddPrim(ot, &GetPolys()[s_PolyCount - 1]);
+        }
+    }
+    if (hasEntity && s_PolyCount > before && getenv("SOTN_SAT_SPRITES")) {
+        CheckSprite(&art, s->object, s->command, s->priority,
+                    &GetPolys()[before], s_PolyCount - before, isPainted);
+    }
+    if (isPainted && s_PolyCount > before) {
+        SpriteArt_AddSaturn(
+            ot, &art, &GetPolys()[before], s_PolyCount - before);
+    }
+    return count - 1;
 }
 
 typedef struct {
@@ -920,11 +1268,12 @@ void SatBridge_Draw(void) {
     const SatSprite* sprites = SatGuest_Sprites();
     GridCommand(*grid)[2] = grids[g_CurrentBuffer == &g_GpuBuffers[0] ? 0 : 1];
     static u8 done[MAX_TEXTURES * 2];
-    int i, j, order;
+    int i, j, order, more;
 
     if (!s_On || !s_Sprites) {
         return;
     }
+    SpriteArt_BeginSaturn();
     s_DrawFrame++;
     s_PolyCount = 0;
     s_Dropped = 0;
@@ -939,8 +1288,9 @@ void SatBridge_Draw(void) {
         AddGrid(&grid[order][1], order, DISP_STAGE_W);
         for (j = s_Sprites - 1; j >= i; j--) {
             if (!done[j] && sprites[j].priority == order) {
-                DrawSprite(&sprites[j]);
-                done[j] = true;
+                more = DrawObject(sprites, j, i);
+                memset(&done[j - more], true, more + 1);
+                j -= more;
             }
         }
         AddGrid(&grid[order][0], order, 320);

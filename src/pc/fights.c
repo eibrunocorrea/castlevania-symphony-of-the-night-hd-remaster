@@ -140,6 +140,9 @@ static void TakeShots(void) {
 
 typedef struct {
     int id, peak, last, age;
+    // read when it appears: the stages of the Saturn have enemies of their own,
+    // that are gone with them
+    char name[32];
 } Watched;
 static Watched watched[TOTAL_ENTITY_COUNT];
 
@@ -165,7 +168,7 @@ static void WatchEnemies(void) {
         if (w->age >= 30 && w->last > 0 &&
             (e->enemyId != w->id || !e->entityId)) {
             LOG("enemy %s [%d] GONE with %d HP",
-                Name(g_api.enemyDefs[w->id].name), i, w->last);
+                w->name, i, w->last);
         }
         if (e->enemyId != w->id || !e->entityId) {
             memset(w, 0, sizeof(*w));
@@ -176,11 +179,13 @@ static void WatchEnemies(void) {
         if (!w->id && e->hitPoints >= 50) {
             w->id = e->enemyId;
             w->peak = w->last = e->hitPoints;
+            snprintf(w->name, sizeof(w->name), "%s",
+                     Name(g_api.enemyDefs[w->id].name));
         }
         // afterimages of an enemy look like it, but do not last
         if (w->id && ++w->age == 30) {
             LOG("enemy %s (%X) [%d] appears with %d HP at %d,%d",
-                Name(g_api.enemyDefs[w->id].name), w->id, i,
+                w->name, w->id, i,
                 w->peak, e->posX.i.hi, e->posY.i.hi);
         }
         if (!w->id || e->hitPoints == w->last) {
@@ -192,7 +197,7 @@ static void WatchEnemies(void) {
         quarter = MAX(e->hitPoints, 0) * 4 / w->peak;
         if (e->hitPoints <= 0 || quarter != MAX(w->last, 0) * 4 / w->peak) {
             LOG("enemy %s [%d] %d/%d HP%s",
-                Name(g_api.enemyDefs[w->id].name), i, e->hitPoints,
+                w->name, i, e->hitPoints,
                 w->peak, e->hitPoints <= 0 ? " DEFEATED" : "");
         }
         w->last = e->hitPoints;
@@ -223,8 +228,8 @@ static void TrackEntities(void) {
 
 static void WatchGame(void) {
     static s32 records[TIMEATTACK_EVENT_END];
-    static u8 flags[0x300], relics[NUM_RELICS], hands[NUM_HAND_ITEMS],
-        body[NUM_BODY_ITEMS];
+    static u8 flags[0x300], relics[ALL_RELICS], hands[HAND_ITEM_IDS],
+        body[BODY_ITEM_IDS];
     static int stage = -1, roomX, roomY, music, state = -1, scene, hpMax,
                heartsMax, dead, variant, worn[7], drops[TOTAL_ENTITY_COUNT];
     int i;
@@ -266,20 +271,20 @@ static void WatchGame(void) {
             LOG("flag %03X = %d", i, flags[i]);
         }
     }
-    for (i = 0; i < NUM_RELICS; i++) {
-        if (g_Status.relics[i] != relics[i]) {
-            relics[i] = g_Status.relics[i];
+    for (i = 0; i < ALL_RELICS; i++) {
+        if (*Exclusivos_GetRelic(i) != relics[i]) {
+            relics[i] = *Exclusivos_GetRelic(i);
             LOG("relic %d = %d", i, relics[i]);
         }
     }
-    for (i = 0; i < NUM_HAND_ITEMS; i++) {
+    for (i = 0; i < HAND_ITEM_IDS; i++) {
         if (g_Status.equipHandCount[i] != hands[i]) {
             hands[i] = g_Status.equipHandCount[i];
             LOG("hand item %d (%s) = %d", i, Name(g_api.equipDefs[i].name),
                 hands[i]);
         }
     }
-    for (i = 0; i < NUM_BODY_ITEMS; i++) {
+    for (i = 0; i < BODY_ITEM_IDS; i++) {
         if (g_Status.equipBodyCount[i] != body[i]) {
             body[i] = g_Status.equipBodyCount[i];
             LOG("body item %d (%s) = %d", i,
@@ -357,7 +362,7 @@ static bool Reached(const char* what) {
            (!strcmp(kind, "near") &&
             abs(PLAYER.posX.i.hi + g_Tilemap.scrollX.i.hi - a) < 5 &&
             abs(PLAYER.posY.i.hi + g_Tilemap.scrollY.i.hi - b) < 5) ||
-           (!strcmp(kind, "relic") && g_Status.relics[a]) ||
+           (!strcmp(kind, "relic") && *Exclusivos_GetRelic(a)) ||
            (!strcmp(kind, "control") && HasControl()) ||
            (!strcmp(kind, "scene") && g_CutsceneHasControl) ||
            (!strcmp(kind, "clear") && !AnythingToFight()) ||
@@ -687,9 +692,9 @@ static bool Instant(void) {
         g_CastleFlags[a] = b;
     } else if (!strcmp(verb, "relic")) {
         sscanf(line, "%*s %63s %d", name, &b);
-        for (i = 0; i < NUM_RELICS; i++) {
+        for (i = 0; i < ALL_RELICS; i++) {
             if (!strcmp(name, "all") ? i < RELIC_BAT_CARD : i == atoi(name)) {
-                g_Status.relics[i] = b;
+                *Exclusivos_GetRelic(i) = b;
             }
         }
     } else if (sscanf(line, "item %63s %d %d", name, &a, &b) == 3) {

@@ -763,8 +763,14 @@ void DrawRelicsMenu(MenuContext* ctx) {
     ctx_h = ctx->h;
     relic = g_Status.relics;
 #if VERSION >= VER_US
+#ifdef PLATFORM_PSYZ
+    for (var_s3 = 0; var_s3 < RELIC_SLOTS; var_s3++) {
+        i = RELIC_OF_SLOT(var_s3);
+        relic = Exclusivos_GetRelic(i);
+#else
     for (i = 0, var_s3 = 0; i < 30; i++, var_s3++, relic++) {
-#if REGION != REGION_JP
+#endif
+#if REGION != REGION_JP && !defined(PLATFORM_PSYZ)
         // Skips rendering of the JP-exclusive familiars (sprite and nosedevil)
         if (i == 23) {
             i += 2;
@@ -2600,6 +2606,12 @@ void func_800F9E18(s32 arg0) {
     s32 i = (arg0 * 5) + 5;
     s32 nItems = i;
 
+#ifdef PLATFORM_PSYZ
+    if (nItems > LEN(g_RelicDefs) / ItemsPerRow) {
+        nItems = LEN(g_RelicDefs) / ItemsPerRow;
+    }
+#endif
+
     static RECT D_800A2D90 = {0x180, 0x30, 0x80, 0x80};
 
     if (arg0 == 0) {
@@ -2937,6 +2949,17 @@ void CheckWeaponCombo(void) {
         }
     }
     D_8013AEE4 = 0;
+#ifdef PLATFORM_PSYZ
+    // The rods of the Saturn have one bit more, for the shield that is only
+    // there. The ones that go with any shield have all the others.
+    if (leftHand == ITEM_WOODLAND_SHIELD &&
+        g_EquipDefs[rightHand].comboMain == 0x3FFE) {
+        D_8013AEE4 = SPECIAL_WOODLAND_SHIELD;
+    } else if (rightHand == ITEM_WOODLAND_SHIELD &&
+               g_EquipDefs[leftHand].comboMain == 0x3FFE) {
+        D_8013AEE4 = 0x80000000 + SPECIAL_WOODLAND_SHIELD;
+    }
+#endif
 }
 
 bool LoadWeaponPrg(s32 equipIndex) {
@@ -3127,7 +3150,7 @@ void func_800FAF44(bool isAccessory) {
     ptr = g_Pix[3];
 
     if (!isAccessory) {
-        for (i = 0; i < 169; i++) {
+        for (i = 0; i < HAND_SLOTS; i++) {
             *ptr++ = i;
         }
         g_Menus[MENU_DG_EQUIP_SELECTOR].h =
@@ -3137,7 +3160,7 @@ void func_800FAF44(bool isAccessory) {
         g_Menus[MENU_DG_EQUIP_SELECTOR].h =
             g_Menus[MENU_DG_EQUIP_SELECTOR].unk16 =
                 g_MenuNavigation.scrollEquipType[EQUIP_HEAD + D_801375D4];
-        for (i = 0; i < 90; i++) {
+        for (i = 0; i < BODY_SLOTS; i++) {
             if (g_AccessoryDefs[i].equipType == D_801375D4) {
                 *ptr++ = i;
             }
@@ -3497,6 +3520,12 @@ void func_800FB9BC(void) {
     g_Menus[MENU_DG_RELICS].h = g_Menus[MENU_DG_RELICS].unk16 =
         ((g_MenuNavigation.cursorRelic / ItemsPerRow) * -VertScrollWindow) /
         YScrollPerElement;
+#ifdef PLATFORM_PSYZ
+    if (g_Exclusivos) {
+        g_Menus[MENU_DG_RELICS].h = g_Menus[MENU_DG_RELICS].unk16 =
+            (g_MenuNavigation.cursorRelic / ItemsPerRow) * -10;
+    }
+#endif
 }
 
 // original name: PSX_sort_item
@@ -3515,7 +3544,7 @@ void func_800FBAC4(void) {
     *ptr++ = 0;
     for (i = 0; i < ITEM_END; i++) {
         s32 importantcategory = g_Settings.equipOrderTypes[i];
-        for (j = 0; j < NUM_HAND_ITEMS; j++) {
+        for (j = 0; j < HAND_SLOTS; j++) {
             s32 order = g_Status.equipHandOrder[j];
             if (g_Status.equipHandCount[order] != 0 && order != 0 &&
                 g_EquipDefs[order].itemCategory == importantcategory) {
@@ -3523,7 +3552,7 @@ void func_800FBAC4(void) {
             }
         }
     }
-    for (j = 0; j < NUM_HAND_ITEMS; j++) {
+    for (j = 0; j < HAND_SLOTS; j++) {
         s32 order = g_Status.equipHandOrder[j];
         if (g_Status.equipHandCount[order] == 0) {
             *ptr++ = order;
@@ -3531,7 +3560,7 @@ void func_800FBAC4(void) {
     }
 
     ptr = D_801375D8;
-    for (i = 0; i < NUM_HAND_ITEMS; i++) {
+    for (i = 0; i < HAND_SLOTS; i++) {
         g_Status.equipHandOrder[i] = *ptr++;
     }
 }
@@ -4073,6 +4102,15 @@ block_4:
         MenuShow(MENU_DG_RELICS);
         func_800F9808(2);
         id = g_MenuNavigation.cursorRelic;
+#ifdef PLATFORM_PSYZ
+        id = RELIC_OF_SLOT(id);
+        if (*Exclusivos_GetRelic(id) & RELIC_FLAG_FOUND) {
+            ShowText(g_RelicDefs[id].desc, 2);
+        }
+        if (g_Exclusivos) {
+            func_800F9E18(3);
+        }
+#else
 #if IS_VER_INTL
         if (id >= RELIC_JP_0) {
             id += 2; // Skip the two exclusive Japanese relics
@@ -4081,6 +4119,7 @@ block_4:
         if (g_Status.relics[id] & RELIC_FLAG_FOUND) {
             ShowText(g_RelicDefs[id].desc, 2);
         }
+#endif
         func_800F9E18(2);
         g_MenuStep++;
         break;
@@ -4088,11 +4127,29 @@ block_4:
 #if IS_VER_INTL
         g_Menus[MENU_DG_RELICS].unk16 =
             ((g_MenuNavigation.cursorRelic / 2) * -120) / 14;
+#ifdef PLATFORM_PSYZ
+        if (g_Exclusivos) {
+            g_Menus[MENU_DG_RELICS].unk16 =
+                (g_MenuNavigation.cursorRelic / 2) * -10;
+        }
+#endif
 #else
         g_Menus[MENU_DG_RELICS].unk16 =
             ((g_MenuNavigation.cursorRelic / 2) * -140) / 15;
 #endif
         var_s1 = g_MenuNavigation.cursorRelic;
+#ifdef PLATFORM_PSYZ
+        var_s1 = RELIC_OF_SLOT(var_s1);
+        MenuHandleCursorInput(&g_MenuNavigation.cursorRelic, RELIC_SLOTS, 1);
+        id = RELIC_OF_SLOT(g_MenuNavigation.cursorRelic);
+        if (id == RELIC_GODSPEED) {
+            if (g_pads[0].tapped & PAD_MENU_CONFIRM &&
+                g_Status.godspeed & RELIC_FLAG_FOUND) {
+                PlaySfx(SFX_UI_CONFIRM);
+                g_Status.godspeed ^= RELIC_FLAG_ACTIVE;
+            }
+        } else
+#else
 #if IS_VER_INTL
         if (var_s1 >= RELIC_JP_0) {
             var_s1 += 2; // Skip the two exclusive Japanese relics
@@ -4101,7 +4158,8 @@ block_4:
         MenuHandleCursorInput(
             &g_MenuNavigation.cursorRelic, NUM_AVAIL_RELICS, 1);
         id = g_MenuNavigation.cursorRelic;
-#if IS_VER_INTL
+#endif
+#if IS_VER_INTL && !defined(PLATFORM_PSYZ)
         if (id >= RELIC_JP_0) {
             id += 2; // Skip the two exclusive Japanese relics
         }
@@ -4147,13 +4205,21 @@ block_4:
         }
         if (var_s1 != id) {
             func_800F9808(2);
+#ifdef PLATFORM_PSYZ
+            if (*Exclusivos_GetRelic(id) & RELIC_FLAG_FOUND) {
+#else
             if (g_Status.relics[id] & RELIC_FLAG_FOUND) {
+#endif
                 ShowText(g_RelicDefs[id].desc, 2);
             }
         }
 
         D_80137608 = 0;
+#ifdef PLATFORM_PSYZ
+        if (*Exclusivos_GetRelic(id) & RELIC_FLAG_FOUND) {
+#else
         if (g_Status.relics[id] & RELIC_FLAG_FOUND) {
+#endif
             D_80137608 = 1;
             LoadEquipIcon(
                 g_RelicDefs[id].icon, g_RelicDefs[id].iconPalette, 0x1F);

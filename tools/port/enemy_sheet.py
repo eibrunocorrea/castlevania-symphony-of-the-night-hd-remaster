@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Export any sprite bank of the US disk for spriteart.c, as it is (Pillow).
 
-The playable Maria comes from the PSP: see maria-assets.sh.
+The playable Maria comes from the PSP: see maria-assets.sh. Her moves of the
+Saturn, when they are wanted, come from saturn_maria.py, with src/maria/gen as
+the last folder.
 
     /usr/bin/python3 tools/port/enemy_sheet.py folder [zombie warg ...]
 
@@ -37,7 +39,7 @@ OVERLAY_BASE = 0x80180000
 DRA_BASE = 0x800A0000
 DRA_BANKS = 0x800A3B70  # D_800A3B70
 PIECE = struct.Struct("<11h")
-FIRST_PIECE = 240  # no bank has that many poses
+FIRST_PIECE = 200  # none of the banks with pieces has that many poses
 OUTSIDE = 255  # of the map
 BEHIND, MIRROR_Y, MIRROR_X = 0x100, 1, 2  # flags of a piece
 
@@ -50,16 +52,320 @@ def numbers(first, last):
 # graphics: what the room loads, an index of graphics_banks.json, and unk5A.
 # palette: the one of the EInit. palettes: all the ones that it takes, as they
 # are in entity->palette. poses: the ones that the game shows in the entrance.
-# textures: poses that the code also takes straight from the VRAM.
+# same: banks that have the same drawings, which this does not look at.
+# textures: poses that the code also takes straight from the VRAM, or one of
+# the pieces of a pose, with its number.
 # pieces: a pose that falls apart as it dies: each piece of the sprite goes its
 # own way, straight from the VRAM. They are poses from FIRST_PIECE on, and the
-# painting of the first one of the pose 35 is final-35-0.png.
+# painting of the first one of the pose 35 is final-35-0.png. With True it falls
+# apart in the pose that it has: each piece of the VRAM is then cut out of the
+# painting of the pose that shows most of it, unless there is a peca-00.png.
 # Banks can have different graphics: these are by bank, and one that is not
 # there only has to have the same pieces. A bank with a whole sprite in each pose
 # needs none. shown: the poses of a bank that does not have the sprites of the
 # rest. others: poses with palettes of their own.
+MARIA_MOVES, FIRST_MOVE = "src/maria/gen/maria_moves.h", 124
 RICHTER = (0x8120, 0x8220, 0x8230, 0x8210)
 CHARACTERS = {
+    "blade-master": {
+        "banks": ("are:3",),
+        "graphics": (3, 0x48),
+        "palette": 0x201,
+        "palettes": (0x201,),
+        "poses": numbers(1, 57),
+    },
+    # 32 to 40 are what is left of it, the halberd in three
+    "bone-halberd": {
+        "banks": ("dai:7",),
+        "graphics": (3, 0x48),
+        "palette": 0x22A,
+        "palettes": (0x22A,),
+        "poses": numbers(1, 40),
+    },
+    # 5 to 12 are its pieces
+    "winged-guard": {
+        "banks": ("dai:8",),
+        "graphics": (3, 0x4B),
+        "palette": 0x22B,
+        "palettes": (0x22B,),
+        "poses": numbers(1, 12),
+    },
+    # it dies in the pieces of the pose it was in, cut from the texture
+    "corner-guard": {
+        "banks": ("dai:4",),
+        "graphics": (2, 0x48),
+        "palette": 0x215,
+        "palettes": (0x215,),
+        "poses": numbers(1, 26),
+        "pieces": True,
+    },
+    # 22 and 23 are the ball with spikes, whose core is cut from the texture;
+    # the fire it breathes (dai:6) too. The next palette is that of the lit one
+    "bone-pillar": {
+        "banks": ("dai:5",),
+        "graphics": (2, 0x49),
+        "palette": 0x216,
+        "palettes": (0x216, 0x217),
+        "poses": numbers(1, 25),
+        "textures": (23,),
+    },
+    # what the pillar breathes, in a quad of any shape
+    "bone-pillar-fire": {
+        "banks": ("dai:6",),
+        "graphics": (2, 0x4C),
+        "palette": 0x221,
+        "palettes": (0x221,),
+        "poses": numbers(1, 11),
+        "cut": True,
+        "textures": numbers(1, 11),
+    },
+    # 1 to 19 the priest, 20 to 35 the lady, 36 the curtain, 37 to 42 the blades.
+    # The second palette is that of the bad ones. Its light adds up
+    "confessional": {
+        "banks": ("dai:2",),
+        "graphics": (1, 0x48),
+        "palette": 0xC9,
+        "palettes": (0xC9, 0xCE),
+        "poses": numbers(1, 42),
+        "textures": (36,),
+    },
+    # only 1 to 3 come out: the one that commands, and the two swords
+    "spectral-sword": {
+        "banks": ("dai:13",),
+        "graphics": (7, 0x51),
+        "palette": 0x235,
+        "palettes": (0x235, 0x236, 0x241),
+        "poses": numbers(1, 8),
+    },
+    # the one of the Olrox's Quarters: 1 commands, 2 to 16 are its weapons
+    "spectral-sword-2": {
+        "banks": ("no2:4",),
+        "graphics": (3, 0x50),
+        "palette": 0x241,
+        "palettes": (0x241, 0x242, 0x243),
+        "poses": numbers(1, 16),
+    },
+    # the sword. The spirit is cut from the texture
+    "hunting-girl": {
+        "banks": ("dai:12", "are:10"),
+        "graphics": {"dai:12": (6, 0x54), "are:10": (6, 0x54)},
+        "palette": 0x232,
+        "palettes": (0x232, 0x231, 0x21D, 0x21C),
+        "poses": (1, 2),
+    },
+    # 18 to 30 are the pieces, the spear in two
+    "valhalla-knight": {
+        "banks": ("no2:5", "are:7", "rnz1:8"),
+        "graphics": {
+            "no2:5": (6, 0x4C),
+            "are:7": (7, 0x4C),
+            "rnz1:8": (3, 0x4C),
+        },
+        "palette": 0x207,
+        "palettes": (0x207, 0x210, 0x232),
+        "poses": numbers(1, 30),
+    },
+    # 35 to 42 are its pieces. The stars of 9 to 19 are of the next palette
+    "blade-soldier": {
+        "banks": ("are:4",),
+        "graphics": (3, 0x4B),
+        "palette": 0x203,
+        "palettes": (0x203,),
+        "poses": numbers(1, 42),
+    },
+    # the roof of the chapel. 1 to 8 the black one, 9 and 10 its feathers, which
+    # nobody drops, 11 to 16 the blue one
+    "crow": {
+        "banks": ("dai:10",),
+        "graphics": (4, 0x4F),
+        "palette": 0x22F,
+        "palettes": (0x22F,),
+        "poses": numbers(1, 16),
+    },
+    # the Outer Wall. The skeleton (no1:5) is the one of nz0
+    # falls: 3 and 4. The yellow one hurts by stone
+    "medusa-head": {
+        "banks": ("no1:15", "nz1:12", "rno0:13", "rno2:13", "rnz1:7"),
+        "graphics": {
+            "no1:15": (2, 0x56),
+            "nz1:12": (7, 0x56),
+            "rno0:13": (6, 0x5F),
+            "rno2:13": (3, 0x5F),
+            "rnz1:7": (7, 0x49),
+        },
+        "palette": 0x22B,
+        "palettes": (0x22B, 0x22C, 0x238, 0x239, 0x250, 0x251, 0x215, 0x216),
+        "poses": numbers(1, 4),
+    },
+    # 46 to 61 are the spear he throws
+    "spear-guard": {
+        "banks": ("no1:12", "no4:2"),
+        "graphics": {
+            "no1:12": (2, 0x53),
+            "no4:2": (1, 0x48),
+        },
+        "palette": 0x222,
+        "palettes": (0x222, 0x201),
+        "poses": numbers(1, 64),
+    },
+    # 22 is the arrow, 25 to 29 what is left of him
+    "bone-archer": {
+        "banks": ("no1:7", "no4:8"),
+        "graphics": {
+            "no1:7": (2, 0x4B),
+            "no4:8": (8, 0x4E),
+        },
+        "palette": 0x215,
+        "palettes": (0x215, 0x21A),
+        "poses": numbers(1, 40),
+    },
+    # one sword in all; it breaks from 25 to 31. 32 to 35 are what is left of
+    # him, 36 to 39 the dust under his feet
+    "sword-lord": {
+        "banks": ("no1:10", "nz1:6"),
+        "graphics": {
+            "no1:10": (2, 0x50),
+            "nz1:6": (10, 0x50),
+        },
+        "palette": 0x21A,
+        "palettes": (0x21A, 0x20F),
+        "poses": numbers(1, 39),
+    },
+    # 28 to 30 are the flash; the shot itself is a line
+    "bone-musket": {
+        "banks": ("no1:9", "are:5"),
+        "graphics": {
+            "no1:9": (2, 0x4C),
+            "are:5": (4, 0x4C),
+        },
+        "palette": 0x216,
+        # three of them, each in its own violet
+        "palettes": (*numbers(0x216, 0x218), *numbers(0x205, 0x207)),
+        "poses": numbers(1, 30),
+    },
+    # 26 and 27 to 35, his death; 40 to 46, the barrel
+    "skeleton-ape": {
+        "banks": ("no1:14", "no4:10"),
+        "graphics": {
+            "no1:14": (2, 0x4F),
+            "no4:10": (3, 0x4C),
+        },
+        "palette": 0x225,
+        "palettes": (0x225, 0x21D),
+        "poses": numbers(1, 46),
+    },
+    # 31 is the flame of its wave, 32 and 33 the trails of the sword, whose red
+    # fades by palette
+    "armor-lord": {
+        "banks": ("no1:11", "are:9"),
+        "graphics": {
+            "no1:11": (3, 0x52),
+            "are:9": (4, 0x52),
+        },
+        "palette": 0x21C,
+        "palettes": (0x21C, 0x216),
+        # and the flame that it leaves, one of the pieces of 35
+        "textures": (31, (35, 0)),
+        "poses": numbers(1, 35),
+    },
+    # beast, tufts, feet, tail and the woman at the end of it
+    "diplocephalus": {
+        "banks": ("no0:9",),
+        "graphics": (3, 0x4B),
+        "palette": 0x20E,
+        "palettes": (0x20E,),
+        "poses": numbers(1, 52),
+    },
+    # 12 to 43, a ball of pollen and its crumbs, are used by no one
+    "stone-rose": {
+        "banks": ("no0:12",),
+        "graphics": (3, 0x4A),
+        "palette": 0x22E,
+        "palettes": (0x22E,),
+        "poses": (*numbers(1, 11), 44),
+    },
+    # pieces laid over one another; thighs, greaves, forearm, upper arm and
+    # the chain are cut from the texture (e_plate_lord.h). 25 to 27 are guides
+    "plate-lord": {
+        "banks": ("no0:5", "are:14"),
+        "graphics": {
+            "no0:5": (1, 0x4C),
+            "are:14": (8, 0x4C),
+        },
+        "palette": 0x22B,
+        # the far greave, 15, is cut from the texture two palettes before
+        "palettes": (0x22B, 0x229, 0x226, 0x224),
+        "poses": numbers(1, 24),
+        "textures": (5, 11, 12, 14, 15, 20, 23),
+    },
+    # a winged demon with the horns of a ram; its fire and its wave
+    "ctulhu": {
+        "banks": ("no0:14", "rno2:4", "rnz0:4"),
+        "graphics": {
+            "no0:14": (1, 0x50),
+            "rno2:4": (2, 0x48),
+            "rnz0:4": (2, 0x48),
+        },
+        "palette": 0x238,
+        # its wave blinks
+        "palettes": (0x238, 0x239, 0x203, 0x204, 0x209, 0x20A),
+        "poses": numbers(1, 44),
+        "textures": (43, 44),
+    },
+    "marionette": {
+        "banks": ("no0:8", "bo0:4"),
+        "graphics": {
+            "no0:8": (2, 0x48),
+            "bo0:4": (3, 0x48),
+        },
+        "palette": 0x201,
+        "palettes": (0x201, 0x205),
+        "poses": numbers(1, 49),
+        "pieces": True,
+    },
+    "ouija-table": {
+        "banks": ("no0:2", "te2:13"),
+        "graphics": {
+            "no0:2": (6, 0x4B),
+            "te2:13": (4, 0x4B),
+        },
+        "palette": 0x241,
+        "palettes": (0x241, 0x233),
+        "poses": numbers(1, 15),
+    },
+    "ghost": {
+        "banks": ("no0:6",),
+        "graphics": (1, 0x4A),
+        "palette": 0x200,
+        "palettes": (0x200,),
+        "poses": numbers(1, 8),
+    },
+    # 52 to 66 of this bank are the spittle bone of nz0:7, that is not here
+    "skelerang": {
+        "banks": ("no0:4", "dai:11", "no2:1", "bo0:1"),
+        "graphics": {
+            "no0:4": (1, 0x48),
+            "dai:11": (6, 0x48),
+            "no2:1": (1, 0x48),
+            "bo0:1": (1, 0x48),
+        },
+        "palette": 0x228,
+        "palettes": (0x228, 0x200),
+        "poses": numbers(1, 51),
+    },
+    # 1 to 15 are the flea armor of other stages
+    "flea-man": {
+        "banks": ("no0:15", "lib:13", "nz1:8", "te2:5"),
+        "graphics": {
+            "no0:15": (5, 0x53),
+            "lib:13": (6, 0x49),
+            "nz1:8": (11, 0x48),
+            "te2:5": (2, 0x48),
+        },
+        "palette": 0x204,
+        "palettes": (0x204, 0x274, 0x223, 0x209),
+        "poses": numbers(16, 20),
+    },
     # the Marble Gallery, with the skeleton and the axe knight of before
     "slinger": {
         "banks": ("no0:10",),
@@ -120,24 +426,37 @@ CHARACTERS = {
         "poses": (*numbers(82, 84), 87, 88),
     },
     "spittle-bone": {
-        "banks": ("nz0:7",),
-        "graphics": (17, 0x50),
+        "banks": ("nz0:7", "te2:3"),
+        "graphics": {
+            "nz0:7": (17, 0x50),
+            "te2:3": (1, 0x4C),
+        },
         "palette": 0x20D,
-        "palettes": (0x20D,),
+        "palettes": (0x20D, 0x205),
         "poses": numbers(52, 66),
     },
     "skeleton": {
-        "banks": ("nz0:6", "no0:24"),
-        "graphics": {"nz0:6": (10, 0x4E), "no0:24": (6, 0x50)},
+        "banks": ("nz0:6", "no0:24", "lib:9", "no1:5", "rcat:11"),
+        "graphics": {
+            "nz0:6": (10, 0x4E),
+            "no0:24": (6, 0x50),
+            "lib:9": (7, 0x4B),
+            "no1:5": (2, 0x4D),
+            "rcat:11": (1, 0x5E),
+        },
         "palette": 0x20C,
-        "palettes": (0x20C, 0x207),
+        "palettes": (0x20C, 0x207, 0x26B, 0x212, 0x260),
         "poses": numbers(1, 21),
     },
     "blood-skeleton": {
-        "banks": ("nz0:2",),
-        "graphics": (18, 0x4C),
+        "banks": ("nz0:2", "cat:13", "rcat:10"),
+        "graphics": {
+            "nz0:2": (18, 0x4C),
+            "cat:13": (7, 0x4C),
+            "rcat:10": (1, 0x5D),
+        },
         "palette": 0x200,
-        "palettes": (0x200,),
+        "palettes": (0x200, 0x262, 0x250, 0x251, 0x252, 0x253),
         "poses": numbers(1, 20),
     },
     # the player, the boss, and the ones after the fight and of the ending
@@ -260,6 +579,7 @@ CHARACTERS = {
         "poses": (
             *numbers(1, 6), *numbers(8, 10), *numbers(12, 29),
             *numbers(31, 107), 109, 110, *numbers(112, 123),
+            *(numbers(124, 144) if (ROOT / MARIA_MOVES).exists() else ()),
         ),
         # her bones, only for their ramps
         "others": {
@@ -291,26 +611,48 @@ CHARACTERS = {
         )
     },
     "bone-scimitar": {
-        "banks": ("no3:2", "np3:2", "nz0:3"),
-        "graphics": {"no3:2": (3, 0x48), "np3:2": (3, 0x48),
-                     "nz0:3": (18, 0x4D)},
+        "banks": ("no3:2", "np3:2", "nz0:3", "are:13", "te1:2"),
+        "graphics": {
+            "no3:2": (3, 0x48),
+            "np3:2": (3, 0x48),
+            "nz0:3": (18, 0x4D),
+            "are:13": (6, 0x4D),
+            "te1:2": (1, 0x49),
+        },
         "palette": 0x2C5,
-        "palettes": (*numbers(0x2C5, 0x2C7), 0x204),
+        "palettes": (0x2C5, 0x2C6, 0x2C7, 0x204, 0x225, 0x201),
         "poses": numbers(1, 22),
     },
     # green and without a shield here
     "axe-knight": {
         "banks": ("nz0:4", "no0:7"),
-        "graphics": {"nz0:4": (17, 0x48), "no0:7": (7, 0x48)},
+        "graphics": {
+            "nz0:4": (17, 0x48),
+            "no0:7": (7, 0x48),
+        },
         "palette": 0x207,
         "palettes": (0x207, 0x23F),
-        # 1 is only until he touches the ground, and has the shield of the others
-        "poses": (*numbers(24, 38), *numbers(43, 47), 1),
+        # 1 to 23 are 24 to 46 with a shield, that the blue one has until he has
+        # less than 8 hit points. The green one only has 1, until he lands
+        "poses": numbers(1, 47),
         "pieces": 35,
         "others": {
             # what he throws
             (47,): {"palette": 0x205, "palettes": (0x205, 0x23D)},
         },
+    },
+    # the same drawings in blue, painted in its own colors
+    "axe-knight-blue": {
+        "banks": ("no1:3", "are:8", "top:7"),
+        "graphics": {
+            "no1:3": (2, 0x48),
+            "are:8": (7, 0x50),
+            "top:7": (2, 0x50),
+        },
+        "palette": 0x200,
+        "palettes": (0x200, 0x213, 0x240),
+        "poses": numbers(1, 47),
+        "pieces": 35,
     },
     "merman2": {
         "banks": ("no3:3", "np3:3"),
@@ -333,10 +675,18 @@ CHARACTERS = {
         "poses": (*numbers(1, 7), *numbers(11, 36)),
     },
     "bat": {
-        "banks": ("no3:5", "np3:5"),
-        "graphics": (2, 0x4C),
+        "banks": ("no3:5", "np3:5", "dai:9", "no4:6", "rcat:9", "rchi:9"),
+        "same": ("servant0:20",),  # and so is the familiar, from 0x140 on
+        "graphics": {
+            "no3:5": (2, 0x4C),
+            "np3:5": (2, 0x4C),
+            "dai:9": (3, 0x4A),
+            "no4:6": (4, 0x4F),
+            "rcat:9": (1, 0x5F),
+            "rchi:9": (1, 0x5F),
+        },
         "palette": 0x2C8,
-        "palettes": (0x2C8,),
+        "palettes": (0x2C8, 0x140, 0x22C, 0x216, 0x240),
         "poses": numbers(21, 32),
     },
     "warg": {
@@ -368,10 +718,15 @@ CHARACTERS = {
         "textures": (57,),
     },
     "owl-knight": {
-        "banks": ("np3:8",),
-        "graphics": (4, 0x49),
+        "banks": ("np3:8", "no2:8", "are:6", "bo0:8"),
+        "graphics": {
+            "np3:8": (4, 0x49),
+            "no2:8": (6, 0x49),
+            "are:6": (8, 0x49),
+            "bo0:8": (6, 0x49),
+        },
         "palette": 0x2CB,
-        "palettes": (0x2CB,),
+        "palettes": (0x2CB, 0x21C, 0x209),
         "poses": (
             *numbers(1, 13),
             *numbers(16, 32),
@@ -381,10 +736,15 @@ CHARACTERS = {
         "textures": (42,),
     },
     "bloody-zombie": {
-        "banks": ("np3:9", "nz0:5"),
-        "graphics": {"np3:9": (6, 0x4A), "nz0:5": (19, 0x4A)},
+        "banks": ("np3:9", "nz0:5", "no2:9", "bo0:9"),
+        "graphics": {
+            "np3:9": (6, 0x4A),
+            "nz0:5": (19, 0x4A),
+            "no2:9": (2, 0x4A),
+            "bo0:9": (2, 0x48),
+        },
         "palette": 0x2D6,
-        "palettes": (0x2D6, 0x209),
+        "palettes": (0x2D6, 0x209, 0x223),
         "poses": numbers(1, 31),
     },
     "slogra": {
@@ -402,17 +762,22 @@ CHARACTERS = {
         "poses": numbers(1, 40),
     },
     "blade-gurkha-hammer": {
-        "banks": ("np3:12",),
-        "graphics": (7, 0x4C),
+        "banks": ("np3:12", "no2:6", "rno0:9"),
+        "graphics": {
+            "np3:12": (7, 0x4C),
+            "no2:6": (7, 0x4C),
+            "rno0:9": (1, 0x57),
+        },
         "palette": 0x2EA,
-        "palettes": (0x2EA, 0x2ED, 0x2F0),
-        "poses": (*numbers(1, 15), 17, 19, 20),
+        "palettes": (0x2EA, 0x2ED, 0x2F0, 0x238, 0x23B, 0x23E, 0x21D, 0x220, 0x223),
+        "poses": numbers(1, 20),
     },
     "alucard-bat": {
         "banks": ("dra:13",),
+        "same": ("bo4:2", "rbo5:2"),  # the Doppelganger, 1 to 6
         "graphics": (0, 0),
         "palette": 0x8100,
-        "palettes": (0x8100,),
+        "palettes": (0x8100, 0x8200, 0x8202),
         "poses": numbers(1, 16),
     },
     "alucard-wolf": {
@@ -503,6 +868,20 @@ def read_sprite(sprite, x, y, data):
     return points, (left, top, left + width, top + height)
 
 
+def read_scenery(pictures):
+    """The first 256 palettes, that a stage has for its tiles: they lie at the
+    end of eight of its pictures, see StoreImage in LoadStageTileset."""
+    colors = {}
+    for i in (i for i in range(16) if i & 2):
+        left = (i >> 2) * 64 + (i & 1) * 32
+        for row in range(16):
+            values = struct.unpack_from(
+                "<32H", pictures, i * 0x2000 + (112 + row) * 64
+            )
+            colors.update(enumerate(values, row * 256 + left))
+    return colors
+
+
 class Stage:
     """The banks, the palettes and the pictures of an overlay."""
 
@@ -516,6 +895,9 @@ class Stage:
         ).read_bytes()
         self.assets = ROOT / "assets" / kind.lower() / name
         self.palettes = read_game("F_GAME2.BIN")[1]
+        scenery = ROOT / f"disks/us/{kind}/{name.upper()}/F_{name.upper()}.BIN"
+        if scenery.exists():
+            self.palettes.update(read_scenery(scenery.read_bytes()))
         at = self.word(self.word(OVERLAY_BASE + 0x18)) + 4
         while self.word(at) not in (0xFFFFFFFF, None):
             first, count, source = (self.word(at + i) for i in (0, 4, 8))
@@ -575,8 +957,14 @@ class Stage:
 
     def pictures(self, number):
         """Where every picture of a group goes: column, row, size, pixels."""
-        banks = json.loads((self.assets / "graphics_banks.json").read_text())
-        entries = banks["banks"][banks["indices"][number]]["entries"]
+        path = self.assets / "graphics_banks.json"
+        if not path.exists():
+            path = self.assets / "us/graphics_banks.json"
+        if path.exists():
+            banks = json.loads(path.read_text())
+            entries = banks["banks"][banks["indices"][number]]["entries"]
+        else:
+            entries = self.read_header()[number]
         found = []
         for entry in entries:
             if "name" in entry:
@@ -587,6 +975,34 @@ class Stage:
                     (entry["y"], entry["x"], image.size, image.tobytes())
                 )
         return found
+
+    def read_header(self):
+        """The same as graphics_banks.json, from what the game includes."""
+        folder = ROOT / "src" / self.assets.parent.name / self.name / "gen"
+        for name in ("gfx_banks.h", "graphics_banks.h"):
+            for path in (folder / "us" / name, folder / name):
+                if path.exists():
+                    text = path.read_text()
+                    break
+            else:
+                continue
+            break
+        else:
+            raise FileNotFoundError(2, "no graphics", str(folder))
+        groups = {
+            name: [
+                {"x": int(x, 16), "y": int(y, 16), "name": picture}
+                for x, y, picture in re.findall(
+                    r"GFX_ENTRY\((\w+), (\w+), 128, 128,\s*(\w+)\)", body
+                )
+            ]
+            for name, body in re.findall(
+                r"u_long\* (\w+)\[\] = \{(.*?)\};", text, re.S
+            )
+        }
+        groups["NULL"] = []
+        names = re.search(r"u_long\*\* \w+\[\] = \{(.*?)\};", text, re.S)[1]
+        return [groups[name] for name in re.findall(r"\w+", names)]
 
     def texture(self, number):
         pictures = self.pictures(number)
@@ -717,7 +1133,7 @@ class Body:
         self.name = name
         self.folder = f"src/{name}/gen"
         self.game, self.palettes = read_game("F_GAME2.BIN")
-        self.pictures = {}
+        self.pictures, self.moves = {}, {}
         if name == "ric":
             self.banks = [f"spritebank{i}" for i in range(4)]
             self.sheet = "richter"
@@ -735,6 +1151,15 @@ class Body:
                 self.palettes[i * 16 + j] = color and color | 0x8000
         for animal, place in zip(self.ANIMALS, self.PLACES):
             self.pictures[place] = unpack(f"{self.folder}/wpn_{animal}_gfx.h")
+        if (ROOT / MARIA_MOVES).exists():
+            sheets = read_header(MARIA_MOVES)
+            places = re.findall(
+                r"\{\(s16\)0x\w+, (-?\d+), (-?\d+), 0\}",
+                (ROOT / MARIA_MOVES).read_text(),
+            )
+            for i, place in enumerate(places):
+                sheet = bytes(int(v, 0) for v in sheets[f"s_Sheet_{i}"])
+                self.moves[FIRST_MOVE + i] = *map(int, place), sheet
 
     def frames(self, number):
         name = self.banks[number - 16]
@@ -758,12 +1183,17 @@ class Body:
         return poses
 
     def drawings(self, number):
-        """Number of the sprite of every pose, and where the point is."""
-        return {
+        """Number of the sprite of every pose, and where the point is. The
+        paintings of her moves have the number of the pose."""
+        drawings = {
             pose: (values[0] & 0x7FFF, *values[1:3])
             for pose, values in self.frames(number)
             if values[0] < 0
         }
+        if number == 16:
+            for pose, (x, y, _) in self.moves.items():
+                drawings[pose] = pose, x, y
+        return drawings
 
     def sprites(self, number):
         drawings = self.drawings(number)
@@ -773,7 +1203,12 @@ class Body:
         names = arrays[f"{self.sheet}_sprites"]
         return {
             pose: read_sprite(
-                sprite, x, y, bytes(int(v, 0) for v in arrays[names[sprite]])
+                sprite,
+                x,
+                y,
+                self.moves[pose][2]
+                if pose in self.moves
+                else bytes(int(v, 0) for v in arrays[names[sprite]]),
             )
             for pose, (sprite, x, y) in drawings.items()
         }
@@ -912,6 +1347,18 @@ def own_palettes(character, pose):
     return None
 
 
+def open_poses(character, bank):
+    overlay, index = bank.split(":")
+    poses = open_source(overlay).bank(int(index))
+    if "cut" not in character:
+        return poses
+    # a primitive takes the first piece of each, and nothing says where to
+    return {
+        pose: [(0, 0, 0, u2 - u, v2 - v, 0, page, u, v, u2, v2)]
+        for pose, ((*_, page, u, v, u2, v2), *_) in poses.items()
+    }
+
+
 def read_shapes(character, bank):
     """{pose: (points, box, mirrored)}, or None if it has no pictures."""
     overlay, index = bank.split(":")
@@ -926,7 +1373,7 @@ def read_shapes(character, bank):
     number, unk5a = graphics
     texture = source.texture(number)
     shapes = {}
-    for pose, pieces in source.bank(int(index)).items():
+    for pose, pieces in open_poses(character, bank).items():
         for suffix, layer in (("", 0), ("+", BEHIND)):
             part = [p for p in pieces if p[0] & BEHIND == layer]
             if not part:
@@ -987,7 +1434,9 @@ def read_character(name):
         elif shown := character.get("shown", {}).get(bank):
             same = all(shapes[str(i)] == others[str(i)] for i in shown)
         else:
-            same = shapes == others
+            # nobody paints the ones that nobody uses
+            same = all(shapes.get(str(i)) == others.get(str(i))
+                       for i in character["poses"])
         if "recolored" not in character and source.name != "sel":
             # the ones that the file does not have come from somewhere else
             same &= any(
@@ -1027,6 +1476,11 @@ def read_drawings(name):
     return open_source(overlay).drawings(int(index))
 
 
+def find_pieces(poses):
+    """Every piece of the VRAM that is in some pose: its page and its box."""
+    return sorted({piece[6:11] for pose in poses.values() for piece in pose})
+
+
 def read_textures_of(character, bank):
     """Where in the VRAM are the poses that a primitive takes from there."""
     if "textures" not in character and "pieces" not in character:
@@ -1035,11 +1489,14 @@ def read_textures_of(character, bank):
     if isinstance(graphics, dict):
         graphics = graphics[bank]
     unk5a = graphics[1]
-    overlay, index = bank.split(":")
-    poses = open_source(overlay).bank(int(index))
+    poses = open_poses(character, bank)
     textures = []
     for pose in character.get("textures", ()):
-        (piece,) = poses[pose]
+        if isinstance(pose, tuple):
+            pose, i = pose
+            piece = poses[pose][i]
+        else:
+            (piece,) = poses[pose]
         flags, x, y, width, height, row, page, u, v, *_ = piece
         page += unk5a
         width -= bool(flags & 4)  # the edges that nobody shows
@@ -1058,7 +1515,27 @@ def read_textures_of(character, bank):
                 "row": row,
             }
         )
-    for i, piece in enumerate(poses.get(character.get("pieces"), ())):
+    whole = character.get("pieces")
+    if whole is True:
+        # the place of the entity is not known, so "at" is of the piece
+        for i, (page, left, top, right, below) in enumerate(find_pieces(poses)):
+            page += unk5a
+            textures.append(
+                {
+                    "sprite": str(FIRST_PIECE + i),
+                    "page": page >> 2,
+                    "uv": [
+                        (page & 1) * 127 + left,
+                        (page >> 1 & 1) * 127 + top,
+                        right - left,
+                        below - top,
+                    ],
+                    "at": [0, 0],
+                    "row": 0,
+                }
+            )
+        return textures
+    for i, piece in enumerate(poses.get(whole, ())):
         _, x, y, width, height, row, page, u, v, *_ = piece
         # the game counts only 127 to the other half of the page, so all of it
         # is one point further there
@@ -1077,10 +1554,12 @@ def read_textures_of(character, bank):
 
 def read_textures(name):
     character = CHARACTERS[name]
-    found = [read_textures_of(character, bank) for bank in character["banks"]]
-    if any(textures != found[0] for textures in found):
-        raise ValueError(f"{name}: not at the same place in every bank")
-    return found[0]
+    found = []
+    for bank in character["banks"]:  # in some it is on another page
+        for texture in read_textures_of(character, bank):
+            if texture not in found:
+                found.append(texture)
+    return found
 
 
 def rgba(color):

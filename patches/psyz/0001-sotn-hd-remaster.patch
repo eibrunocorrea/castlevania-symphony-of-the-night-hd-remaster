@@ -34,6 +34,27 @@ index f218b34..68dcb69 100644
      if(PSYZ_RENDERER STREQUAL "sdl3_gl")
          message(FATAL_ERROR "sdl3_gl renderer is not supported on macOS; use sdl3_gpu")
      else()
+diff --git a/psyz/include/psyz/cd.h b/psyz/include/psyz/cd.h
+index 604e7ec..c464e93 100644
+--- a/psyz/include/psyz/cd.h
++++ b/psyz/include/psyz/cd.h
+@@ -36,6 +36,16 @@ typedef int (*PsyzCdReadCB)(struct PsyzCdRead* read);
+  */
+ int Psyz_CdSetDiskPath(const char* diskPath);
+ 
++/**
++ * @brief Add a file of 2352 byte sectors after the last track of the disk
++ *
++ * It lasts until another disk is set. The same file is only added once.
++ *
++ * @param path Path to the file
++ * @return Its first sector, or a negative number if it failed
++ */
++int Psyz_CdAddTrack(const char* path);
++
+ /**
+  * @brief Simulate CD-ROM drive shell (lid) opening or closing
+  *
 diff --git a/psyz/include/psyz/overlay_sdl3_gpu.h b/psyz/include/psyz/overlay_sdl3_gpu.h
 index a60527d..8faed1d 100644
 --- a/psyz/include/psyz/overlay_sdl3_gpu.h
@@ -105,10 +126,10 @@ index a60527d..8faed1d 100644
  }
  #endif
 diff --git a/psyz/include/psyz/spu.h b/psyz/include/psyz/spu.h
-index d52c64b..a394540 100644
+index d52c64b..a33db36 100644
 --- a/psyz/include/psyz/spu.h
 +++ b/psyz/include/psyz/spu.h
-@@ -139,6 +139,23 @@ unsigned char* Psyz_SpuGetRam(void);
+@@ -139,6 +139,51 @@ unsigned char* Psyz_SpuGetRam(void);
   */
  void Psyz_SpuPullSamples(short* out, int numFrames);
  
@@ -119,6 +140,34 @@ index d52c64b..a394540 100644
 + * @param cd_pct Gain applied to the CD audio stream (CD-DA/XA)
 + */
 +void Psyz_SpuSetMixGains(int voice_pct, int cd_pct);
++
++/**
++ * @brief Play samples that are not in the SPU RAM, mixed with the voices
++ *
++ * There is one at a time: another one takes its place, and NULL stops it.
++ *
++ * @param pcm 16-bit mono samples, that have to stay there while they play
++ * @param count Number of samples
++ * @param rate Samples per second
++ * @param volume From 0 to 127
++ */
++void Psyz_SpuPlayClip(const short* pcm, int count, int rate, int volume);
++
++#define PSYZ_SPU_CLIPS 9
++
++/**
++ * @brief The same, for more than one at a time. Psyz_SpuPlayClip has the first
++ *
++ * @param slot From 0 to PSYZ_SPU_CLIPS - 1: what is there stops
++ * @param channels 1 or 2, one sample of each side after the other
++ * @param count Number of samples of each side
++ * @param left Volume from 0 to 127, that can be more for what is too low
++ */
++void Psyz_SpuPlayClipAt(int slot, const short* pcm, int count, int channels,
++                        int rate, int left, int right);
++
++/** @brief If there is something left to play in that slot */
++int Psyz_SpuIsClipPlaying(int slot);
 +
 +/**
 + * @brief Watch every key-on and key-off that reaches the voices
@@ -810,7 +859,7 @@ index ccfa984..a38ab7c 100644
          const SDL_Rect s = ScaleRect(canvas_rect, (int)internal_res);
          glBindFramebuffer(GL_FRAMEBUFFER, canvas_fbo[fb_index]);
 diff --git a/psyz/src/platform/sdl3_gpu.c b/psyz/src/platform/sdl3_gpu.c
-index 321fe7b..d519b7e 100644
+index 321fe7b..14e80d2 100644
 --- a/psyz/src/platform/sdl3_gpu.c
 +++ b/psyz/src/platform/sdl3_gpu.c
 @@ -29,12 +29,15 @@ static bool display_rgb24;
@@ -1692,7 +1741,7 @@ index 321fe7b..d519b7e 100644
      VideoLayout layout = ResolveVideoLayout();
      int fb_index = layout.native && !display_rgb24 && device
                         ? FindFbByOrigin(display_area.x, display_area.y)
-@@ -1326,11 +1701,36 @@ unsigned char* Psyz_VideoAllocCapturedFrame(int* w, int* h) {
+@@ -1326,12 +1701,37 @@ unsigned char* Psyz_VideoAllocCapturedFrame(int* w, int* h) {
      SyncCanvasesForRead();
      *w = display_size.x;
      *h = display_size.y;
@@ -1721,18 +1770,19 @@ index 321fe7b..d519b7e 100644
 +    }
 +    return AllocRgb888Region(
 +        shadow_render, display_area.x, display_area.y, *w, *h);
-+}
-+
+ }
+ 
 +// both VRAMs at 1x, as RGB: what the game uses as textures, and the shadow
 +int Psyz_VideoAllocVramPair(unsigned char** real, unsigned char** shadow) {
 +    *real = AllocRgb888Region(vram_render, 0, 0, VRAM_W, VRAM_H);
 +    *shadow = AllocRgb888Region(shadow_render, 0, 0, VRAM_W, VRAM_H);
 +    return *real && *shadow ? 0 : -1;
- }
++}
 +#endif
- 
++
  unsigned char* Psyz_VideoAllocVramDump(int* w, int* h) {
      SyncCanvasesForRead();
+     *w = VRAM_W;
 @@ -1387,13 +1787,16 @@ static void ApplyDisplayPendingChanges() {
              SDL_GetWindowSizeInPixels(
                  sdl3_window, &wnd_size_in_pixels.w, &wnd_size_in_pixels.h);
@@ -1964,22 +2014,14 @@ index 321fe7b..d519b7e 100644
      SDL_EndGPUCopyPass(copy);
      const SDL_Rect dst = {dst_x, dst_y, copy_w, copy_h};
      MarkVramDirty(dst);
-@@ -2030,81 +2491,24 @@ void Draw_ResetBuffer(void) {
+@@ -2030,108 +2491,39 @@ void Draw_ResetBuffer(void) {
      batch_has_texture = false;
  }
  
 -void Draw_FlushBuffer(void) {
 -    if (n_vertices == 0) {
-+// draws the vertices of the open batch, already uploaded to vbuf and ibuf.
-+// area is in target_size pixels, res is how many samples they take per side
-+static void DrawBatch(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target_tex,
-+                      SDL_GPUTexture* sample_tex, PsyzSize target_size,
-+                      SDL_Rect area, Posi offset, unsigned res,
-+                      const SDL_GPUBufferBinding* vb,
-+                      const SDL_GPUBufferBinding* ib) {
-+    if (Psyz_IsDrawSkipped()) {
-         return;
-     }
+-        return;
+-    }
 -    // the area is the one of the batch: Draw_SetAreaEnd flushes before
 -    // updating scissor_rect
 -    const VideoLayout layout = ResolveVideoLayout();
@@ -2009,8 +2051,16 @@ index 321fe7b..d519b7e 100644
 -    u8* map = SDL_MapGPUTransferBuffer(device, vtx_transfer, true);
 -    if (!map) {
 -        ERRORF("SDL_MapGPUTransferBuffer: %s", SDL_GetError());
--        return;
--    }
++// draws the vertices of the open batch, already uploaded to vbuf and ibuf.
++// area is in target_size pixels, res is how many samples they take per side
++static void DrawBatch(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target_tex,
++                      SDL_GPUTexture* sample_tex, PsyzSize target_size,
++                      SDL_Rect area, Posi offset, unsigned res,
++                      const SDL_GPUBufferBinding* vb,
++                      const SDL_GPUBufferBinding* ib) {
++    if (Psyz_IsDrawSkipped()) {
+         return;
+     }
 -    const Uint32 vtx_size = (Uint32)(sizeof(Vertex) * n_vertices);
 -    const Uint32 idx_size = (Uint32)(sizeof(*index_buf) * n_indices);
 -    const Uint32 idx_offset = MAX_VERTEX_COUNT * sizeof(Vertex);
@@ -2052,16 +2102,20 @@ index 321fe7b..d519b7e 100644
 -    const float render_scale = (float)internal_res;
 -    const PsyzSize target_size =
 -        fb_index >= 0 ? canvas_size : (PsyzSize){VRAM_W, VRAM_H};
-+    const float render_scale = (float)res;
-     {
-         const SDL_GPUViewport grid_viewport = {
-             .x = (float)offset.x * render_scale * (1.0f - grid_scale_x),
-@@ -2116,15 +2520,12 @@ void Draw_FlushBuffer(void) {
-         };
-         SDL_SetGPUViewport(pass, &grid_viewport);
-     }
+-    {
+-        const SDL_GPUViewport grid_viewport = {
+-            .x = (float)offset.x * render_scale * (1.0f - grid_scale_x),
+-            .y = 0.0f,
+-            .w = (float)target_size.w * render_scale * grid_scale_x,
+-            .h = (float)target_size.h * render_scale,
+-            .min_depth = 0.0f,
+-            .max_depth = 1.0f,
+-        };
+-        SDL_SetGPUViewport(pass, &grid_viewport);
+-    }
 -    SDL_Rect scaled_scissor = ScaleRect(
 -        fb_index >= 0 ? canvas_rect : scissor_rect, (int)internal_res);
++    const float render_scale = (float)res;
 +    SDL_Rect scaled_scissor = ScaleRect(area, (int)res);
      SDL_SetGPUScissor(pass, &scaled_scissor);
 -    const SDL_GPUBufferBinding vb = {.buffer = vbuf};
@@ -2075,8 +2129,19 @@ index 321fe7b..d519b7e 100644
 +        .texture = sample_tex, .sampler = vram_sampler};
      SDL_BindGPUFragmentSamplers(pass, 0, &sampler_binding, 1);
      const float offset_ubo[6] = {
-         (float)offset.x,
-@@ -2169,14 +2570,163 @@ void Draw_FlushBuffer(void) {
+-        (float)offset.x,
++        // the grid is as if the target was that much wider. A narrower viewport
++        // does the same, but nothing goes past its edges
++        (float)offset.x / grid_scale_x,
+         (float)offset.y,
+         0.5f / (render_scale * grid_scale_x),
+         0.5f / render_scale,
+-        (float)target_size.w,
++        (float)target_size.w / grid_scale_x,
+         (float)target_size.h};
+     SDL_PushGPUVertexUniformData(cmd, 0, offset_ubo, sizeof(offset_ubo));
+ 
+@@ -2169,14 +2561,163 @@ void Draw_FlushBuffer(void) {
              start = end;
          }
      }
@@ -2124,7 +2189,7 @@ index 321fe7b..d519b7e 100644
 -        }
 -        SyncScaledVramToNative();
 +        LeaveNative();
-     }
++    }
 +    return true;
 +}
 +
@@ -2162,7 +2227,7 @@ index 321fe7b..d519b7e 100644
 +    area = ScaleRect(area, scale);
 +    if (target.cmd && SDL_GetRectIntersection(&area, &all, &target.area)) {
 +        draw(&target, userdata);
-+    }
+     }
 +}
 +
 +static void DrawWith(
@@ -7407,7 +7472,7 @@ index ef0bf26..68f3717 100644
  
  int psyz_get_errno(void) {
 diff --git a/psyz/src/psyz/libcd.c b/psyz/src/psyz/libcd.c
-index c783fb2..57387c6 100644
+index c783fb2..d3cbe5d 100644
 --- a/psyz/src/psyz/libcd.c
 +++ b/psyz/src/psyz/libcd.c
 @@ -371,7 +371,10 @@ void Psyz_CdShellOpen(int is_open) {
@@ -7421,7 +7486,43 @@ index c783fb2..57387c6 100644
      is_disk_loaded = 0;
      g_track_count = 0;
      memset(g_tracks, 0, sizeof(g_tracks));
-@@ -652,6 +655,10 @@ static short hermite4(
+@@ -387,6 +390,35 @@ int Psyz_CdSetDiskPath(const char* diskPath) {
+     return 0;
+ }
+ 
++int Psyz_CdAddTrack(const char* path) {
++    int sector;
++    int count;
++
++    for (int i = 0; i < g_track_count; i++) {
++        if (g_tracks[i].is_valid && !strcmp(g_tracks[i].file_path, path)) {
++            return g_tracks[i].abs_sector;
++        }
++    }
++    count = get_file_size_in_sectors(path);
++    if (!is_disk_loaded || g_track_count == MAX_TRACKS || count <= 0 ||
++        strlen(path) >= MAX_PATH_LEN) {
++        return -1;
++    }
++    // the audio thread may be looking for a track
++    Psyz_AudioLock();
++    sector = lead_out_sector();
++    TrackEntry* track = &g_tracks[g_track_count];
++    memset(track, 0, sizeof(*track));
++    track->track_num = ++g_track_count;
++    track->is_valid = 1;
++    track->type = TRACK_MODE2_2352;
++    track->abs_sector = sector;
++    strcpy(track->file_path, path);
++    Psyz_AudioUnlock();
++    DEBUGF("Track %02d: %s at sector %d", track->track_num, path, sector);
++    return sector;
++}
++
+ static PsyzCdReadCB disk_read_cb = NULL;
+ void Psyz_CdSetReadCB(PsyzCdReadCB cb) { disk_read_cb = cb; }
+ 
+@@ -652,6 +684,10 @@ static short hermite4(
      return clamp16(iv);
  }
  
@@ -7432,7 +7533,7 @@ index c783fb2..57387c6 100644
  static size_t xa_pull_samples(short* buf, size_t max_frames) {
      size_t written = 0;
      int hit_eof = 0;
-@@ -682,10 +689,12 @@ static size_t xa_pull_samples(short* buf, size_t max_frames) {
+@@ -682,10 +718,12 @@ static size_t xa_pull_samples(short* buf, size_t max_frames) {
              buf[written * 2 + 0] = 0;
              buf[written * 2 + 1] = 0;
          } else {
@@ -8227,16 +8328,18 @@ index 0000000..2b88a20
 +    score->delta_value = elapsed - score->unk54;
 +}
 diff --git a/psyz/src/psyz/psyz_spu.c b/psyz/src/psyz/psyz_spu.c
-index b75e9fd..0ecd462 100644
+index b75e9fd..33d4f1d 100644
 --- a/psyz/src/psyz/psyz_spu.c
 +++ b/psyz/src/psyz/psyz_spu.c
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,7 @@
  #include <psyz.h>
 +#include <psyz/audio.h>
  #include <psyz/log.h>
++#include <psyz/spu.h>
  #include <assert.h>
  #include <string.h>
-@@ -120,19 +121,48 @@ void Psyz_SpuMemWrite(unsigned int offset, const void* src, unsigned int size) {
+ #include "spu_voice.h"
+@@ -120,19 +122,48 @@ void Psyz_SpuMemWrite(unsigned int offset, const void* src, unsigned int size) {
      }
  }
  
@@ -8285,7 +8388,7 @@ index b75e9fd..0ecd462 100644
  void Psyz_SpuWrite(unsigned int reg_offset, unsigned short value) {
      if (reg_offset >= sizeof(SPU_RXX) || (reg_offset & 1)) {
          WARNF("Psyz_SpuWrite: bad offset 0x%X", reg_offset);
-@@ -142,26 +172,14 @@ void Psyz_SpuWrite(unsigned int reg_offset, unsigned short value) {
+@@ -142,26 +173,14 @@ void Psyz_SpuWrite(unsigned int reg_offset, unsigned short value) {
          return;
      }
      _spu_RXX->raw[reg_offset >> 1] = value;
@@ -8320,7 +8423,7 @@ index b75e9fd..0ecd462 100644
      } else if (reg_offset == offsetof(SPU_RXX, trans_addr)) {
          Psyz_SpuSetTransferAddr((unsigned)value << 3);
      } else if (reg_offset == offsetof(SPU_RXX, rev_work_addr)) {
-@@ -306,6 +324,14 @@ static void reverb_tick(int in_left, int in_right, int out[2]) {
+@@ -306,6 +325,72 @@ static void reverb_tick(int in_left, int in_right, int out[2]) {
      out[1] = reverb_upsample(1, !(n & 1));
  }
  
@@ -8332,13 +8435,81 @@ index b75e9fd..0ecd462 100644
 +    spu_gain_cd_pct = cd_pct < 0 ? 0 : cd_pct;
 +}
 +
++static struct {
++    const short* pcm;
++    int channels;
++    unsigned count;
++    unsigned pos;   // in the samples
++    unsigned phase; // to the next one, out of 0x10000
++    unsigned step;
++    int volume[2];
++} spu_clips[PSYZ_SPU_CLIPS];
++
++void Psyz_SpuPlayClipAt(int slot, const short* pcm, int count, int channels,
++                        int rate, int left, int right) {
++    if (slot < 0 || slot >= PSYZ_SPU_CLIPS) {
++        return;
++    }
++    Psyz_AudioLock();
++    spu_clips[slot].pcm = pcm;
++    spu_clips[slot].channels = channels;
++    spu_clips[slot].count = pcm && count > 0 ? (unsigned)count : 0;
++    spu_clips[slot].pos = spu_clips[slot].phase = 0;
++    spu_clips[slot].step = (unsigned)(((unsigned long long)rate << 16) / 44100);
++    spu_clips[slot].volume[0] = left;
++    spu_clips[slot].volume[1] = right;
++    Psyz_AudioUnlock();
++}
++
++void Psyz_SpuPlayClip(const short* pcm, int count, int rate, int volume) {
++    Psyz_SpuPlayClipAt(0, pcm, count, 1, rate, volume, volume);
++}
++
++int Psyz_SpuIsClipPlaying(int slot) {
++    int is_playing;
++
++    Psyz_AudioLock();
++    is_playing = slot >= 0 && slot < PSYZ_SPU_CLIPS &&
++                 spu_clips[slot].pos < spu_clips[slot].count;
++    Psyz_AudioUnlock();
++    return is_playing;
++}
++
++static void spu_clip_step(int slot, int* sides) {
++    const int channels = spu_clips[slot].channels;
++    const short* at = &spu_clips[slot].pcm[spu_clips[slot].pos * channels];
++    const int is_last = spu_clips[slot].pos + 1 >= spu_clips[slot].count;
++
++    for (int i = 0; i < 2; i++) {
++        const int side = i < channels ? i : 0;
++        int a = at[side];
++        const int b = is_last ? 0 : at[channels + side];
++
++        a += (int)(((long long)(b - a) * spu_clips[slot].phase) >> 16);
++        sides[i] += (a * spu_clips[slot].volume[i]) >> 7;
++    }
++    spu_clips[slot].phase += spu_clips[slot].step;
++    spu_clips[slot].pos += spu_clips[slot].phase >> 16;
++    spu_clips[slot].phase &= 0xFFFF;
++}
++
  // generate one frame at 44100hz with voices mix, cd playback and volume control
  static void spu_tick(short* out) {
      SPU_RXX* rxx = (SPU_RXX*)&_spu_RXX->rxx;
-@@ -381,10 +407,16 @@ static void spu_tick(short* out) {
+@@ -381,10 +466,26 @@ static void spu_tick(short* out) {
      left_sum += (reverb_output[0] * spu_s16(rxx->rev_vol.left)) >> 14;
      right_sum += (reverb_output[1] * spu_s16(rxx->rev_vol.right)) >> 14;
  
++    for (int i = 0; i < PSYZ_SPU_CLIPS; i++) {
++        if (spu_clips[i].pos < spu_clips[i].count) {
++            int sides[2] = {0, 0};
++
++            spu_clip_step(i, sides);
++            left_sum += sides[0];
++            right_sum += sides[1];
++        }
++    }
++
 +    // Player-facing rebalance of the two sources, before they are summed.
 +    left_sum = left_sum * spu_gain_voice_pct / 100;
 +    right_sum = right_sum * spu_gain_voice_pct / 100;

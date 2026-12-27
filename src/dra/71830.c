@@ -438,6 +438,14 @@ void PlayerStepStand(void) {
             break;
         }
         break;
+#ifdef PLATFORM_PSYZ
+    // Adapted from renanbianchi/sotn-ultimate (AGPL-3.0), modified 2026-12-27,
+    // as 0x60 and 0x61 below: the special attacks of the spear of the Saturn
+    case 0x60:
+    case 0x61:
+        local_flags = Spear_StepStand();
+        break;
+#endif
     case 0x57:
     case 0x5B:
         func_8010DFF0(1, 1);
@@ -556,6 +564,11 @@ void PlayerStepStand(void) {
 }
 
 void PlayerStepWalk(void) {
+#ifdef PLATFORM_PSYZ
+    if (Godspeed_Step()) {
+        return;
+    }
+#endif
     if (func_8010FDF8(0x4301C) == 0) {
         SetSpeedX(FIX(1.5));
         if (CheckMoveDirection() == 0) {
@@ -608,13 +621,21 @@ void PlayerStepJump(void) {
                 (PLAYER.ext.player.anim == 0x19)) {
                 SetPlayerAnim(0x18);
             }
+#ifdef PLATFORM_PSYZ
+            SetSpeedX(Godspeed_GetAirSpeed());
+#else
             SetSpeedX(FIX(1.5));
+#endif
         } else if ((PLAYER.ext.player.anim == 0x1A) ||
                    (PLAYER.ext.player.anim == 0x18)) {
             SetPlayerAnim(0x19);
         }
         if (walkResult <= 0) {
+#ifdef PLATFORM_PSYZ
+            Godspeed_EndJump();
+#else
             g_Player.unk44 &= ~0x10;
+#endif
         }
         if (PLAYER.velocityY > 0) {
             if (PLAYER.ext.player.anim != 0x1B) {
@@ -626,10 +647,18 @@ void PlayerStepJump(void) {
     case 0x1:
         walkResult = CheckMoveDirection();
         if (walkResult != 0) {
+#ifdef PLATFORM_PSYZ
+            SetSpeedX(Godspeed_GetAirSpeed());
+#else
             SetSpeedX(FIX(1.5));
+#endif
         }
         if (walkResult <= 0) {
+#ifdef PLATFORM_PSYZ
+            Godspeed_EndJump();
+#else
             g_Player.unk44 &= ~0x10;
+#endif
         }
         break;
     case 0x58:
@@ -645,10 +674,18 @@ void PlayerStepJump(void) {
             PLAYER.step_s = 0x40;
         }
         break;
+#ifdef PLATFORM_PSYZ
+    case 0x60:
+#endif
     case 0x57:
     case 0x5B:
         func_8010DFF0(1, 1);
         DecelerateX(FIX(1.0 / 16));
+#ifdef PLATFORM_PSYZ
+        if (Spear_StepJump()) {
+            break;
+        }
+#endif
         if (PLAYER.ext.player.anim == 0x6C) {
             if (PLAYER.poseTimer < 0) {
                 if (PLAYER.velocityY > FIX(1)) {
@@ -692,6 +729,9 @@ void PlayerStepJump(void) {
     case 0x56:
     case 0x5A:
     case 0x5C:
+#ifdef PLATFORM_PSYZ
+    case 0x61:
+#endif
         func_8010DFF0(1, 1);
     case 0x59:
     case 0x40:
@@ -953,6 +993,10 @@ void PlayerStepCrouch(void) {
     case 0x5A:
     case 0x5B:
     case 0x5C:
+#ifdef PLATFORM_PSYZ
+    case 0x60:
+    case 0x61:
+#endif
         func_8010DFF0(1, 1);
         if (PLAYER.pose < g_Player.unk54) {
             if (PLAYER.pose < 3) {

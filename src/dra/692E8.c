@@ -699,6 +699,9 @@ void EntityAlucard() {
         CreateEntFactoryFromEntity(
             g_CurrentEntity, FACTORY(BP_LEVEL_UP_TEXT, i - 1), 0);
     }
+#ifdef PLATFORM_PSYZ
+    Godspeed_Tick();
+#endif
     for (i = 0; i < 16; i++) {
         if (g_Player.timers[i]) {
             switch (i) {

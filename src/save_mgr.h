@@ -519,7 +519,9 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
     MemcardHeader h;
 
     MemcardHeader* dstHeader;
+#ifndef PLATFORM_PSYZ
     PlayerStatus* dstStatus;
+#endif
     MenuNavigation* dstNav;
     GameSettings* dstSettings;
 
@@ -619,7 +621,9 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
 
     dst = save;
     dstHeader = &dst->header;
+#ifndef PLATFORM_PSYZ
     dstStatus = &dst->status;
+#endif
     dstNav = &dst->menuNavigation;
     dstSettings = &dst->settings;
 
@@ -641,7 +645,9 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
     dst->info.roomX = g_Tilemap.left;
     dst->info.roomY = g_Tilemap.top;
     dst->info.saveSize = sizeof(SaveData);
+#ifndef PLATFORM_PSYZ
     *dstStatus = g_Status;
+#endif
     *dstNav = g_MenuNavigation;
     *dstSettings = g_Settings;
 
@@ -654,13 +660,18 @@ void StoreSaveData(SaveData* save, s32 block, s32 cardIcon) {
     }
 
     dst->rng = g_randomNext;
+#ifdef PLATFORM_PSYZ
+    Exclusivos_StoreSave(dst);
+#endif
 }
 
 s32 ApplySaveData(SaveData* save) {
     s32 i;
     u32 prevCompletionFlags1;
     u32 prevCompletionFlags2;
+#ifndef PLATFORM_PSYZ
     PlayerStatus* srcStatus;
+#endif
     MenuNavigation* srcNav;
     GameSettings* settings;
     SaveData* savePtr = save;
@@ -668,7 +679,13 @@ s32 ApplySaveData(SaveData* save) {
     if (savePtr->info.saveSize != (sizeof(SaveData))) {
         return -1;
     }
+#ifdef PLATFORM_PSYZ
+    if (!PcHasStage(savePtr->info.stage)) {
+        return -1; // it was made in a stage that this game does not have
+    }
+#else
     srcStatus = &savePtr->status;
+#endif
     srcNav = &savePtr->menuNavigation;
     settings = &savePtr->settings;
 
@@ -679,7 +696,11 @@ s32 ApplySaveData(SaveData* save) {
     g_Tilemap.left = savePtr->info.roomX;
     g_Tilemap.top = savePtr->info.roomY;
 
+#ifdef PLATFORM_PSYZ
+    Exclusivos_ApplySave(savePtr);
+#else
     g_Status = *srcStatus;
+#endif
 #ifdef CLOCK_BUGFIX
     g_TimerCopyHours = g_Status.timerHours;
     g_TimerCopyMinutes = g_Status.timerMinutes;
@@ -697,6 +718,9 @@ s32 ApplySaveData(SaveData* save) {
     for (i = 0; i < LEN(g_CastleFlags); i++) {
         g_CastleFlags[i] = savePtr->castleFlags[i];
     }
+#ifdef PLATFORM_PSYZ
+    Exclusivos_ApplyTaken(savePtr);
+#endif
 
     for (i = 0; i < LEN(g_CastleMap); i++) {
         g_CastleMap[i] = savePtr->castleMap[i];

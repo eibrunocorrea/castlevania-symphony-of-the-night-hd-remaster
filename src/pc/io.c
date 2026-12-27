@@ -22,16 +22,37 @@ const char* DataPath(const char* filename, char* out, size_t size) {
     return out;
 }
 
+#ifdef SATURN_BUILD_DIR
+// What the build makes out of the disc of the Saturn: from the folder of the
+// game, for the ones that are not where they were built, or from that one.
+FILE* SaturnFile_Open(const char* name, char* resolved, size_t size) {
+    static const char* const roots[] = {".", SATURN_BUILD_DIR};
+    FILE* file = NULL;
+
+    for (int i = 0; i < LEN(roots) && !file; i++) {
+        snprintf(resolved, size, "%s/%s", roots[i], name);
+        file = fopen(resolved, "rb");
+    }
+    return file;
+}
+#endif
+
 static FILE* OpenFileRead(const char* filename, char* resolved, size_t size) {
-#ifdef PC_ASSET_OVERRIDE_DIR
+#ifdef SATURN_BUILD_DIR
     const size_t dataDirLen = sizeof(SOTN_DATA_DIR) - 1;
-    if (g_SaturnDoorsNow && !strncmp(filename, SOTN_DATA_DIR "/", dataDirLen + 1)) {
-        snprintf(resolved, size, "%s/%s", PC_ASSET_OVERRIDE_DIR,
+    char name[256];
+    FILE* file;
+
+    if (g_SaturnDoorsNow &&
+        !strncmp(filename, SOTN_DATA_DIR "/", dataDirLen + 1)) {
+        snprintf(name, sizeof(name), SATURN_STITCHES "/%s",
                  filename + dataDirLen + 1);
-        FILE* file = fopen(resolved, "rb");
-        if (file != NULL) {
+        if ((file = SaturnFile_Open(name, resolved, size))) {
             return file;
         }
+    }
+    if (!strncmp(filename, SATURN_STAGES "/", sizeof(SATURN_STAGES))) {
+        return SaturnFile_Open(filename, resolved, size);
     }
 #endif
     return fopen(DataPath(filename, resolved, size), "rb");

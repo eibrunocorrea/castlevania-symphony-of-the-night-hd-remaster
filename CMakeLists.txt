@@ -6,7 +6,38 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-option(ENABLE_SATURN_STAGES "Build the Saturn stage PC ports and connectors" OFF)
+# they come from the disc of the Saturn, and stay closed until the player asks.
+# With something missing the game is made without them
+set(HAS_SATURN_DISC OFF)
+if(EXISTS "${CMAKE_SOURCE_DIR}/disks/saturn")
+    set(HAS_SATURN_DISC ON)
+    foreach(file 0.BIN GAME.PRG ALUCARD.PRG ALUCARD.CHR ALC_W.CHR
+            WEAPON0.PRG WEAPON0.CHR LOAD.MAP RLOAD.MAP
+            STAGE_15.PRG STAGE_15.CHR STAGE_15.MAP STAGE_16.PRG STAGE_16.CHR
+            STAGE_16.MAP RSTAGE15.PRG RSTAGE15.CHR RSTAGE15.MAP RSTAGE16.PRG
+            RSTAGE16.CHR RSTAGE16.MAP STAGE_01.PRG STAGE_01.MAP RSTAGE01.PRG
+            RSTAGE01.MAP STAGE_03.PRG STAGE_03.MAP RSTAGE03.PRG RSTAGE03.MAP
+            STAGE_09.PRG STAGE_9B.MAP RSTAGE09.PRG RSTAGE9B.MAP SD/SD25.PCM
+            SD/SD26.PCM SD/SD29.PCM SD/SD2C.PCM SD/SD2B.PCM SD/SD_JO10.CRT
+            SD/SD_ALK.CRT SD/SD_TEI.CRT SD/SD_TEIX.CRT SD/SD_ROUG.CRT
+            SD/SD_ROUGX.CRT)
+        if(NOT EXISTS "${CMAKE_SOURCE_DIR}/disks/saturn/${file}")
+            message(WARNING "disks/saturn/${file} is missing: "
+                            "the stages of the Saturn are left out")
+            set(HAS_SATURN_DISC OFF)
+            break()
+        endif()
+    endforeach()
+    # it may be next to the crates
+    find_program(GO_BIN go HINTS "$ENV{CARGO_HOME}/go/bin")
+    if(NOT GO_BIN)
+        message(WARNING "go is missing: "
+                        "the stages of the Saturn are left out")
+        set(HAS_SATURN_DISC OFF)
+    endif()
+endif()
+option(ENABLE_SATURN_STAGES "Build the Saturn stage PC ports and connectors"
+    ${HAS_SATURN_DISC})
 
 if(MSVC)
     cmake_policy(SET CMP0091 NEW)
@@ -126,7 +157,8 @@ add_custom_command(
 add_custom_target(sotn_str_host DEPENDS "${SOTN_STR_BIN}")
 
 if(ENABLE_SATURN_STAGES)
-    find_program(GO_BIN go REQUIRED)
+    # it may be next to the crates
+    find_program(GO_BIN go HINTS "$ENV{CARGO_HOME}/go/bin" REQUIRED)
     file(GLOB_RECURSE SATURN_ASSETS_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/tools/saturn/assets/src/*.rs")
     file(GLOB_RECURSE SOTN_ASSETS_SOURCES CONFIGURE_DEPENDS
@@ -151,6 +183,8 @@ if(ENABLE_SATURN_STAGES)
             ${SATURN_ASSETS_SOURCES}
         VERBATIM
         COMMENT "Building Rust Saturn asset tool")
+    # built once, before the ones that use it: make would do it for each
+    add_custom_target(saturn_assets_host DEPENDS "${SATURN_ASSETS_BIN}")
     set(SOTN_ASSETS_HOST_BIN
         "${CMAKE_BINARY_DIR}/sotn_assets_host/sotn-assets${CMAKE_EXECUTABLE_SUFFIX}")
     add_custom_command(
@@ -163,6 +197,7 @@ if(ENABLE_SATURN_STAGES)
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         VERBATIM
         COMMENT "Building host sotn-assets")
+    add_custom_target(sotn_assets_host DEPENDS "${SOTN_ASSETS_HOST_BIN}")
 endif()
 
 set(_sotn_str_args "${SOTN_STR_BIN};cc")
@@ -240,6 +275,8 @@ set(SOURCE_FILES_PC
     src/pc/art_text.c
     src/pc/menuart.c
     src/pc/screenart.c
+    src/pc/mapart.c
+    src/pc/wideshot.c
     src/pc/fights.c
     src/pc/testmode.c
     src/pc/wide.c
@@ -260,6 +297,10 @@ set(SOURCE_FILES_PC
     src/pc/servant_pc.c
     src/pc/stages/overlay.c
     src/pc/weapon_pc.c
+    src/pc/exclusivos/godspeed.c
+    src/pc/exclusivos/save.c
+    src/pc/exclusivos/spear.c
+    src/pc/exclusivos/world.c
 )
 
 set(SOURCE_FILES_DRA
@@ -2900,6 +2941,9 @@ if(USE_PLAYER_MARIA)
     list(APPEND SOURCE_FILES_CORE
         ${SOURCE_FILES_MARIA}
         src/pc/pl_maria.c)
+    if(ENABLE_SATURN_STAGES)
+        list(APPEND SOURCE_FILES_CORE src/pc/exclusivos/maria_moves.c)
+    endif()
 endif()
 
 # The build type is always Debug, for its symbols and asserts. These flags come
@@ -2983,6 +3027,7 @@ set_source_files_properties(src/pc/dialogart.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(src/pc/art_text.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(src/pc/menuart.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(src/pc/screenart.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/pc/mapart.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(src/pc/debug_menu.c PROPERTIES
     COMPILE_DEFINITIONS "CIMGUI_DEFINE_ENUMS_AND_STRUCTS=1;CIMGUI_USE_SDL3=1")
 target_link_libraries(${PROJECT_NAME} PRIVATE cimgui_backend)
@@ -3047,7 +3092,48 @@ add_overlay(chi ${SOURCE_FILES_STAGE_CHI})
 add_overlay(dai ${SOURCE_FILES_STAGE_DAI})
 add_overlay(rdai ${SOURCE_FILES_STAGE_RDAI})
 add_overlay(np3 ${SOURCE_FILES_STAGE_NP3})
+# The fight against Maria that the PSP has. What it needs of that disc is made by
+# tools/port/maria-fight-assets.sh: without it the game is made without the fight.
+option(ENABLE_MARIA_FIGHT "Build the fight against Maria of the PSP"
+    ${ENABLE_SATURN_STAGES})
+set(MARIA_FIGHT OFF)
+if(ENABLE_MARIA_FIGHT AND ENABLE_SATURN_STAGES AND USE_PLAYER_MARIA AND
+        NOT MSVC)
+    set(MARIA_FIGHT ON)
+    file(STRINGS "${CMAKE_SOURCE_DIR}/tools/port/maria-fight-files.txt"
+        MARIA_FIGHT_FILES)
+    foreach(file IN LISTS MARIA_FIGHT_FILES)
+        if(NOT EXISTS "${CMAKE_SOURCE_DIR}/src/st/cen/gen/${file}")
+            message(STATUS "The fight against Maria is left out: it has no "
+                           "src/st/cen/gen/${file}")
+            set(MARIA_FIGHT OFF)
+            break()
+        endif()
+    endforeach()
+endif()
+if(MARIA_FIGHT)
+    list(APPEND SOURCE_FILES_STAGE_CEN src/pc/exclusivos/maria_fight.c)
+    # Each goes after a header that makes it the one of the PSP. It is not an
+    # option of the compiler because sotn_str would have it twice.
+    foreach(source e_chamber spritebanks e_maria_anims e_maria_blueprints
+            e_maria_cardinal e_maria_collision e_maria_debug e_maria_dragon
+            e_maria_load e_maria_main e_maria_psp e_maria_sensors
+            e_maria_setstep e_maria_step e_maria_subweapons e_maria_utils)
+        set(wrapper "${CMAKE_BINARY_DIR}/maria_fight/${source}.c")
+        file(CONFIGURE OUTPUT "${wrapper}" CONTENT
+"#include \"${CMAKE_SOURCE_DIR}/src/pc/exclusivos/maria_fight.h\"
+#include \"${CMAKE_SOURCE_DIR}/src/st/cen/${source}.c\"
+")
+        list(APPEND SOURCE_FILES_STAGE_CEN "${wrapper}")
+    endforeach()
+    configure_file("${CMAKE_SOURCE_DIR}/src/st/cen/gen/maria_voices.xa"
+        "${CMAKE_BINARY_DIR}/saturn_stages/maria_voices.xa" COPYONLY)
+endif()
 add_overlay(cen ${SOURCE_FILES_STAGE_CEN})
+if(MARIA_FIGHT)
+    target_compile_definitions(cen PRIVATE MARIA_FIGHT ENABLE_SATURN_STAGES)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE MARIA_FIGHT)
+endif()
 add_overlay(no4 ${SOURCE_FILES_STAGE_NO4})
 add_overlay(are ${SOURCE_FILES_STAGE_ARE})
 add_overlay(rare ${SOURCE_FILES_STAGE_RARE})
@@ -3092,6 +3178,51 @@ add_overlay(mad ${SOURCE_FILES_STAGE_MAD})
 add_overlay(no3 ${SOURCE_FILES_STAGE_NO3})
 
 if(ENABLE_SATURN_STAGES)
+    # what only the Saturn has to hold and to wear
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(SATURN_ITEMS_DIR "${CMAKE_BINARY_DIR}/saturn_items")
+    set(SATURN_ITEMS_FILES "${SATURN_ITEMS_DIR}/items.h")
+    foreach(id 060 061 062 063)
+        list(APPEND SATURN_ITEMS_FILES "${SATURN_ITEMS_DIR}/w_${id}_data.h"
+            "${SATURN_ITEMS_DIR}/f_${id}.bin")
+    endforeach()
+    add_custom_command(
+        OUTPUT ${SATURN_ITEMS_FILES}
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_SOURCE_DIR}/tools/port/saturn_items.py"
+                "${CMAKE_SOURCE_DIR}/disks" "${CMAKE_SOURCE_DIR}/assets"
+                "${SATURN_ITEMS_DIR}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/port/saturn_items.py"
+                "${CMAKE_SOURCE_DIR}/disks/saturn/GAME.PRG"
+                "${CMAKE_SOURCE_DIR}/disks/saturn/ALUCARD.PRG"
+        VERBATIM
+        COMMENT "Taking the items of the Saturn out of its disc")
+    add_custom_command(
+        OUTPUT "${SATURN_ITEMS_DIR}/titles.h"
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_SOURCE_DIR}/tools/port/saturn_titles.py"
+                "${CMAKE_SOURCE_DIR}/assets" "${SATURN_ITEMS_DIR}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/port/saturn_titles.py"
+        VERBATIM
+        COMMENT "Making the signs of the areas of the Saturn")
+    list(APPEND SATURN_ITEMS_FILES "${SATURN_ITEMS_DIR}/titles.h")
+    if(USE_PLAYER_MARIA)
+        add_custom_command(
+            OUTPUT "${SATURN_ITEMS_DIR}/maria_moves.h"
+            COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_SOURCE_DIR}/tools/port/saturn_maria.py"
+                    "${CMAKE_SOURCE_DIR}/disks"
+                    "${CMAKE_SOURCE_DIR}/src/maria/gen" "${SATURN_ITEMS_DIR}"
+            DEPENDS "${CMAKE_SOURCE_DIR}/tools/port/saturn_maria.py"
+                    "${CMAKE_SOURCE_DIR}/disks/saturn/MARIA.PRG"
+            VERBATIM
+            COMMENT "Taking the moves of the Maria of the Saturn out of its disc")
+        list(APPEND SATURN_ITEMS_FILES "${SATURN_ITEMS_DIR}/maria_moves.h")
+    endif()
+    add_custom_target(saturn_items DEPENDS ${SATURN_ITEMS_FILES})
+    add_dependencies(${PROJECT_NAME} saturn_items)
+    target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_BINARY_DIR}")
+
     set(SATURN_STITCH_DIR "${CMAKE_BINARY_DIR}/saturn_stitches")
 
     function(add_saturn_stitch stage command prg map assets tileset rooms layers layouts)
@@ -3137,6 +3268,7 @@ if(ENABLE_SATURN_STAGES)
             COMMENT "Packing ${stage} stitched stage assets")
         set_source_files_properties(${packed_sources} PROPERTIES GENERATED TRUE)
         add_custom_target(${stage}_stitch DEPENDS "${output}" "${packed_stamp}")
+        add_dependencies(${stage}_stitch saturn_assets_host sotn_assets_host)
         add_dependencies(${target} ${stage}_stitch)
         add_dependencies(${PROJECT_NAME} ${stage}_stitch)
         get_target_property(stage_sources ${target} SOURCES)
@@ -3198,7 +3330,7 @@ if(ENABLE_SATURN_STAGES)
         src/pc/saturn/host/map.c)
     target_compile_definitions(${PROJECT_NAME} PRIVATE ENABLE_SATURN_STAGES)
     target_compile_definitions(${PROJECT_NAME} PRIVATE
-        PC_ASSET_OVERRIDE_DIR="${SATURN_STITCH_DIR}/disks/us")
+        SATURN_BUILD_DIR="${CMAKE_BINARY_DIR}")
 endif()
 
 foreach(id 000 001 002 003 004 005 006 007 008 009 010 011 012 013 014
@@ -3210,6 +3342,26 @@ foreach(id 000 001 002 003 004 005 006 007 008 009 010 011 012 013 014
     add_overlay(w1_${id} src/weapon/w_init.c src/weapon/left_hand.c src/weapon/w_${id}.c)
     target_compile_definitions(${w1_${id}_COMPILE_TARGET} PRIVATE WEAPON1)
 endforeach()
+
+if(ENABLE_SATURN_STAGES)
+    foreach(id 060 061 062 063)
+        add_overlay(w0_${id} src/weapon/w_init.c src/weapon/right_hand.c
+            src/pc/exclusivos/weapon/w_${id}.c)
+        target_compile_definitions(${w0_${id}_COMPILE_TARGET} PRIVATE WEAPON0)
+        add_overlay(w1_${id} src/weapon/w_init.c src/weapon/left_hand.c
+            src/pc/exclusivos/weapon/w_${id}.c)
+        target_compile_definitions(${w1_${id}_COMPILE_TARGET} PRIVATE WEAPON1)
+    endforeach()
+    foreach(id 021 060 061 062 063)
+        foreach(hand 0 1)
+            set(target ${w${hand}_${id}_COMPILE_TARGET})
+            add_dependencies(${target} saturn_items)
+            target_include_directories(${target} PRIVATE "${CMAKE_BINARY_DIR}"
+                "${SATURN_ITEMS_DIR}")
+            target_compile_definitions(${target} PRIVATE ENABLE_SATURN_STAGES)
+        endforeach()
+    endforeach()
+endif()
 
 add_overlay(tt_000 ${SOURCE_FILES_TT_000})
 add_overlay(tt_001 ${SOURCE_FILES_TT_001})
