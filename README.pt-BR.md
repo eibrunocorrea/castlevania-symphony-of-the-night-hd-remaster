@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/badge/vers%C3%A3o-0.1.0-8b1e2d" alt="Versão 0.1.0"></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/vers%C3%A3o-0.2.0-8b1e2d" alt="Versão 0.2.0"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/mudan%C3%A7as-o%20que%20entrou-3b3552" alt="Lista de mudanças"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/c%C3%B3digo-AGPL--3.0-3b3552" alt="Código sob a AGPL-3.0"></a>
 </p>
@@ -19,7 +19,7 @@
   </picture>
 </p>
 
-*Castlevania: Symphony of the Night* (SOTN, PlayStation, 1997) rodando nativo no Mac e no Linux (beta), com os heróis, os primeiros chefes e as primeiras salas repintados em HD. Não tem emulador: é o código do jogo original, reconstruído em C e compilado para o seu computador. Uma tecla leva você de volta a 1997, até no meio de uma luta.
+*Castlevania: Symphony of the Night* (SOTN, PlayStation, 1997) rodando nativo no Mac e no Linux (beta), com os heróis, muitos chefes e inimigos e as duas primeiras áreas repintados em HD. Não tem emulador: é o código do jogo original, reconstruído em C e compilado para o seu computador. Uma tecla leva você de volta a 1997, até no meio de uma luta.
 
 > [!IMPORTANT]
 > **Tudo aqui se apoia no [sotn-decomp](https://github.com/Xeeynamo/sotn-decomp).** Xeeynamo e dezenas de colaboradores passaram anos transformando o jogo de volta em código-fonte. Sem eles não existe port nem remaster. Ele roda graças ao [psyz](https://github.com/Xeeynamo/psyz), também do Xeeynamo. Todos os nomes estão em [CREDITS.md](CREDITS.md). Nenhum dos dois projetos participou deste, e nenhum o endossa.
@@ -36,9 +36,9 @@ cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh "/caminho/do/seu/jogo.cue"
 ```
 
-**A arte nova vem num pacote à parte** (uns 1,3 GB), e o script baixa sozinho, da [release](../../releases). O jogo é a parte que você precisa ter.
+**A arte nova vem num pacote à parte** (uns 2,4 GB, em dois arquivos), e o script baixa sozinho, da [release](../../releases). O jogo é a parte que você precisa ter.
 
-Na primeira vez, o script também confere as ferramentas e o disco, tira o jogo do disco e compila. Aí abre a tela de título. Levou uns 2 minutos num Mac mini M4, mais o download, e ocupa uns 4,5 GB de disco. Depois disso, `./play.sh` só abre o jogo.
+Na primeira vez, o script também confere as ferramentas e o disco, tira o jogo do disco e compila. Aí abre a tela de título. Levou uns 2 minutos num Mac mini M4, mais o download, e ocupa uns 5,5 GB de disco. Depois disso, `./play.sh` só abre o jogo.
 
 `./play.sh --no-art` joga com a arte de 1997, e `./play.sh --update` traz a versão mais nova. O resto está em [BUILDING.md](BUILDING.md) (em inglês).
 
@@ -198,34 +198,34 @@ As pinturas partem dos sprites originais e da arte oficial do jogo. Foram gerada
 
 ## O que ainda falta
 
-A maior parte do castelo. Esta é a versão 0.1.0, e é melhor você saber disso antes de compilar.
+A maior parte das salas e quase todo o castelo invertido. Esta é a versão 0.2.0, e é melhor você saber disso antes de compilar.
 
-| | Arte nova na 0.1.0 |
+| | Arte nova na 0.2.0 |
 |---|---|
 | Alucard, com o lobo, o morcego, a névoa e a Axe Armor | sim |
 | Richter, com o chicote e a cruz | sim |
 | Maria | sim, com todos os animais |
 | Maria menina, no prólogo | sim, com os quatro guardiões que atendem a ela |
+| Os cinco familiares | sim |
 | Drácula no prólogo | sim, como homem e como demônio |
-| A Morte, Slogra e Gaibon | sim |
-| Inimigos da entrada do castelo | sim |
-| Laboratório de Alquimia | os inimigos, como o Axe Knight e o Spittle Bone. As salas, não |
-| Galeria de Mármore | só o Slinger, o esqueleto e o Axe Knight |
-| O pesadelo | a falsa Lisa. A sala, não |
-| Retratos das conversas | os onze |
-| Armas, itens e magias | uma parte: os escudos e as magias deles com a Shield Rod, as espadas de duas mãos, as clavas e varas, as armas de arremesso, as 41 comidas e todos os ícones do inventário |
-| Salas | o prólogo, a entrada do castelo inteira e as salas de salvar do castelo normal. Na entrada, algumas paredes ainda mostram um bloco de 1997 depois de quebradas |
-| Familiares e todas as outras salas, inimigos e chefes | não, continuam como em 1997 |
-| Barras de vida, caixa de conversa e menus | sim, com as telas de título, de save e de nome. O mapa, ainda não |
+| Salas | o prólogo, a entrada do castelo inteira, o Laboratório de Alquimia inteiro (23 salas) e as salas de salvar do castelo normal. Na entrada, algumas paredes ainda mostram um bloco de 1997 depois de quebradas |
+| Outros chefes | a Morte, Slogra e Gaibon, o Doppelganger, o Hippogryph, o Lobisomem e o Minotauro, Cerberus e Granfaloon. Scylla, menos a mulher. Olrox e a forma verdadeira dele, menos o esqueleto do fim. Shaft, sem a esfera |
+| Inimigos, área por área | a entrada do castelo, o Laboratório de Alquimia, a Galeria de Mármore, a Muralha Externa, a Biblioteca e a Capela Real, com uma exceção aqui e ali, como a Flea Armor e a Hunting Girl, que só tem a espada nova |
+| Aposentos de Olrox e Coliseu | uma parte dos inimigos, como o Blade Master, o Valhalla Knight e o Hammer |
+| Castelo invertido | seis inimigos só dele, como o Jack O'Bones e o Cave Troll, e os que também vivem nas áreas acima. As salas e os chefes, não |
+| Personagens que conversam | os onze retratos. Nas salas, também o Bibliotecário e o Barqueiro. A Succubus, não: ela luta como em 1997 |
+| Armas, itens e magias | uma parte: os escudos e as magias deles com a Shield Rod, as espadas de duas mãos, as clavas e varas, as armas de arremesso, as 41 comidas e todos os 272 ícones do inventário |
+| Barras de vida, caixa de conversa, menus e mapa | sim, com as telas de título, de save, de nome e de Game Over |
+| Todo o resto | não, continua como em 1997 |
 
 ## Próximos passos
 
 Nesta ordem, sem datas:
 
-1. O resto da Galeria de Mármore, os familiares e o mapa.
-2. As áreas que só a versão de Sega Saturn tinha.
-3. A luta contra a Maria, da versão de PSP.
-4. O resto do castelo, fase por fase.
+1. As salas da Galeria de Mármore e os chefes que faltam.
+2. O resto do castelo, área por área, e depois o invertido.
+3. As áreas que só a versão de Sega Saturn tinha.
+4. A luta contra a Maria, da versão de PSP.
 
 O que entra em cada versão está na [lista de mudanças](CHANGELOG.md) (em inglês).
 

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/badge/version-0.1.0-8b1e2d" alt="Version 0.1.0"></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/version-0.2.0-8b1e2d" alt="Version 0.2.0"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/changelog-what%20is%20new-3b3552" alt="Changelog"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-AGPL--3.0-3b3552" alt="Code under the AGPL-3.0"></a>
 </p>
@@ -19,7 +19,7 @@
   </picture>
 </p>
 
-*Castlevania: Symphony of the Night* (SOTN, PlayStation, 1997), running natively on Mac and Linux (beta), with its heroes, its first bosses and its first rooms repainted in HD. There is no emulator: it is the original game code, rebuilt in C and compiled for your computer. One key takes you back to 1997, even in the middle of a fight.
+*Castlevania: Symphony of the Night* (SOTN, PlayStation, 1997), running natively on Mac and Linux (beta), with its heroes, many of its bosses and enemies, and its first two areas repainted in HD. There is no emulator: it is the original game code, rebuilt in C and compiled for your computer. One key takes you back to 1997, even in the middle of a fight.
 
 > [!IMPORTANT]
 > **It stands on [sotn-decomp](https://github.com/Xeeynamo/sotn-decomp).** Xeeynamo and dozens of contributors spent years turning the game back into source code. Without them there is no port and no remaster. It runs thanks to [psyz](https://github.com/Xeeynamo/psyz), also by Xeeynamo. All the names are in [CREDITS.md](CREDITS.md). Neither project took part in this one, and neither endorses it.
@@ -36,9 +36,9 @@ cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh "/path/to/your/game.cue"
 ```
 
-**The new art is a separate pack** (about 1.3 GB), and the script downloads it by itself, from the [release](../../releases). The game is the part that you must have.
+**The new art is a separate pack** (about 2.4 GB, in two files), and the script downloads it by itself, from the [release](../../releases). The game is the part that you must have.
 
-The first time, the script also checks your tools and your disc, takes the game out of the disc and builds it. Then the title screen opens. It took about 2 minutes on a Mac mini M4, plus the download, and it uses about 4.5 GB of disk. After that, `./play.sh` just opens the game.
+The first time, the script also checks your tools and your disc, takes the game out of the disc and builds it. Then the title screen opens. It took about 2 minutes on a Mac mini M4, plus the download, and it uses about 5.5 GB of disk. After that, `./play.sh` just opens the game.
 
 `./play.sh --no-art` plays with the art of 1997, and `./play.sh --update` gets the newest version. The rest is in [BUILDING.md](BUILDING.md).
 
@@ -198,34 +198,34 @@ The paintings start from the original sprites and from the official art of the g
 
 ## What is still missing
 
-Most of the castle. This is version 0.1.0, and it is better that you know before you build it.
+Most of the rooms, and nearly all of the inverted castle. This is version 0.2.0, and it is better that you know before you build it.
 
-| | New art in 0.1.0 |
+| | New art in 0.2.0 |
 |---|---|
 | Alucard, with his wolf, bat, mist and Axe Armor | yes |
 | Richter, with the whip and the cross | yes |
 | Maria | yes, with all her animals |
 | Young Maria, in the prologue | yes, with the four guardians that answer her |
+| The five familiars | yes |
 | Dracula in the prologue | yes, as a man and as the demon |
-| Death, Slogra and Gaibon | yes |
-| Enemies of the castle entrance | yes |
-| Alchemy Laboratory | its enemies, such as the Axe Knight and the Spittle Bone. Not the rooms |
-| Marble Gallery | only the Slinger, the skeleton and the Axe Knight |
-| The nightmare | the false Lisa. Not the room |
-| Portraits of the conversations | all eleven |
-| Weapons, items and magic | a part: the shields and their Shield Rod spells, the two-handed swords, the maces and rods, the weapons you throw, the 41 foods, and all the inventory icons |
-| Rooms | the prologue, the whole castle entrance and the save rooms of the normal castle. In the entrance, a few walls still show a 1997 block after you break them |
-| Familiars, and all other rooms, enemies and bosses | no, they look as they did in 1997 |
-| Life bars, dialogue box and menus | yes, with the title, save and name screens. The map, not yet |
+| Rooms | the prologue, the whole castle entrance, the whole Alchemy Laboratory (23 rooms) and the save rooms of the normal castle. In the entrance, a few walls still show a 1997 block after you break them |
+| Other bosses | Death, Slogra and Gaibon, the Doppelganger, the Hippogryph, the Werewolf and the Minotaur, Cerberus and Granfaloon. Scylla, except the woman. Olrox and his true form, except the skeleton at the end. Shaft, without his orb |
+| Enemies, area by area | the castle entrance, the Alchemy Laboratory, the Marble Gallery, the Outer Wall, the Long Library and the Royal Chapel, with an exception here and there, such as the Flea Armor and the Hunting Girl, who only has a new sword |
+| Olrox's Quarters and the Colosseum | a part of the enemies, such as the Blade Master, the Valhalla Knight and the Hammer |
+| Inverted castle | six enemies of its own, such as the Jack O'Bones and the Cave Troll, and the ones that also live in the areas above. Not the rooms, not the bosses |
+| Talking characters | the eleven portraits. In the rooms, also the Librarian and the Ferryman. Not the Succubus, who fights as in 1997 |
+| Weapons, items and magic | a part: the shields and their Shield Rod spells, the two-handed swords, the maces and rods, the weapons you throw, the 41 foods, and all the 272 inventory icons |
+| Life bars, dialogue box, menus and map | yes, with the title, save, name and Game Over screens |
+| All the rest | no, it looks as it did in 1997 |
 
 ## Roadmap
 
 In this order, with no dates:
 
-1. The rest of the Marble Gallery, the familiars and the map.
-2. The areas that only the Sega Saturn version had.
-3. The fight against Maria, from the PSP version.
-4. The rest of the castle, stage by stage.
+1. The rooms of the Marble Gallery, and the bosses that are missing.
+2. The rest of the castle, area by area, and then the inverted one.
+3. The areas that only the Sega Saturn version had.
+4. The fight against Maria, from the PSP version.
 
 What enters in each version is in the [changelog](CHANGELOG.md).
 

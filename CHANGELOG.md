@@ -6,6 +6,55 @@ What changes in each version. The format is the one of
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+The Alchemy Laboratory with new rooms, eight more bosses, the enemies of four more
+areas and the familiars.
+
+### Added
+
+**The new art**
+
+- Rooms: the whole Alchemy Laboratory, 23 of them.
+- Bosses: the Doppelganger, the Hippogryph, the Werewolf and the Minotaur,
+  Cerberus, Granfaloon, Scylla, and Olrox with his true form. Shaft too.
+- The enemies of the Marble Gallery, the Outer Wall, the Long Library and the
+  Royal Chapel, and a part of the ones of Olrox's Quarters and of the Colosseum.
+- The first six that only live in the inverted castle: the Flying Zombie, the
+  Jack O'Bones, the Nova Skeleton, the Cloaked Knight, the Cave Troll and the
+  Bitterfly.
+- The five familiars, the Librarian and the Ferryman with his boat.
+- The map, drawn again from what the game knows of each room, the Game Over screen
+  and the text that scrolls after the prologue.
+
+**The game**
+
+- In the new art, the feet of Alucard, Richter and Maria stay on the steps of the
+  stairs and on slopes.
+- Code for the four areas, the weapons and the items of the Sega Saturn version, and
+  for the fight against Maria of the PSP version. It is off, `play.sh` does not
+  build it, and it needs those discs.
+
+### Changed
+
+- The new art comes in two files. `./play.sh --update` gets both.
+- Wide screen also covers the death of the player and the end of a fight.
+
+### Fixed
+
+- A save room of the entrance had pieces of another room around it. The game of
+  1997 had them too.
+
+### Known problems
+
+- Still as in 1997: most of the rooms, nearly all of the inverted castle with its
+  bosses, the Succubus, the woman of Scylla, the skeleton that Olrox leaves, the orb of
+  Shaft, the Flea Armor, the Hunting Girl except her sword, and many other enemies.
+- In the entrance, some walls still show a block of 1997 after they are broken.
+- On Linux it was only tried without a graphics card and without anybody at the
+  controller.
+- There is no version for Windows.
+
 ## [0.1.0] - 2026-12-27
 
 The first public version. The whole PS1 game runs natively, and a part of it has
@@ -55,5 +104,6 @@ and F10):
   controller.
 - There is no version for Windows.
 
-[Unreleased]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/releases/tag/v0.1.0

@@ -17,12 +17,16 @@
    ./play.sh --art-pack <output folder>/sotn-hd-art.zip "/path/to/your/game.cue"
    ```
 
+   The other files of the art, if there are more, are taken from the same folder.
    Do it on macOS and on Linux. See the title, the first corridor with the new
    art, and the prologue.
 6. **Look for what must not be there**: `git diff` since the last release
    without paths, names of computers, addresses, keys or files of the disc.
 7. **Tag and publish.** Tag `v0.2.0` on that commit. Attach
-   `sotn-hd-art.zip` and `sotn-hd-art.zip.sha256`, with exactly those names.
+   `sotn-hd-art.zip`, `sotn-hd-art.zip.sha256` and every `sotn-hd-art-2.zip`
+   that the script made, with exactly those names. GitHub does not take a file of
+   more than 2 GB. Push the tag, attach the files to a draft, publish it, and push
+   `main` last: who updates before that would get the code without its art.
    The text is what the changelog says about that version.
 8. **Check** that `./play.sh --update` brings the new version to a copy of the
    old one.

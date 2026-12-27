@@ -32,14 +32,14 @@ That is all, the first time. From then on, `./play.sh` opens the game.
   On Linux, playing also needs a graphics card with a Vulkan driver.
 * **Memory**: the game takes up to about 3 GB with the new art at the default
   resolution. `--scale 3` takes less.
-* **Space**: about 4.5 GB when everything is ready, and 7 GB while it gets there.
+* **Space**: about 5.5 GB when everything is ready, and 8 GB while it gets there.
 
 ## What play.sh does
 
 1. Checks the tools and your disc, before anything else.
 2. Downloads psyz, SDL and Dear ImGui, and applies [patches/](patches/README.md).
 3. Takes the files out of your disc and builds the game with them.
-4. Downloads the new art (about 1.3 GB) from the newest release and checks that it
+4. Downloads the new art (about 2.4 GB) from the newest release and checks that it
    arrived whole.
 5. Makes the light of the blades out of your disc.
 6. Opens the game.
@@ -53,7 +53,7 @@ says why; run it again and it goes on from there. The whole log is in
 | `--no-art` | the original art, and no download of the new one |
 | `--update` | the newest version of the game and of the art |
 | `--psp "/path/to/the/psp.iso"` | adds playable Maria, see below |
-| `--art-pack "/path/to/sotn-hd-art.zip"` | the new art from a file, with its `.sha256` next to it |
+| `--art-pack "/path/to/sotn-hd-art.zip"` | the new art from a file, with its `.sha256` and the other files of the art next to it |
 | `--build-only` | gets everything ready and does not open the game |
 
 Anything after those goes to the game. `./play.sh --scale 4` draws at four times
@@ -122,4 +122,6 @@ On Linux, add `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++` to the fir
   set. The format is in the comments of `src/pc/roomart.c`, `spriteart.c` and
   `effectart.c`.
 * The automatic runs are described at the top of `src/pc/testmode.c`.
-* The stages of the Sega Saturn (`-DENABLE_SATURN_STAGES=ON`) are an experiment.
+* What only the Sega Saturn version has is an experiment, and `play.sh` leaves it
+  out. With the files of that disc in `disks/saturn`, `cmake` turns it on by itself,
+  and `--saturn` opens the doors in the game.
