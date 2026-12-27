@@ -1,0 +1,42 @@
+name: Something is wrong
+description: It does not build or open, it crashes, or something looks, sounds or behaves wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not attach the disc, a BIOS or any file extracted from them.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should happen
+      description: >-
+        A screenshot or a short video helps a lot. If `./play.sh` stopped,
+        paste what it said and attach `build/play/log.txt`.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where in the game, if it is in the game
+      placeholder: Marble Gallery, the room with the clock
+  - type: dropdown
+    id: art
+    attributes:
+      label: Does it also happen with the original art? (F3 and F10 turn the new art off)
+      options: ["Yes", "No", "I do not know"]
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Your computer and system
+      placeholder: MacBook Air M2, macOS 26.1; or Ubuntu 24.04, Radeon RX 6600, Mesa 25.0
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `git log -1 --format=%h` says
+    validations:
+      required: true

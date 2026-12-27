@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Decompilation of the original game
+    url: https://github.com/Xeeynamo/sotn-decomp
+    about: This repository is not part of sotn-decomp. Please do not report problems of this port there.
