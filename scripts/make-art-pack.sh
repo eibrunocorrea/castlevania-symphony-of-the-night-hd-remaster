@@ -1,28 +1,38 @@
 #!/usr/bin/env bash
-# Puts the new art in the file that play.sh downloads, to attach to a release.
+# Puts the new art in the files that play.sh downloads, to attach to a release.
 #
 #   scripts/make-art-pack.sh <art folder> <output folder>
 #
 # Writes sotn-hd-art.zip, with a single folder art/ in it, and
-# sotn-hd-art.zip.sha256. The names are always these: play.sh looks for them in
-# the newest release.
+# sotn-hd-art.zip.sha256. GitHub takes files of up to 2 GB, so what does not fit
+# goes in sotn-hd-art-2.zip and so on: each one unpacks over the others, and the
+# .sha256 has a line for each. play.sh looks for that file in the newest release
+# and gets what it names.
 #
 # Left out: the light of the blades, which play.sh makes out of the disc of each
-# player. Refused: any file that is not a picture or its description, text or
+# player, and what only shows with the disc of the Saturn, which play.sh does not
+# ask for. Refused: any file that is not a picture or its description, text or
 # anything else hidden in a picture, and paths of this computer.
 set -euo pipefail
-[ $# = 2 ] || { sed -n '2,14p' "$0"; exit 1; }
+[ $# = 2 ] || { sed -n '2,15p' "$0"; exit 1; }
 here=$(cd "$(dirname "$0")/.." && pwd)
 art=$(cd "$1" && pwd)
 output=$(mkdir -p "$2" && cd "$2" && pwd)
-zip=$output/sotn-hd-art.zip
-[ ! -e "$zip" ] || { echo "$zip already exists" >&2; exit 1; }
+for file in "$output"/sotn-hd-art*; do
+    [ ! -e "$file" ] || { echo "$file already exists" >&2; exit 1; }
+done
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
 
 cp -R "$art" "$work/art"
-for light in sword-light arc-light arc-light-2; do
-    [ ! -d "$work/art/sprites/$light" ] || rm -r "$work/art/sprites/$light"
+for folder in "$work"/art/sprites/{sword-light,arc-light,arc-light-2} \
+    "$work"/art/*_sat-* "$work"/art/sprites/{sat1,rsat1}[56]-* \
+    "$work"/art/sprites/{alucard-spear,astral-dagger,double-blade-axe} \
+    "$work"/art/sprites/{woodland-shield,familiar-yousei,familiar-nose-demon}; do
+    [ ! -d "$folder" ] || rm -r "$folder"
+done
+for folder in "$work"/art/sprites/*/; do # the game does not read it without one
+    [ -e "$folder/sprites.json" ] || rm -r "$folder"
 done
 find "$work" -name .DS_Store -delete
 cp "$here/VERSION" "$here/DISCLAIMER.md" "$here/CREDITS.md" "$work/art/"
@@ -61,8 +71,24 @@ PY
 # with the date of the last commit, the same art always gives the same file
 day=$(TZ=UTC git -C "$here" log -1 --date=format-local:%Y%m%d%H%M --format=%cd)
 find "$work/art" -exec env TZ=UTC touch -t "$day" {} +
-(cd "$work" && find art -type f | LC_ALL=C sort | TZ=UTC zip -qX "$zip" -@)
-[ "$(wc -c <"$zip")" -lt 2000000000 ] || echo "warning: GitHub takes files of up to 2 GB" >&2
-(cd "$output" && shasum -a 256 sotn-hd-art.zip >sotn-hd-art.zip.sha256)
-cat "$zip.sha256"
-du -h "$zip"
+(cd "$work" && find art -type f | LC_ALL=C sort >all.txt)
+python3 - "$work" <<'PY'
+import os, sys
+
+os.chdir(sys.argv[1])
+part, size = 1, 0
+for name in open("all.txt").read().splitlines():
+    size += os.path.getsize(name) + 300  # and what the zip says of it
+    if size > 1_900_000_000:
+        part, size = part + 1, os.path.getsize(name)
+    with open(f"part-{part}.txt", "a") as names:
+        names.write(name + "\n")
+PY
+for names in "$work"/part-*.txt; do
+    part=${names##*part-} part=${part%.txt}
+    [ "$part" = 1 ] && zip=sotn-hd-art.zip || zip=sotn-hd-art-$part.zip
+    (cd "$work" && TZ=UTC zip -qX "$output/$zip" -@ <"$names")
+    (cd "$output" && shasum -a 256 "$zip" >>sotn-hd-art.zip.sha256)
+done
+cat "$output/sotn-hd-art.zip.sha256"
+du -h "$output"/sotn-hd-art*.zip

@@ -241,7 +241,7 @@ version() { printf '%s %s\n' "$(git rev-parse HEAD)" "$([ -f disks/pspeu/PSP_GAM
 
 build() {
     local jobs flags=()
-    [ -d build/pc ] || check_space 7
+    [ -d build/pc ] || check_space 8
     jobs=${JOBS:-$( (nproc || sysctl -n hw.ncpu) 2>/dev/null || echo 4)}
     say "Getting the game ready. The first time takes a few minutes."
     run "1 of 5: downloading psyz, SDL and Dear ImGui..." scripts/setup.sh
@@ -269,38 +269,58 @@ no_art() {
     say "The game opens with what it has. Run ./play.sh --update to try again."
 }
 
+# The .sha256 of a release has a line for each file that the art comes in
 get_art() {
-    local zip=$work/$PACK sum new=$work/art-new
+    local sums='' sum name file list=$work/$PACK.sha256 new=$work/art-new files=()
     if [ -d art ] && [ ! -f art/.sha256 ]; then
         say "Using the folder art/ that you made."
         return
     fi
     if [ -n "$pack" ]; then
         [ -f "$pack.sha256" ] || { no_art "there is no $pack.sha256" && return; }
-        sum=$(cut -c 1-64 "$pack.sha256")
-        zip=$pack
+        list=$pack.sha256
     else
         [ $update = yes ] || [ ! -d art ] || return
-        sum=$(curl -fsSL --retry 3 "$RELEASE/$PACK.sha256" | cut -c 1-64)
-        [ ${#sum} = 64 ] || { no_art "there is no answer from GitHub." && return; }
+        curl -fsSL --retry 3 -o "$list" "$RELEASE/$PACK.sha256" ||
+            { no_art "there is no answer from GitHub." && return; }
     fi
-    [ "$(cat art/.sha256 2>/dev/null)" != "$sum" ] || return
-    check_space 3
-    if [ -z "$pack" ]; then
-        say "Downloading the new art..."
-        curl -fL --retry 3 -C - --progress-bar -o "$zip" "$RELEASE/$PACK" ||
-            [ -f "$zip" ] || { no_art "the download stopped." && return; }
-    fi
-    if [ "$(sum_of "$zip")" != "$sum" ]; then
-        [ -n "$pack" ] || rm "$zip"
-        no_art "the file did not arrive whole." && return
-    fi
+    while read -r sum name; do
+        [[ $sum =~ ^[0-9a-f]{64}$ && $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] ||
+            { no_art "this is not a list of the files of the art: $list" && return; }
+        sums="$sums$sum "
+    done <"$list"
+    [ -n "$sums" ] || { no_art "$list is empty." && return; }
+    [ "$(cat art/.sha256 2>/dev/null)" != "$sums" ] || return
+    [ -n "$pack" ] && check_space 3 || check_space 5
+
+    # all of them first: if the download stops, the next time goes on from there
+    [ -n "$pack" ] || say "Downloading the new art..."
+    while read -r sum name; do
+        file=$work/$name
+        if [ -n "$pack" ]; then
+            [ ${#files[@]} = 0 ] && file=$pack || file=$(dirname "$pack")/$name
+            [ -f "$file" ] || { no_art "there is no $file" && return; }
+        elif [ ! -f "$file" ] || [ "$(sum_of "$file")" != "$sum" ]; then
+            curl -fL --retry 3 -C - --progress-bar -o "$file" "$RELEASE/$name" || {
+                # 22: GitHub has nothing after what is here, so it is another file
+                [ $? != 22 ] || rm -f "$file"
+                no_art "the download stopped." && return
+            }
+        fi
+        if [ "$(sum_of "$file")" != "$sum" ]; then
+            [ -n "$pack" ] || rm "$file"
+            no_art "a file did not arrive whole: $name" && return
+        fi
+        files+=("$file")
+    done <"$list"
     [ ! -d "$new" ] || rm -r "$new"
     mkdir "$new"
-    run "Unpacking the new art..." unzip -q "$zip" -d "$new"
-    [ -n "$pack" ] || rm "$zip"
+    for file in "${files[@]}"; do
+        run "Unpacking the new art..." unzip -q "$file" -d "$new"
+        [ -n "$pack" ] || rm "$file"
+    done
     make_light "$new/art/sprites"
-    printf '%s\n' "$sum" >"$new/art/.sha256"
+    printf '%s\n' "$sums" >"$new/art/.sha256"
     [ ! -d art ] || rm -r art
     mv "$new/art" art && rm -r "$new"
 }
