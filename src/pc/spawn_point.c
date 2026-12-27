@@ -4,6 +4,8 @@
 #include <string.h>
 
 extern u32 CheckAndDoLevelUp(void);
+void PlaySfx(s16 sfxId);
+extern bool g_TraceMute;
 
 struct SpawnPoint {
     s16 stageId;
@@ -17,6 +19,7 @@ static const struct SpawnPoint s_SpawnPoints[] = {
     {STAGE_NP3, 1, 192, 870, "np3-stage15-door"},
     {STAGE_RNO3, 1, 96, 104, "reverse-trapdoor-underground"},
     {STAGE_NO0, 0, 1440, 688, "marble-soul"},
+    {STAGE_NO0, 31, 100, 132, "save-room"},
     {STAGE_NO4, 5, 176, 396, "caverns-soul"},
     {STAGE_RNO0, 0, 64, 132, "reverse-marble-soul"},
     {STAGE_RNO4, 5, 208, 132, "reverse-caverns-soul"},
@@ -32,6 +35,9 @@ enum SpawnPointStep {
 static enum SpawnPointStep s_Step = SpawnPoint_Off;
 static const struct SpawnPoint* s_Spawn = NULL;
 static void (*s_InitRoomEntities)(s32 layoutId) = NULL;
+static struct SpawnPoint s_Exact = {.name = ""};
+static s32 s_ExactLeft, s_ExactTop;
+static bool s_ExactFacingLeft;
 
 static const struct SpawnPoint* FindSpawnPoint(const char* name) {
     s32 i;
@@ -60,6 +66,23 @@ void SpawnPoint_Init(const struct InitGameParams* params) {
     }
 }
 
+void SpawnPoint_Cancel(void) {
+    s_Step = SpawnPoint_Off;
+    s_Spawn = NULL;
+}
+
+void SpawnPoint_SetExact(
+    s32 stageId, s32 left, s32 top, s32 x, s32 y, bool facingLeft) {
+    s_Exact.stageId = stageId;
+    s_Exact.x = x;
+    s_Exact.y = y;
+    s_ExactLeft = left;
+    s_ExactTop = top;
+    s_ExactFacingLeft = facingLeft;
+    s_Spawn = &s_Exact;
+    s_Step = SpawnPoint_PickRoom;
+}
+
 void SpawnPoint_OnFrame(void) {
     const RoomHeader* room;
 
@@ -84,9 +107,14 @@ void SpawnPoint_OnFrame(void) {
     if (g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
         CheckAndDoLevelUp();
     }
-    room = &g_api.o.rooms[s_Spawn->roomIndex];
-    g_Tilemap.left = room->left;
-    g_Tilemap.top = room->top;
+    if (s_Spawn == &s_Exact) {
+        g_Tilemap.left = s_ExactLeft;
+        g_Tilemap.top = s_ExactTop;
+    } else {
+        room = &g_api.o.rooms[s_Spawn->roomIndex];
+        g_Tilemap.left = room->left;
+        g_Tilemap.top = room->top;
+    }
     D_8003C730 = 1;
     s_Step = SpawnPoint_PlacePlayer;
 }
@@ -106,7 +134,8 @@ static void SpawnPoint_PlacePlayerNow(void) {
     g_PlayerY = y;
     PLAYER.posX.i.hi = (u8)x;
     PLAYER.posY.i.hi = (u8)y;
-    PLAYER.facingLeft = PLAYER.posX.i.hi >= 0x80;
+    PLAYER.facingLeft = s_Spawn == &s_Exact ? s_ExactFacingLeft
+                                            : PLAYER.posX.i.hi >= 0x80;
 
     D_8009791C.x = g_Tilemap.left + (g_PlayerX >> 8);
     D_8009791C.y = g_Tilemap.top + (g_PlayerY >> 8);
@@ -114,11 +143,23 @@ static void SpawnPoint_PlacePlayerNow(void) {
     g_Tilemap.scrollY.i.hi = (D_8009791C.y - g_Tilemap.top) << 8;
     g_PrevScrollX = g_Tilemap.scrollX.i.hi;
     g_PrevScrollY = g_Tilemap.scrollY.i.hi;
+    // The game keeps quiet after loading a save, as it expects to be in a save
+    // room, where there is no music. Has to be before the entities of the room,
+    // as a cutscene may ask for silence.
+    if (s_Spawn == &s_Exact && !g_TraceMute &&
+        !(D_8003C708.flags & (FLAG_UNK_20 | FLAG_UNK_40))) {
+        PlaySfx(currentMusicId);
+    }
+    if (!strcmp(s_Spawn->name, "save-room")) {
+        // a pending load would leave the coffin already spent
+        D_8003C730 = 0;
+    }
 }
 
 static void SpawnPoint_InitRoomEntities(s32 layoutId) {
     SpawnPoint_PlacePlayerNow();
     s_InitRoomEntities(layoutId);
+    QuickSave_OnRoomEntities(layoutId);
 }
 
 void SpawnPoint_HookOverlay(Overlay* o) {

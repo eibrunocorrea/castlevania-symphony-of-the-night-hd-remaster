@@ -11,6 +11,10 @@
 #include "music/xa_config.h"
 #endif
 #include "overlay.h"
+#ifndef SATURN_STAGE_ROOM_TEST
+#include "../saturn/bridge.h"
+#include "../saturn/st/satst.h"
+#endif
 
 #ifndef SATURN_STAGE_ASSET_DIR
 #define SATURN_STAGE_ASSET_DIR "stage15_assets"
@@ -18,7 +22,8 @@
 
 #include "saturn_stage_data.h"
 
-static SpriteParts* s_SpriteBanks[0x14];
+// as many as the stages of the PS1 have: number 20 is for the familiar
+static SpriteParts* s_SpriteBanks[24];
 static u_long s_EmptyClut[] = {(u_long)-1};
 static u_long* s_Cluts[] = {s_EmptyClut};
 static GfxBank s_EmptyGfxBank = {.kind = GFX_BANK_NONE};
@@ -30,10 +35,7 @@ static size_t s_CurrentLayoutCount;
 static void Noop(void) {}
 
 #ifndef SATURN_STAGE_ROOM_TEST
-#define SATURN_STAGE_BACKDROP_ENTITY (TOTAL_ENTITY_COUNT - 1)
 #define SATURN_STAGE_MASONRY_CLUT_SLOT 0x1FF
-static void EntitySaturnStageBackdrop(Entity* self);
-static void EntitySaturnStageMasonry(Entity* self);
 
 #define SATURN_STAGE_MASONRY_PIXEL_BYTES (24 * 16 / 2)
 #define SATURN_STAGE_MASONRY_PALETTE_WORDS 16
@@ -200,67 +202,6 @@ static s32 SaturnStageCurrentRoom(void) {
     return -1;
 }
 
-enum Palettes { PAL_NONE };
-
-// clang-format off
-EInit g_EInitCommon = {ANIMSET_DRA(0), 0x00, 0x00, PAL_NONE, ENEMY_COMMON};
-// clang-format on
-u16 g_RedDoorTiles[2][8];
-static u16 s_SaturnStageRedDoorTiles[32];
-static Tilemap s_SaturnStageRedDoorTilemap = {
-    .fg = &s_SaturnStageRedDoorTiles[4],
-    .hSize = 0,
-};
-
-static u8 SaturnStageDoorSideToPlayer(Entity* self) {
-    u8 side = 0;
-    if (self->posX.i.hi > PLAYER.posX.i.hi) {
-        side |= 1;
-    }
-    if (self->posY.i.hi > PLAYER.posY.i.hi) {
-        side |= 2;
-    }
-    return side;
-}
-
-static void SaturnStageInitializeDoor(Entity* self) {
-    u16* init = g_EInitCommon;
-    EnemyDef* enemy;
-
-    self->animSet = *init++;
-    self->animCurFrame = *init++;
-    self->unk5A = *init++;
-    self->palette = *init++;
-    self->enemyId = *init++;
-    enemy = &g_api.enemyDefs[self->enemyId];
-    self->hitPoints = enemy->hitPoints;
-    self->attack = enemy->attack;
-    self->attackElement = enemy->attackElement;
-    self->hitboxState = enemy->hitboxState;
-    self->hitboxWidth = enemy->hitboxWidth;
-    self->hitboxHeight = enemy->hitboxHeight;
-    self->flags = enemy->flags;
-    self->hitboxOffX = 0;
-    self->hitboxOffY = 0;
-    self->step++;
-    self->step_s = 0;
-    if (!self->zPriority) {
-        self->zPriority = g_unkGraphicsStruct.g_zEntityCenter - 0xC;
-    }
-}
-
-#define InitializeEntity(init) SaturnStageInitializeDoor(self)
-#define GetSideToPlayer() SaturnStageDoorSideToPlayer(self)
-#define g_Tilemap s_SaturnStageRedDoorTilemap
-#include "../../st/e_red_door.h"
-#undef g_Tilemap
-#undef GetSideToPlayer
-#undef InitializeEntity
-
-static bool SaturnStageBackdropIsActive(void) {
-    return g_Entities[SATURN_STAGE_BACKDROP_ENTITY].pfnUpdate ==
-           EntitySaturnStageBackdrop;
-}
 #endif
 
 #ifdef SATURN_STAGE_NATIVE_8X8
@@ -302,6 +243,13 @@ typedef struct {
 
 static SaturnStageNativeLayer s_NativeLayers[SATURN_STAGE_NATIVE_LAYERS];
 static SaturnStageGridCommand s_GridCommands[2][SATURN_STAGE_NATIVE_LAYERS][2];
+// The polygons of the game are prepared once and only filled in afterwards, so
+// they cannot be borrowed for another kind.
+#define SATURN_STAGE_MAX_BLOCKS                                                \
+    (SATURN_STAGE_NATIVE_LAYERS * (SATURN_STAGE_SATURN_W / 8 + 2) *            \
+     (DISP_STAGE_H / 8 + 1))
+static POLY_FT4 s_Blocks[2][SATURN_STAGE_MAX_BLOCKS];
+static s32 s_BlockCount;
 static s32 s_NativeRoom = -1;
 static bool s_NativeReady;
 
@@ -438,7 +386,7 @@ static void SaturnStageDrawNativeBlock(
     s32 dy;
 
     if (x1 <= 0 || x0 >= SATURN_STAGE_SATURN_W || y0 <= -blockHeight * 8 ||
-        y0 >= DISP_STAGE_H || g_GpuUsage.gt4 >= MAX_POLY_GT4_COUNT) {
+        y0 >= DISP_STAGE_H || s_BlockCount >= SATURN_STAGE_MAX_BLOCKS) {
         return;
     }
     pnd = native->map[2 + mapY * native->width + mapX];
@@ -470,7 +418,8 @@ static void SaturnStageDrawNativeBlock(
     u1 = u0 + blockWidth * SATURN_STAGE_CHAR_SIZE;
     v1 = v0 + blockHeight * SATURN_STAGE_CHAR_SIZE;
 
-    poly = (POLY_FT4*)&g_CurrentBuffer->polyGT4[g_GpuUsage.gt4++];
+    poly = &s_Blocks[g_CurrentBuffer == &g_GpuBuffers[0] ? 0 : 1]
+                    [s_BlockCount++];
     setPolyFT4(poly);
     setShadeTex(poly, true);
     setSemiTrans(poly, false);
@@ -581,7 +530,7 @@ static void SaturnStageDrawBackScreen(void) {
     AddPrim(&g_CurrentBuffer->ot[BACKDROP_PRIORITY], tile);
 }
 
-static bool SaturnStageRenderNativeLayers(void) {
+static bool SaturnStageRenderLayers(void) {
     s32 room = SaturnStageCurrentRoom();
 
     if (room < 0) {
@@ -598,7 +547,7 @@ static bool SaturnStageRenderNativeLayers(void) {
         return true;
     }
 
-    if (room < SATURN_STAGE_ORDINARY_ROOMS && SaturnStageBackdropIsActive()) {
+    if (room < SATURN_STAGE_ORDINARY_ROOMS) {
 #if SATURN_STAGE_HAS_BACK_SCREEN
         SaturnStageDrawBackScreen();
 #endif
@@ -612,36 +561,21 @@ static bool SaturnStageRenderNativeLayers(void) {
 #endif
     return true;
 }
+
+static bool SaturnStageRender(void) {
+    bool drawn;
+
+    s_BlockCount = 0;
+    drawn = SaturnStageRenderLayers();
+
+#ifndef SATURN_STAGE_ROOM_TEST
+    SatBridge_Draw();
+#endif
+    return drawn;
+}
 #endif
 
 #ifndef SATURN_STAGE_ROOM_TEST
-static void EntitySaturnStageBackdrop(Entity* self) {
-    LayerDef* def;
-    BgLayer* bg = &g_BgLayers[1];
-
-    (void)self;
-    if (s_TileLayers == NULL) {
-        return;
-    }
-    def = s_TileLayers[SATURN_STAGE_BACKDROP_LAYER].bg;
-    if (def == NULL || def->tileDef == NULL) {
-        bg->flags = 0;
-        return;
-    }
-    bg->layout = def->layout;
-    bg->tileDef = def->tileDef;
-    bg->scrollX.i.hi = 0;
-    bg->scrollY.i.hi = 10;
-    bg->order = def->zPriority;
-    bg->flags = def->flags;
-    bg->w = def->rect.right - def->rect.left + 1;
-    bg->h = def->rect.bottom - def->rect.top + 1;
-    bg->scrollKind = def->rect.params;
-    bg->hideTimer = 1;
-}
-
-static void EntitySaturnStageDummy(Entity* self) { (void)self; }
-
 static void EntitySaturnStageMasonry(Entity* self) {
     static const s8 offsetsX[3] = {-14, 2, 18};
     Primitive* prim;
@@ -687,130 +621,186 @@ static void EntitySaturnStageMasonry(Entity* self) {
     }
 }
 
+// Pillars that close the sides of the save room. In the rooms between stages the
+// same kind of entity has nothing to show.
+static void EntitySaturnStageSide(Entity* self) {
+    if (SaturnStageCurrentRoom() == SATURN_STAGE_SAVE_ROOM) {
+        EntitySaturnStageMasonry(self);
+    }
+}
+
+// the game itself runs what this one does on the Saturn: coffin and loading
 static void EntitySaturnStageSpecialController(Entity* self) { self->step = 1; }
 
-static void SaturnStageSyncRoomEntities(void) {
-    LayoutEntity* layout;
-    Entity* entity;
-    size_t layoutIndex;
-    s32 entityId;
-    s32 index;
-    s32 visible;
+void Update(void);
+void UpdateStageEntities(void);
+void HitDetection(void);
+void UpdateRoomPosition(void);
+void InitRoomEntities(s32 objLayoutId);
+void EntityExplosion(Entity* self);
+void EntityPrizeDrop(Entity* self);
+void EntityDamageDisplay(Entity* self);
+void EntityRedDoor(Entity* self);
+void EntityIntenseExplosion(Entity* self);
+void EntitySoulStealOrb(Entity* self);
+void EntityRoomForeground(Entity* self);
+void EntityEquipItemDrop(Entity* self);
+void EntityRelicOrb(Entity* self);
+void EntityPersistentItemDrop(Entity* self);
+void EntityEnemyBlood(Entity* self);
+void EntityMessageBox(Entity* self);
+extern u16 g_RedDoorTiles[2][8];
+extern PfnEntityUpdate* PfnEntityUpdates;
+extern LayoutEntity** g_pStObjLayoutHorizontal;
+extern LayoutEntity** g_pStObjLayoutVertical;
 
-    if (s_CurrentLayout == NULL) {
+PfnEntityUpdate EntityUpdates[0x80];
+#define SATURN_STAGE_LAYOUTS LEN(s_SaturnStageObjLayouts)
+static LayoutEntity* s_LayoutsByX[SATURN_STAGE_LAYOUTS];
+static LayoutEntity* s_LayoutsByY[SATURN_STAGE_LAYOUTS];
+static LayoutEntity s_NoLayout[] = {{0xFFFE, 0xFFFE}, {0xFFFF, 0xFFFF}};
+
+// The Saturn draws the frame of the save and loading rooms by the castle that it
+// is in, the PS1 has three more kinds of it for the inverted one
+static void EntitySaturnStageForeground(Entity* self) {
+    if (!self->step && g_StageId & STAGE_INVERTEDCASTLE_FLAG) {
+        self->params += 3;
+    }
+    EntityRoomForeground(self);
+}
+
+static void SaturnStageSetUpdates(void) {
+    static const PfnEntityUpdate common[] = {
+        EntitySaturn, // what candles are made of changes with the stage
+        EntityExplosion,
+        EntityPrizeDrop,
+        EntityDamageDisplay,
+        EntityRedDoor,
+        EntityIntenseExplosion,
+        EntitySoulStealOrb,
+        EntitySaturnStageForeground,
+        EntitySaturn, // name of the stage
+        EntityEquipItemDrop,
+        EntityRelicOrb,
+        EntityPersistentItemDrop,
+        EntityEnemyBlood,
+        EntityMessageBox,
+        EntitySaturnStageSide,
+        EntitySaturnStageSpecialController,
+    };
+    s32 i;
+
+    for (i = 0; i < LEN(EntityUpdates); i++) {
+        EntityUpdates[i] = i < LEN(common) ? common[i] : EntitySaturn;
+    }
+    PfnEntityUpdates = EntityUpdates;
+}
+
+static int SaturnStageCompareX(const void* a, const void* b) {
+    return ((const LayoutEntity*)a)->posX - ((const LayoutEntity*)b)->posX;
+}
+static int SaturnStageCompareY(const void* a, const void* b) {
+    return ((const LayoutEntity*)a)->posY - ((const LayoutEntity*)b)->posY;
+}
+
+// the lists that place entities as the camera goes, with a mark at both ends
+static void SaturnStageSetLayouts(void) {
+    LayoutEntity* list;
+    size_t count;
+    s32 i, axis;
+
+    for (i = 0; i < SATURN_STAGE_LAYOUTS; i++) {
+        count = s_SaturnStageObjLayoutCounts[i];
+        for (axis = 0; axis < 2; axis++) {
+            list = calloc(count + 2, sizeof(*list));
+            if (list == NULL || s_SaturnStageObjLayouts[i] == NULL) {
+                free(list);
+                list = s_NoLayout;
+            } else {
+                list[0] = s_NoLayout[0];
+                memcpy(&list[1], s_SaturnStageObjLayouts[i],
+                       count * sizeof(*list));
+                qsort(&list[1], count, sizeof(*list),
+                      axis ? SaturnStageCompareY : SaturnStageCompareX);
+                list[count + 1] = s_NoLayout[1];
+            }
+            (axis ? s_LayoutsByY : s_LayoutsByX)[i] = list;
+        }
+    }
+    g_pStObjLayoutHorizontal = s_LayoutsByX;
+    g_pStObjLayoutVertical = s_LayoutsByY;
+}
+
+static void SaturnStageFreeLayouts(void) {
+    s32 i;
+
+    for (i = 0; i < SATURN_STAGE_LAYOUTS; i++) {
+        if (s_LayoutsByX[i] != s_NoLayout) {
+            free(s_LayoutsByX[i]);
+        }
+        if (s_LayoutsByY[i] != s_NoLayout) {
+            free(s_LayoutsByY[i]);
+        }
+        s_LayoutsByX[i] = s_LayoutsByY[i] = NULL;
+    }
+}
+
+// Closed doors are walls made of four tiles. What the tiles look like does not
+// matter here, only that they are solid.
+static void SaturnStageSetDoorTiles(void) {
+    s32 tile, i;
+
+    if (g_Tilemap.tileDef == NULL) {
         return;
     }
-    for (layoutIndex = 0; layoutIndex < s_CurrentLayoutCount; layoutIndex++) {
-        layout = &s_CurrentLayout[layoutIndex];
-        index = STAGE_ENTITY_START + (layout->entityRoomIndex & 0xFF);
-        if (index < STAGE_ENTITY_START || index >= TOTAL_ENTITY_COUNT) {
-            continue;
+    for (tile = 0; tile < 0x1000; tile++) {
+        if (g_Tilemap.tileDef->collision[tile] == 3) {
+            break;
         }
-        entityId = layout->entityId & 0x3FF;
-        visible = layout->posX >= g_Tilemap.scrollX.i.hi - 64 &&
-                  layout->posX <= g_Tilemap.scrollX.i.hi + 320 &&
-                  layout->posY >= g_Tilemap.scrollY.i.hi - 64 &&
-                  layout->posY <= g_Tilemap.scrollY.i.hi + 288;
-        entity = &g_Entities[index];
-        if (!visible) {
-            if (entity->pfnUpdate == EntitySaturnStageDummy ||
-                entity->pfnUpdate == EntitySaturnStageMasonry ||
-                entity->pfnUpdate == EntityRedDoor ||
-                entity->pfnUpdate == EntitySaturnStageSpecialController) {
-                DestroyEntity(entity);
-            }
-            continue;
-        }
-        if (entity->entityId != entityId ||
-            (entity->pfnUpdate != EntitySaturnStageDummy &&
-             entity->pfnUpdate != EntitySaturnStageMasonry &&
-             entity->pfnUpdate != EntityRedDoor &&
-             entity->pfnUpdate != EntitySaturnStageSpecialController)) {
-            DestroyEntity(entity);
-            entity->entityId = entityId;
-            entity->params = layout->params;
-            entity->entityRoomIndex = layout->entityRoomIndex >> 8;
-            if (entityId == 5) {
-                entity->pfnUpdate = EntityRedDoor;
-            } else if (entityId == 15 &&
-                       SaturnStageCurrentRoom() == SATURN_STAGE_SAVE_ROOM) {
-                entity->pfnUpdate = EntitySaturnStageMasonry;
-            } else if (entityId == 16) {
-                entity->pfnUpdate = EntitySaturnStageSpecialController;
-            } else {
-                entity->pfnUpdate = EntitySaturnStageDummy;
-            }
-        }
-        entity->posX.i.hi =
-            (s16)layout->posX - g_Tilemap.scrollX.i.hi +
-            (entity->pfnUpdate == EntityRedDoor && entity->step != 0
-                 ? entity->ext.redDoor.xOffset
-                 : 0);
-        entity->posY.i.hi =
-            (s16)layout->posY - g_Tilemap.scrollY.i.hi +
-            (entity->pfnUpdate == EntityRedDoor && entity->step != 0 ? 0x1F
-                                                                     : 0);
+    }
+    for (i = 0; i < 4; i++) {
+        g_RedDoorTiles[0][i] = g_RedDoorTiles[1][i] = tile < 0x1000 ? tile : 0;
     }
 }
 
 static void SaturnStageUpdate(void) {
-    Entity* entity;
-
     if (!s_SaturnStageMusicStarted) {
         s_SaturnStageMusicStarted = true;
         g_api.PlaySfx(SATURN_STAGE_MUSIC);
     }
-    SaturnStageSyncRoomEntities();
-    for (entity = &g_Entities[STAGE_ENTITY_START];
-         entity < &g_Entities[TOTAL_ENTITY_COUNT]; entity++) {
-        if (entity->pfnUpdate == EntitySaturnStageDummy ||
-            entity->pfnUpdate == EntitySaturnStageMasonry ||
-            entity->pfnUpdate == EntityRedDoor ||
-            entity->pfnUpdate == EntitySaturnStageSpecialController ||
-            entity->pfnUpdate == EntitySaturnStageBackdrop) {
-            entity->pfnUpdate(entity);
-        }
-    }
+    SatBridge_BeginFrame();
+    Update();
+    SatBridge_EndFrame();
+}
+
+static void SaturnStageUpdateEntities(void) {
+    SatBridge_BeginFrame();
+    UpdateStageEntities();
+    SatBridge_EndFrame();
 }
 
 static void SaturnStageInitRoomEntities(s32 layoutId) {
-    Entity* entity;
-    Entity* backdrop;
-
-    for (entity = &g_Entities[STAGE_ENTITY_START];
-         entity < &g_Entities[TOTAL_ENTITY_COUNT]; entity++) {
-        if (entity->pfnUpdate == EntitySaturnStageDummy ||
-            entity->pfnUpdate == EntitySaturnStageMasonry ||
-            entity->pfnUpdate == EntityRedDoor ||
-            entity->pfnUpdate == EntitySaturnStageSpecialController) {
-            DestroyEntity(entity);
-        }
-    }
-    s_CurrentLayout = layoutId >= 0 && layoutId < LEN(s_SaturnStageObjLayouts)
+    s_CurrentLayout = layoutId >= 0 && layoutId < SATURN_STAGE_LAYOUTS
                           ? s_SaturnStageObjLayouts[layoutId]
                           : NULL;
     s_CurrentLayoutCount =
-        layoutId >= 0 && layoutId < LEN(s_SaturnStageObjLayoutCounts)
-            ? s_SaturnStageObjLayoutCounts[layoutId]
-            : 0;
-    backdrop = &g_Entities[SATURN_STAGE_BACKDROP_ENTITY];
-    if (backdrop->pfnUpdate != EntitySaturnStageBackdrop) {
-        DestroyEntity(backdrop);
-        backdrop->entityId = 1;
-        backdrop->pfnUpdate = EntitySaturnStageBackdrop;
-    }
-    SaturnStageSyncRoomEntities();
-    EntitySaturnStageBackdrop(backdrop);
+        s_CurrentLayout ? s_SaturnStageObjLayoutCounts[layoutId] : 0;
+    SaturnStageSetDoorTiles();
+    SatBridge_InitRoom();
+    InitRoomEntities(layoutId);
 }
 #else
 static void SaturnStageUpdate(void) {}
 static void SaturnStageInitRoomEntities(s32 layoutId) { (void)layoutId; }
+#define SaturnStageUpdateEntities Noop
+#define HitDetection Noop
+#define UpdateRoomPosition Noop
 #endif
 
 Overlay g_Overlay = {
     .Update = SaturnStageUpdate,
-    .HitDetection = Noop,
-    .UpdateRoomPosition = Noop,
+    .HitDetection = HitDetection,
+    .UpdateRoomPosition = UpdateRoomPosition,
     .InitRoomEntities = SaturnStageInitRoomEntities,
     .rooms = s_SaturnStageRooms,
     .spriteBanks = s_SpriteBanks,
@@ -818,7 +808,7 @@ Overlay g_Overlay = {
     .objLayoutHorizontal = s_SaturnStageObjLayouts,
     .tileLayers = s_SaturnStageTileLayers,
     .gfxBanks = s_GfxBanks,
-    .UpdateStageEntities = Noop,
+    .UpdateStageEntities = SaturnStageUpdateEntities,
 };
 
 void Psyz_ModuleStart(void* param) {
@@ -835,6 +825,9 @@ void Psyz_ModuleStart(void* param) {
     if (!PcLoadStageChr(SATURN_STAGE_ASSET_DIR "/F_STAGE.BIN")) {
         ERRORF("could not load Stage 15 graphics");
     }
+    SaturnStageSetUpdates();
+    SaturnStageSetLayouts();
+    SatBridge_Start(SATURN_STAGE_SOURCE, SATURN_STAGE_ID);
     SaturnStageConfigureMusic();
     s_SaturnStageMusicStarted = false;
     s_SaturnStageMasonryReady = SaturnStageLoadMasonry();
@@ -850,7 +843,7 @@ void Psyz_ModuleStart(void* param) {
 #ifdef SATURN_STAGE_NATIVE_8X8
     s_NativeRoom = -1;
     s_NativeReady = false;
-    g_PcStageLayerRenderer = SaturnStageRenderNativeLayers;
+    g_PcStageLayerRenderer = SaturnStageRender;
 #endif
 }
 
@@ -859,6 +852,8 @@ void Psyz_ModuleStop(void) {
     Psyz_GpuRegisterCommandHandler(SATURN_STAGE_GRID_OPCODE, NULL, NULL);
 #endif
 #ifndef SATURN_STAGE_ROOM_TEST
+    SatBridge_Stop();
+    SaturnStageFreeLayouts();
     Psyz_CdSetDiskPath(g_GameParams.diskPath);
 #endif
 }

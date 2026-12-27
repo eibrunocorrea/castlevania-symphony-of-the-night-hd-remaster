@@ -3,6 +3,7 @@
 #include <game.h>
 #include <string.h>
 #include "overlay.h"
+#include "../pc.h"
 #include "../../st/dai/dai.h"
 
 extern AbbreviatedOverlay g_Overlay;
@@ -12,6 +13,20 @@ extern LayoutEntity* entityLayoutVertical[];
 extern PfnEntityUpdate* PfnEntityUpdates;
 extern LayoutEntity** g_pStObjLayoutHorizontal;
 extern LayoutEntity** g_pStObjLayoutVertical;
+
+extern u8 cutscene_script[];
+extern u8 gfx_portrait_alucard[];
+extern u8 gfx_portrait_maria[];
+
+static void InitCutscenePc(void) {
+    static const CutsceneSymbolRange symbols[] = {
+        {cutscene_script, 0x80183a94, 0x198},
+        {gfx_portrait_alucard, 0x80192c64, 0xd80},
+        {gfx_portrait_maria, 0x801939e4, 0xd80},
+    };
+    CutscenePcAlloc(symbols, LEN(symbols));
+}
+
 void Psyz_ModuleStart(void* param) {
     Overlay* o = param;
 
@@ -19,6 +34,7 @@ void Psyz_ModuleStart(void* param) {
     PfnEntityUpdates = EntityUpdates;
     g_pStObjLayoutHorizontal = entityLayoutHorizontal;
     g_pStObjLayoutVertical = entityLayoutVertical;
+    InitCutscenePc();
 }
 
 void Psyz_ModuleStop(void) {}

@@ -46,3 +46,12 @@ recordings/
 /config/saturn/*.gen.txt
 /config/saturn/weapon/*.ld
 /config/saturn/weapon/*.gen.txt
+
+# the new art, downloaded apart from the code
+/art/
+# what the game writes
+/bu00/
+/bu10/
+/quicksave/
+/imgui.ini
+/shots/

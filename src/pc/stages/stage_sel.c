@@ -10,10 +10,10 @@
 
 extern const char* D_801803A8[10];
 
+RECT D_80182584 = {0, 0, 256, 256};
+RECT D_8018258C = {0, 0, 1024, 512};
+RECT D_801825A4 = {0, 0, 512, 512};
 // stubs
-RECT D_80182584 = {0};
-RECT D_8018258C = {0};
-RECT D_801825A4 = {0};
 s32 D_psp_0924F800;
 s32 D_psp_0924F808;
 
@@ -51,10 +51,27 @@ void Psyz_ModuleStart(void* param) {
 
 void Psyz_ModuleStop(void) {}
 
+void Movie_Play(const char* name, s32 frameCount);
+void func_801B18F4(void);
+void func_801B19F4(void);
+
 void PlayMovie(void) {
-    // handles the video playback
+    static const char* files[] = {
+        "LOGO15XA.STR", "OPN_WS.STR", "TYK_WS.STR", "END_WS.STR"};
+    static const s32 frameCounts[] = {0x8F, 0x39A, 0x221, 0x2E4};
+
+    if (!g_IsMoviePlaying) {
+        return;
+    }
+    Movie_Play(files[g_CurrentStream], frameCounts[g_CurrentStream]);
     // reset g_IsMoviePlaying to signal the end of video playback
     g_IsMoviePlaying = 0;
+    func_801B18F4();
+    DrawSync(0);
+    func_801B19F4();
+    PutDispEnv(&g_CurrentBuffer->disp);
+    PutDrawEnv(&g_CurrentBuffer->draw);
+    VSync(0);
 }
 
 void func_psp_09237CB8(void) {

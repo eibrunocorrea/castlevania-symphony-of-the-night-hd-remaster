@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "weapon.h"
 #include "pc.h"
+#include "spriteart.h"
 #include "stages/overlay.h"
 #include <string.h>
 
@@ -58,6 +59,7 @@ void HandleWeaponPrg(unsigned handId, unsigned weaponId) {
         ERRORF("weapon '%s' was not loaded", name);
         abort();
     }
+    SpriteArt_SetWeapon(handId, weaponId);
 }
 
 void HandleWeaponChr(unsigned handId, unsigned weaponId) {

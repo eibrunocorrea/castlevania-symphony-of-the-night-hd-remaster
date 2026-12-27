@@ -265,6 +265,8 @@ void LoadStageTileset(u8* pTilesetData, size_t len, s32 y) {
 void InitPlayerArc(const struct FileUseContent* file);
 void InitPlayerRic(void);
 void InitPlayerMaria(void);
+void UnloadPlayerMaria(void);
+bool LoadMariaVoices(int fileId, void* dst);
 void func_80131EBC(const char* str, s16 arg1);
 s32 LoadFileSimToMem(SimKind kind) {
     u16* clutAddr;
@@ -329,14 +331,6 @@ s32 LoadFileSimToMem(SimKind kind) {
         while (SsVabTransCompleted(SS_IMEDIATE) != 1) {
         }
         break;
-    case SIM_SEQ:
-        if (g_StageId == STAGE_LIB) {
-            func_80131EBC(aPqes_1, MU_SEQ_LIBRARIAN);
-        }
-        if (g_StageId == STAGE_DAI) {
-            func_80131EBC(aPqes_1, MU_SEQ_CONFESSIONAL_BELLS);
-        }
-        break;
     case SIM_6:
         LoadImage(&g_Vram.D_800ACDC0, STAGE_PRG_PTR);
         break;
@@ -363,6 +357,10 @@ s32 LoadFileSimToMem(SimKind kind) {
 
 bool LoadFilePc(const struct FileUseContent* file) {
     SimFile* sim = (SimFile*)file->param;
+    // see func_801080DC: this block goes one line lower, to leave its first
+    // line to the palette. It has the familiars of the pause menu.
+    RECT familiars = {0x380, 0x181, 0x20, 0x7F};
+
     if (sim->kind == SIM_VH || sim->kind == SIM_VB) {
         // file->content is freed after the call, but sound file data must
         // remain present in memory. Just do a memcpy to solve it.
@@ -373,6 +371,7 @@ bool LoadFilePc(const struct FileUseContent* file) {
     switch (sim->kind) { // slowly replacing the original func
     case SIM_1:
         LoadStageTileset(sim->addr, file->length, 0x100);
+        LoadImage(&familiars, (u8*)sim->addr + 0x1A * 0x2000);
         LoadImage(&g_Vram.D_800ACD98, D_800A04CC);
         LoadImage(&g_Vram.D_800ACDA8, (u8*)sim->addr + 0x40000);
         StoreImage(&g_Vram.D_800ACDA8, g_Clut[1]);
@@ -436,7 +435,15 @@ int readToBuf(const char* filename, char* dest) {
     return 0;
 }
 
+// --stage replaces the title only on the way in. The ending returns
+// through Game_Init with the stage set back to SEL, and that pass has
+// to reach the title instead of loading the fight again.
+static bool s_StageChosen;
+
 static bool isFirstBoot() {
+    if (s_StageChosen) {
+        return false;
+    }
     return g_StageId == STAGE_SEL && g_GameState == Game_Init;
 }
 
@@ -495,6 +502,10 @@ static bool StageOwnsAssets(void) {
     if (g_GameParams.stageName == NULL) {
         return false;
     }
+    if (g_GameParams.stageOwnsAssets && g_StageId != g_GameParams.stage) {
+        // the game started there but has moved on
+        return false;
+    }
     return g_GameParams.stageOwnsAssets ||
            FindStageIdByName(g_GameParams.stageName) < 0;
 }
@@ -505,15 +516,41 @@ static bool IsBossOvl(const char* ovlName) {
            !strcmp(ovlName, "MAR");
 }
 
+#ifdef ENABLE_SATURN_STAGES
+bool g_SaturnDoors;
+bool g_SaturnDoorsNow;
+
+// the map of these has a door that the PS1 lacks
+static bool HasSaturnDoor(const char* name) {
+    static const char* stages[] = {"np3", "rno3", "no0", "no4", "rno0", "rno4"};
+    int i;
+
+    for (i = 0; i < LEN(stages); i++) {
+        if (!strcmp(name, stages[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 static bool LoadStagePrg(const char* name) {
-    char ovlName[16];
+    char ovlName[24];
     unsigned i;
-    for (i = 0; name[i] && i < LEN(ovlName) - 1; i++) {
+    for (i = 0; name[i] && i < LEN(ovlName) - 5; i++) {
         ovlName[i] = (char)tolower((unsigned char)name[i]);
     }
     ovlName[i] = '\0';
+#ifdef ENABLE_SATURN_STAGES
+    if (g_SaturnDoorsNow && HasSaturnDoor(ovlName)) {
+        strcat(ovlName, "_sat");
+    }
+#endif
     if (!LoadStageOverlay(ovlName, &g_api.o)) {
-        ERRORF("stage '%s' was not loaded", ovlName);
+        // Going on would run the previous stage's code over this one's data
+        // and crash somewhere unrelated, so stop while the reason is visible.
+        ERRORF("stage '%s' was not loaded, cannot continue", ovlName);
+        exit(1);
         return false;
     }
     return true;
@@ -524,12 +561,65 @@ bool PcLoadStageChr(const char* path) {
     return FileUseContent(LoadFilePc, path, &sim);
 }
 
+// music played by the sound chip rather than streamed, same order as D_800ACCF8
+static s32 LoadSequence(s32 seqIdx) {
+    static u8 data[0x2000];
+    static const struct {
+        const char* path;
+        s16 id;
+    } sequences[] = {
+        {SOTN_DATA_DIR "/ST/LIB/SEQ_LIB.SEQ", MU_SEQ_LIBRARIAN},
+        {SOTN_DATA_DIR "/ST/DAI/SEQ_DAI.SEQ", MU_SEQ_CONFESSIONAL_BELLS},
+    };
+
+    if (seqIdx < 0 || seqIdx >= LEN(sequences) ||
+        FileReadToBuf(sequences[seqIdx].path, data, 0, sizeof(data)) <= 0) {
+        ERRORF("failed to load sequence %d", seqIdx);
+        return -1;
+    }
+    func_80131EBC((const char*)data, sequences[seqIdx].id);
+    return 0;
+}
+
+#ifdef ENABLE_SATURN_STAGES
+// The sounds of the enemies come from a stage of the PS1 that has them too
+static s32 SaturnStageSounds(void) {
+    switch (g_StageId) {
+    case STAGE_ID_SATURN_16:
+        return STAGE_NO4; // Spear Guard, Bone Archer
+    default:
+        return -1;
+    }
+}
+#endif
+
+// Maria's voices take the place of Richter's
+static int LoadVab(int fileId, const char* path, void* dst, int size) {
+#ifdef USE_PLAYER_MARIA
+    if (g_PlayableCharacter == PLAYER_MARIA && LoadMariaVoices(fileId, dst)) {
+        return size;
+    }
+#endif
+    return FileReadToBuf(path, dst, 0, size);
+}
+
 s32 LoadFileSim(s32 fileId, SimFileType type) {
     char smolbuf[48];
     char buf[512];
     s32 fid;
 
     SimFile sim = {0};
+#ifdef ENABLE_SATURN_STAGES
+    if ((type == SimFileType_Vh || type == SimFileType_Vb) &&
+        !(fileId & 0x8000) && SaturnStageSounds() >= 0) {
+        s32 result, stageId = g_StageId;
+
+        g_StageId = SaturnStageSounds();
+        result = LoadFileSim(fileId, type);
+        g_StageId = stageId;
+        return result;
+    }
+#endif
     switch (type) {
     case SimFileType_System:
         switch (fileId) {
@@ -546,6 +636,9 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
             sim.kind = SIM_STAGE_CHR;
             break;
         case 4:
+#ifdef USE_PLAYER_MARIA
+            UnloadPlayerMaria();
+#endif
             sim.path = "BIN/ARC_F.BIN";
             sim.kind = 99;
             break;
@@ -562,9 +655,12 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
 #ifdef USE_PLAYER_MARIA
             case PLAYER_MARIA:
                 InitPlayerMaria();
-                return;
+                return 0;
 #endif
             }
+#ifdef USE_PLAYER_MARIA
+            UnloadPlayerMaria();
+#endif
             sim.path = "BIN/RIC.BIN";
             sim.kind = 99;
             break;
@@ -678,6 +774,7 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
                 g_StageId = (Stages)g_GameParams.stage;
                 SetGameState(Game_NowLoading);
                 g_GameStep = 1;
+                s_StageChosen = true;
             }
         }
         if (SaturnStageOverlay(g_StageId) != NULL) {
@@ -703,7 +800,7 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
             sim.addr = D_800A036C[actualFileId].addr;
             sim.kind = SIM_VH;
             snprintf(buf, sizeof(buf), SOTN_DATA_DIR "/%s", sim.path);
-            if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
+            if (LoadVab(actualFileId, buf, sim.addr, sim.size) < 0) {
                 return -1;
             }
             if (sim.addr == aPbav) {
@@ -781,7 +878,7 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
             sim.addr = D_800A036C[actualFileId].addr;
             sim.kind = SIM_VB;
             snprintf(buf, sizeof(buf), SOTN_DATA_DIR "/%s", sim.path);
-            if (FileReadToBuf(buf, sim.addr, 0, sim.size) < 0) {
+            if (LoadVab(actualFileId, buf, sim.addr, sim.size) < 0) {
                 return -1;
             }
             if (SsVabTransBodyPartly(sim.addr, sim.size, g_SimVabId) == -1) {
@@ -789,6 +886,15 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
             }
             while (SsVabTransCompleted(SS_IMEDIATE) != 1) {
             }
+#ifdef USE_PLAYER_MARIA
+            if (g_PlayableCharacter == PLAYER_MARIA && actualFileId == 3) {
+                // the sounds of her animals are in the bank of the prologue
+                if (LoadFileSim(0x8004, SimFileType_Vh) < 0) {
+                    return -1;
+                }
+                return LoadFileSim(0x8005, SimFileType_Vb);
+            }
+#endif
             return 0;
         } else {
             sim.path = smolbuf;
@@ -820,9 +926,15 @@ s32 LoadFileSim(s32 fileId, SimFileType type) {
         }
         break;
     case SimFileType_Seq:
-        LoadFileSimToMem(SIM_SEQ);
-        return 0;
+        return LoadSequence(fileId);
     case SimFileType_StageChr:
+#ifdef ENABLE_SATURN_STAGES
+        // the first file of a stage: the others must match it
+        g_SaturnDoorsNow = g_SaturnDoors;
+        if (g_SaturnDoorsNow || SaturnStageOverlay(g_StageId) != NULL) {
+            SaturnMap_Open();
+        }
+#endif
         if (StageOwnsAssets()) {
             return 0;
         }

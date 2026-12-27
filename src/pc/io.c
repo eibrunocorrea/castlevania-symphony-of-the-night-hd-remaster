@@ -2,12 +2,30 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <SDL3/SDL_filesystem.h>
 #include "pc.h"
+
+// What was extracted from the disc is in the folder "data" next to the
+// executable, or in the one that SOTN_DATA says.
+const char* DataPath(const char* filename, char* out, size_t size) {
+    const size_t len = sizeof(SOTN_DATA_DIR) - 1;
+    const char* folder = getenv("SOTN_DATA");
+    const char* base = SDL_GetBasePath();
+
+    if (strncmp(filename, SOTN_DATA_DIR "/", len + 1)) {
+        snprintf(out, size, "%s", filename);
+    } else if (folder && *folder) {
+        snprintf(out, size, "%s%s", folder, filename + len);
+    } else {
+        snprintf(out, size, "%s%s", base ? base : "", filename);
+    }
+    return out;
+}
 
 static FILE* OpenFileRead(const char* filename, char* resolved, size_t size) {
 #ifdef PC_ASSET_OVERRIDE_DIR
     const size_t dataDirLen = sizeof(SOTN_DATA_DIR) - 1;
-    if (!strncmp(filename, SOTN_DATA_DIR "/", dataDirLen + 1)) {
+    if (g_SaturnDoorsNow && !strncmp(filename, SOTN_DATA_DIR "/", dataDirLen + 1)) {
         snprintf(resolved, size, "%s/%s", PC_ASSET_OVERRIDE_DIR,
                  filename + dataDirLen + 1);
         FILE* file = fopen(resolved, "rb");
@@ -16,8 +34,7 @@ static FILE* OpenFileRead(const char* filename, char* resolved, size_t size) {
         }
     }
 #endif
-    snprintf(resolved, size, "%s", filename);
-    return fopen(filename, "rb");
+    return fopen(DataPath(filename, resolved, size), "rb");
 }
 
 struct FileAsStringCbParams {

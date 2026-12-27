@@ -122,9 +122,9 @@ u8 D_8013B6A0[269488] = {0}; // VB file
 u8 D_8017D350[57744] = {0};  // VB file
 u8 D_8018B4E0[108048] = {0}; // VB file
 u8 D_801A9C80[64496] = {0};  // VB file
-u8 aPqes[] = {0};            // SEQ file
-u8 aPqes_0[] = {0};          // SEQ file
-u8 aPqes_1[] = {0};          // SEQ file
+u8 aPqes[1862] = {0};        // SEQ file
+u8 aPqes_0[1465] = {0};      // SEQ file
+u8 aPqes_1[8961] = {0};      // SEQ file
 s32 D_800987B4;
 u16 g_PalEquipIcon[320 * 16];
 

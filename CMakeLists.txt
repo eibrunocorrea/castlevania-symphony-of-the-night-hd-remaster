@@ -18,12 +18,20 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-option(ENABLE_ASAN "Enable AddressSanitizer" ON)
+option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
 set(SOTN_RUNTIME_DATA_DIR "${CMAKE_BINARY_DIR}/data")
 set(SOTN_US_DISK_DIR "${CMAKE_SOURCE_DIR}/disks/us")
 file(GLOB_RECURSE SOTN_US_DISK_FILES CONFIGURE_DEPENDS
     LIST_DIRECTORIES false
     "${SOTN_US_DISK_DIR}/*")
+if(NOT EXISTS "${SOTN_US_DISK_DIR}/DRA.BIN" OR
+   NOT EXISTS "${CMAKE_SOURCE_DIR}/src/st/no3/gen/rooms.c")
+    message(FATAL_ERROR "The files of your disc are not extracted yet. Run\n"
+        "  ./play.sh /path/to/your/game.cue\n"
+        "or, by hand,\n"
+        "  make extract_disk && make extract_assets && make build_assets\n"
+        "See BUILDING.md")
+endif()
 set(SOTN_RUNTIME_DATA_FILES)
 foreach(source_file IN LISTS SOTN_US_DISK_FILES)
     file(RELATIVE_PATH relative_file "${SOTN_US_DISK_DIR}" "${source_file}")
@@ -83,6 +91,13 @@ if(MSVC)
     add_compile_options(/J) # Treat char as unsigned
 else()
     add_compile_options(-funsigned-char)
+
+    # The game reads locals it never set, and on hardware gets away with it
+    include(CheckCCompilerFlag)
+    check_c_compiler_flag(-ftrivial-auto-var-init=zero HAS_AUTO_VAR_INIT)
+    if(HAS_AUTO_VAR_INIT)
+        add_compile_options($<$<COMPILE_LANGUAGE:C>:-ftrivial-auto-var-init=zero>)
+    endif()
 endif()
 
 find_program(CARGO_BIN cargo)
@@ -211,11 +226,34 @@ set(SOURCE_FILES_PC
     src/pc/main.c
     src/pc/stubs.c
     src/pc/sotn.c
+    src/pc/compare.c
+    src/pc/metrics.c
+    src/pc/scene.c
+    src/pc/view3d.c
+    src/pc/art_json.c
+    src/pc/art_texture.c
+    src/pc/roomart.c
+    src/pc/spriteart.c
+    src/pc/effectart.c
+    src/pc/vramcopy.c
+    src/pc/dialogart.c
+    src/pc/art_text.c
+    src/pc/menuart.c
+    src/pc/screenart.c
+    src/pc/fights.c
+    src/pc/testmode.c
+    src/pc/wide.c
+    src/pc/testmoves.c
+    src/pc/testthings.c
+    src/pc/testscript.c
+    src/pc/trace.c
     src/pc/replay.c
     src/pc/spawn_point.c
+    src/pc/quicksave.c
     src/pc/pc.c
     src/pc/cutscene_pc.c
     src/pc/io.c
+    src/pc/movie_pc.c
     src/pc/sim_pc.c
     src/pc/pl_arc.c
     src/pc/pl_ric.c
@@ -957,6 +995,7 @@ set(SOURCE_FILES_STAGE_NO4
     src/st/no4/e_lock_camera.c
     src/st/no4/e_breakable.c
     src/st/no4/first_c_file.c
+    src/st/no4/d_water.c
     src/st/no4/e_ferryman.c
     src/st/no4/48248.c
     src/st/no4/482B8.c
@@ -977,6 +1016,7 @@ set(SOURCE_FILES_STAGE_NO4
     src/st/no4/e_room_fg.c
     src/st/no4/e_room_bg.c
     src/st/no4/popup.c
+    src/st/no4/water_effects.c
     src/st/no4/e_toad.c
     src/st/no4/e_frog.c
     src/st/no4/e_fishhead.c
@@ -1865,17 +1905,50 @@ set(SOURCE_FILES_STAGE_RCEN
 
 set(SOURCE_FILES_STAGE_RNO4
     src/pc/stages/stage_rno4.c
-    src/st/rno4/create_entity.c
+    src/st/rno4/header.c
+    src/st/rno4/sprite_banks.c
+    src/st/rno4/palette_def.c
     src/st/rno4/layers.c
-    src/st/rno4/e_red_door.c
+    src/st/rno4/graphics_banks.c
+    src/st/rno4/gen/e_laydef.c
+    src/st/rno4/e_init.c
+    src/st/rno4/e_room_bg.c
     src/st/rno4/e_red_door_tiles.c
-    src/st/rno4/e_room_fg.c
-    src/st/rno4/st_common.c
-    src/st/rno4/st_update.c
+    src/st/rno4/e_lock_camera.c
+    src/st/rno4/e_breakable.c
+    src/st/rno4/first_c_file.c
+    src/st/rno4/d_water_data.c
+    src/st/rno4/d_prize_drops.c
+    src/st/rno4/e_ferryman.c
+    src/st/rno4/unk_48C84.c
     src/st/rno4/e_misc.c
+    src/st/rno4/e_secrets.c
+    src/st/rno4/e_killer_fish.c
+    src/st/rno4/st_update.c
+    src/st/rno4/collision.c
+    src/st/rno4/create_entity.c
+    src/st/rno4/e_red_door.c
+    src/st/rno4/st_common.c
+    src/st/rno4/e_collect.c
+    src/st/rno4/e_stage_name.c
+    src/st/rno4/e_particles.c
+    src/st/rno4/e_room_fg.c
+    src/st/rno4/popup.c
+    src/st/rno4/water_effects.c
+    src/st/rno4/e_dark_octopus.c
+    src/st/rno4/e_cave_troll.c
+    src/st/rno4/e_blue_venus_weed.c
+    src/st/rno4/e_bomb_knight.c
+    src/st/rno4/e_jack_o_bones.c
+    src/st/rno4/e_nova_skeleton.c
+    src/st/rno4/e_imp.c
+    src/st/rno4/e_balloon_pod.c
+    src/st/rno4/prim_helpers.c
     src/st/rno4/gen/rooms.c
+    src/st/rno4/gen/e_layout.c
     src/st/rno4/stage_data.c
     src/st/rno4/tilemaps.c
+    src/st/rno4/gen/sprites.c
 )
 
 set(SOURCE_FILES_STAGE_RTOP
@@ -2099,6 +2172,419 @@ SET(SOURCE_FILES_BOSS_RBO7
     src/boss/rbo7/create_entity.c
     src/boss/rbo7/popup.c
     src/boss/rbo7/bss.c
+)
+
+set(SOURCE_FILES_BOSS_BO0
+    src/pc/bosses/boss_bo0.c
+    src/boss/bo0/header.c
+    src/boss/bo0/sprite_banks.c
+    src/boss/bo0/palette_def.c
+    src/boss/bo0/layers.c
+    src/boss/bo0/graphics_banks.c
+    src/boss/bo0/gen/e_laydef.c
+    src/boss/bo0/e_init.c
+    src/boss/bo0/e_room_bg.c
+    src/boss/bo0/e_red_door_tiles.c
+    src/boss/bo0/e_lock_camera.c
+    src/boss/bo0/e_breakable.c
+    src/boss/bo0/no2_bg.c
+    src/boss/bo0/e_background_house.c
+    src/boss/bo0/e_spikes.c
+    src/boss/bo0/e_secrets.c
+    src/boss/bo0/e_prisoner.c
+    src/boss/bo0/e_normal_form.c
+    src/boss/bo0/3053C.c
+    src/boss/bo0/e_true_form.c
+    src/boss/bo0/e_laser_attack.c
+    src/boss/bo0/372E8.c
+    src/boss/bo0/e_boss_doors.c
+    src/boss/bo0/e_sealed_door.c
+    src/boss/bo0/d_prize_drops.c
+    src/boss/bo0/e_chair.c
+    src/boss/bo0/st_update.c
+    src/boss/bo0/st_collision.c
+    src/boss/bo0/e_red_door.c
+    src/boss/bo0/st_common.c
+    src/boss/bo0/e_collect.c
+    src/boss/bo0/e_misc.c
+    src/boss/bo0/e_skelerang.c
+    src/boss/bo0/e_marionette.c
+    src/boss/bo0/e_bloody_zombie.c
+    src/boss/bo0/e_owl_knight.c
+    src/boss/bo0/e_life_up.c
+    src/boss/bo0/e_particles.c
+    src/boss/bo0/e_room_fg.c
+    src/boss/bo0/gen/rooms.c
+    src/boss/bo0/gen/e_layout.c
+    src/boss/bo0/stage_data.c
+    src/boss/bo0/palettes.c
+    src/boss/bo0/tilemaps.c
+    src/boss/bo0/gen/us/sprites.c
+    src/boss/bo0/34DA4.c
+    src/boss/bo0/e_stage_name.c
+    src/boss/bo0/prim_helpers.c
+    src/boss/bo0/e_olrox_drool.c
+    src/boss/bo0/create_entity.c
+    src/boss/bo0/popup.c
+    src/boss/bo0/3053C_bss.c
+    src/boss/bo0/bss.c
+)
+
+set(SOURCE_FILES_BOSS_BO4
+    src/pc/bosses/boss_bo4.c
+    src/boss/bo4/header.c
+    src/boss/bo4/sprite_banks.c
+    src/boss/bo4/palette_def.c
+    src/boss/bo4/layers.c
+    src/boss/bo4/graphics_banks.c
+    src/boss/bo4/gen/e_laydef.c
+    src/boss/bo4/e_init.c
+    src/boss/bo4/background_block_init.c
+    src/boss/bo4/e_red_door_tiles.c
+    src/boss/bo4/e_lock_camera.c
+    src/boss/bo4/e_breakable.c
+    src/boss/bo4/doors.c
+    src/boss/bo4/unk_365FC.c
+    src/boss/bo4/d_prize_drops.c
+    src/boss/bo4/st_update.c
+    src/boss/bo4/collision.c
+    src/boss/bo4/e_red_door.c
+    src/boss/bo4/st_common.c
+    src/boss/bo4/e_collect.c
+    src/boss/bo4/e_misc.c
+    src/boss/bo4/e_particles.c
+    src/boss/bo4/e_room_fg.c
+    src/boss/bo4/gen/rooms.c
+    src/boss/bo4/doppleganger.c
+    src/boss/bo4/dop_collision.c
+    src/boss/bo4/dop_anim.c
+    src/boss/bo4/unk_45648.c
+    src/boss/bo4/unk_465F0.c
+    src/boss/bo4/unk_49A6C.c
+    src/boss/bo4/doppleganger_anim.c
+    src/boss/bo4/dop_weapon_anim.c
+    src/boss/bo4/e_life_up.c
+    src/boss/bo4/gen/e_layout.c
+    src/boss/bo4/spritesheets.c
+    src/boss/bo4/stage_data.c
+    src/boss/bo4/spriteparts.c
+    src/boss/bo4/e_stage_name.c
+    src/boss/bo4/prim_helpers.c
+    src/boss/bo4/e_room_bg.c
+    src/boss/bo4/create_entity.c
+    src/boss/bo4/popup.c
+    src/boss/bo4/unk_46040.c
+    src/boss/bo4/unk_50D4C.c
+    src/boss/bo4/bss_unused.c
+    src/boss/bo4/bss.c
+)
+
+set(SOURCE_FILES_BOSS_BO6
+    src/pc/bosses/boss_bo6.c
+    src/boss/bo6/header.c
+    src/boss/bo6/sprite_banks.c
+    src/boss/bo6/palette_def.c
+    src/boss/bo6/layers.c
+    src/boss/bo6/graphics_banks.c
+    src/boss/bo6/gen/e_laydef.c
+    src/boss/bo6/e_init.c
+    src/boss/bo6/background_block_init.c
+    src/boss/bo6/e_red_door_tiles.c
+    src/boss/bo6/e_lock_camera.c
+    src/boss/bo6/e_breakable.c
+    src/boss/bo6/d_prize_drops.c
+    src/boss/bo6/e_cutscene_dialogue.c
+    src/boss/bo6/st_update.c
+    src/boss/bo6/collision.c
+    src/boss/bo6/e_red_door.c
+    src/boss/bo6/st_common.c
+    src/boss/bo6/e_collect.c
+    src/boss/bo6/e_misc.c
+    src/boss/bo6/e_particles.c
+    src/boss/bo6/e_room_fg.c
+    src/boss/bo6/gen/rooms.c
+    src/boss/bo6/richter.c
+    src/boss/bo6/pl_steps.c
+    src/boss/bo6/us_39144.c
+    src/boss/bo6/us_3E79C.c
+    src/boss/bo6/pl_anims.c
+    src/boss/bo6/us_41490.c
+    src/boss/bo6/us_4277C.c
+    src/boss/bo6/us_46670.c
+    src/boss/bo6/us_48618.c
+    src/boss/bo6/us_4CD7C.c
+    src/boss/bo6/e_life_up.c
+    src/boss/bo6/gen/e_layout.c
+    src/boss/bo6/spritesheets.c
+    src/boss/bo6/cutscene_data.c
+    src/boss/bo6/stage_data.c
+    src/boss/bo6/palettes.c
+    src/boss/bo6/tilemaps.c
+    src/boss/bo6/gen/us/sprites.c
+    src/boss/bo6/e_cutscene_actors.c
+    src/boss/bo6/e_stage_name.c
+    src/boss/bo6/prim_helpers.c
+    src/boss/bo6/e_room_bg.c
+    src/boss/bo6/create_entity.c
+    src/boss/bo6/popup.c
+    src/boss/bo6/unused.c
+    src/boss/bo6/bss.c
+)
+
+set(SOURCE_FILES_BOSS_BO7
+    src/pc/bosses/boss_bo7.c
+    src/boss/bo7/header.c
+    src/boss/bo7/sprite_banks.c
+    src/boss/bo7/palette_def.c
+    src/boss/bo7/layers.c
+    src/boss/bo7/graphics_banks.c
+    src/boss/bo7/gen/e_laydef.c
+    src/boss/bo7/e_init.c
+    src/boss/bo7/background_block_init.c
+    src/boss/bo7/e_red_door_tiles.c
+    src/boss/bo7/e_lock_camera.c
+    src/boss/bo7/unk_13258.c
+    src/boss/bo7/e_demon_switch_wall.c
+    src/boss/bo7/e_breakable_wall.c
+    src/boss/bo7/d_prize_drops.c
+    src/boss/bo7/unk_14CE0.c
+    src/boss/bo7/unk_15C50.c
+    src/boss/bo7/st_update.c
+    src/boss/bo7/collision.c
+    src/boss/bo7/e_red_door.c
+    src/boss/bo7/st_common.c
+    src/boss/bo7/e_collect.c
+    src/boss/bo7/e_misc.c
+    src/boss/bo7/e_particles.c
+    src/boss/bo7/e_room_fg.c
+    src/boss/bo7/gen/rooms.c
+    src/boss/bo7/e_life_up.c
+    src/boss/bo7/gen/e_layout.c
+    src/boss/bo7/stage_data.c
+    src/boss/bo7/pal_unk.c
+    src/boss/bo7/tilemaps.c
+    src/boss/bo7/gen/us/sprites.c
+    src/boss/bo7/e_debug_cerberus_gate.c
+    src/boss/bo7/e_stage_name.c
+    src/boss/bo7/prim_helpers.c
+    src/boss/bo7/unk_12FBC.c
+    src/boss/bo7/create_entity.c
+    src/boss/bo7/popup.c
+    src/boss/bo7/bss.c
+)
+
+set(SOURCE_FILES_BOSS_BO2
+    src/pc/bosses/boss_bo2.c
+    src/boss/bo2/header.c
+    src/boss/bo2/sprite_banks.c
+    src/boss/bo2/palette_def.c
+    src/boss/bo2/layers.c
+    src/boss/bo2/graphics_banks.c
+    src/boss/bo2/gen/e_laydef.c
+    src/boss/bo2/e_init.c
+    src/boss/bo2/background_block_init.c
+    src/boss/bo2/e_red_door_tiles.c
+    src/boss/bo2/e_lock_camera.c
+    src/boss/bo2/unk_224DC.c
+    src/boss/bo2/unk_23E04.c
+    src/boss/bo2/e_boss_torch.c
+    src/boss/bo2/e_boss_doors.c
+    src/boss/bo2/e_cutscene_dialogue.c
+    src/boss/bo2/unk_26EF8.c
+    src/boss/bo2/d_prize_drops.c
+    src/boss/bo2/st_update.c
+    src/boss/bo2/collision.c
+    src/boss/bo2/e_red_door.c
+    src/boss/bo2/st_common.c
+    src/boss/bo2/e_collect.c
+    src/boss/bo2/e_misc.c
+    src/boss/bo2/e_particles.c
+    src/boss/bo2/e_room_fg.c
+    src/boss/bo2/gen/rooms.c
+    src/boss/bo2/e_life_up.c
+    src/boss/bo2/unk_337D0.c
+    src/boss/bo2/gen/e_layout.c
+    src/boss/bo2/cutscene_data.c
+    src/boss/bo2/stage_data.c
+    src/boss/bo2/tilemaps.c
+    src/boss/bo2/gen/us/sprites.c
+    src/boss/bo2/e_stage_name.c
+    src/boss/bo2/prim_helpers.c
+    src/boss/bo2/unk_22258.c
+    src/boss/bo2/create_entity.c
+    src/boss/bo2/popup.c
+    src/boss/bo2/bss.c
+)
+
+set(SOURCE_FILES_BOSS_RBO1
+    src/pc/bosses/boss_rbo1.c
+    src/boss/rbo1/header.c
+    src/boss/rbo1/sprite_banks.c
+    src/boss/rbo1/palette_def.c
+    src/boss/rbo1/layers.c
+    src/boss/rbo1/graphics_banks.c
+    src/boss/rbo1/gen/e_laydef.c
+    src/boss/rbo1/e_init.c
+    src/boss/rbo1/background_block_init.c
+    src/boss/rbo1/e_red_door_tiles.c
+    src/boss/rbo1/e_lock_camera.c
+    src/boss/rbo1/e_breakable.c
+    src/boss/rbo1/unk_12274.c
+    src/boss/rbo1/unk_147E4.c
+    src/boss/rbo1/e_boss_room.c
+    src/boss/rbo1/d_prize_drops.c
+    src/boss/rbo1/st_update.c
+    src/boss/rbo1/collision.c
+    src/boss/rbo1/e_red_door.c
+    src/boss/rbo1/st_common.c
+    src/boss/rbo1/e_collect.c
+    src/boss/rbo1/e_misc.c
+    src/boss/rbo1/e_particles.c
+    src/boss/rbo1/e_room_fg.c
+    src/boss/rbo1/gen/rooms.c
+    src/boss/rbo1/e_life_up.c
+    src/boss/rbo1/gen/e_layout.c
+    src/boss/rbo1/stage_data.c
+    src/boss/rbo1/palettes.c
+    src/boss/rbo1/tilemaps.c
+    src/boss/rbo1/gen/us/sprites.c
+    src/boss/rbo1/e_stage_name.c
+    src/boss/rbo1/prim_helpers.c
+    src/boss/rbo1/unk_11FD8.c
+    src/boss/rbo1/create_entity.c
+    src/boss/rbo1/popup.c
+    src/boss/rbo1/bss.c
+)
+
+set(SOURCE_FILES_BOSS_RBO2
+    src/pc/bosses/boss_rbo2.c
+    src/boss/rbo2/header.c
+    src/boss/rbo2/sprite_banks.c
+    src/boss/rbo2/palette_def.c
+    src/boss/rbo2/layers.c
+    src/boss/rbo2/graphics_banks.c
+    src/boss/rbo2/gen/e_laydef.c
+    src/boss/rbo2/e_init.c
+    src/boss/rbo2/background_block_init.c
+    src/boss/rbo2/e_red_door_tiles.c
+    src/boss/rbo2/e_lock_camera.c
+    src/boss/rbo2/e_breakable.c
+    src/boss/rbo2/d_prize_drops.c
+    src/boss/rbo2/unk_1B284.c
+    src/boss/rbo2/unk_1DA04.c
+    src/boss/rbo2/e_cutscene_dialogue.c
+    src/boss/rbo2/st_update.c
+    src/boss/rbo2/collision.c
+    src/boss/rbo2/e_red_door.c
+    src/boss/rbo2/st_common.c
+    src/boss/rbo2/e_collect.c
+    src/boss/rbo2/e_misc.c
+    src/boss/rbo2/e_particles.c
+    src/boss/rbo2/e_room_fg.c
+    src/boss/rbo2/gen/rooms.c
+    src/boss/rbo2/e_life_up.c
+    src/boss/rbo2/gen/e_layout.c
+    src/boss/rbo2/cutscene_data.c
+    src/boss/rbo2/stage_data.c
+    src/boss/rbo2/pal_unk.c
+    src/boss/rbo2/tilemaps.c
+    src/boss/rbo2/gen/us/sprites.c
+    src/boss/rbo2/e_debug_cerberus_gate.c
+    src/boss/rbo2/func_us_801a17c8.c
+    src/boss/rbo2/e_stage_name.c
+    src/boss/rbo2/prim_helpers.c
+    src/boss/rbo2/unk_1B000.c
+    src/boss/rbo2/e_cutscene_actors.c
+    src/boss/rbo2/create_entity.c
+    src/boss/rbo2/popup.c
+    src/boss/rbo2/bss.c
+)
+
+set(SOURCE_FILES_BOSS_RBO6
+    src/pc/bosses/boss_rbo6.c
+    src/boss/rbo6/header.c
+    src/boss/rbo6/sprite_banks.c
+    src/boss/rbo6/palette_def.c
+    src/boss/rbo6/layers.c
+    src/boss/rbo6/graphics_banks.c
+    src/boss/rbo6/gen/e_laydef.c
+    src/boss/rbo6/e_init.c
+    src/boss/rbo6/e_room_bg.c
+    src/boss/rbo6/e_red_door_tiles.c
+    src/boss/rbo6/e_lock_camera.c
+    src/boss/rbo6/e_breakable.c
+    src/boss/rbo6/d_prize_drops.c
+    src/boss/rbo6/unk_1D7C4.c
+    src/boss/rbo6/e_dracula.c
+    src/boss/rbo6/e_cutscene_dialogue.c
+    src/boss/rbo6/e_conclude_fight.c
+    src/boss/rbo6/st_update.c
+    src/boss/rbo6/collision.c
+    src/boss/rbo6/e_red_door.c
+    src/boss/rbo6/st_common.c
+    src/boss/rbo6/e_collect.c
+    src/boss/rbo6/e_misc.c
+    src/boss/rbo6/e_particles.c
+    src/boss/rbo6/e_room_fg.c
+    src/boss/rbo6/gen/rooms.c
+    src/boss/rbo6/unk_31738.c
+    src/boss/rbo6/gen/e_layout.c
+    src/boss/rbo6/cutscene_data.c
+    src/boss/rbo6/stage_data.c
+    src/boss/rbo6/tilemaps.c
+    src/boss/rbo6/unused_sprites.c
+    src/boss/rbo6/gen/us/sprites.c
+    src/boss/rbo6/e_cutscene_faders.c
+    src/boss/rbo6/e_stage_name.c
+    src/boss/rbo6/prim_helpers.c
+    src/boss/rbo6/create_entity.c
+    src/boss/rbo6/popup.c
+    src/boss/rbo6/unk_30D68.c
+    src/boss/rbo6/bss_head.c
+    src/boss/rbo6/bss.c
+)
+
+set(SOURCE_FILES_BOSS_RBO8
+    src/pc/bosses/boss_rbo8.c
+    src/boss/rbo8/header.c
+    src/boss/rbo8/sprite_banks.c
+    src/boss/rbo8/palettes.c
+    src/boss/rbo8/palette_def.c
+    src/boss/rbo8/layers.c
+    src/boss/rbo8/graphics_banks.c
+    src/boss/rbo8/gen/e_laydef.c
+    src/boss/rbo8/e_init.c
+    src/boss/rbo8/background_block_init.c
+    src/boss/rbo8/d_g__red_door_tiles.c
+    src/boss/rbo8/e_lock_camera.c
+    src/boss/rbo8/unk_1546C.c
+    src/boss/rbo8/unk_15868.c
+    src/boss/rbo8/d_prize_drops.c
+    src/boss/rbo8/unk_197CC.c
+    src/boss/rbo8/st_update.c
+    src/boss/rbo8/collision.c
+    src/boss/rbo8/e_red_door.c
+    src/boss/rbo8/st_common.c
+    src/boss/rbo8/e_collect.c
+    src/boss/rbo8/e_misc.c
+    src/boss/rbo8/e_particles.c
+    src/boss/rbo8/e_room_fg.c
+    src/boss/rbo8/gen/rooms.c
+    src/boss/rbo8/e_life_up.c
+    src/boss/rbo8/gen/e_layout.c
+    src/boss/rbo8/stage_data.c
+    src/boss/rbo8/pal_unk.c
+    src/boss/rbo8/tilemaps.c
+    src/boss/rbo8/gen/us/sprites.c
+    src/boss/rbo8/unk_1953C.c
+    src/boss/rbo8/e_stage_name.c
+    src/boss/rbo8/giantbro_helpers.c
+    src/boss/rbo8/prim_helpers.c
+    src/boss/rbo8/unk_151E8.c
+    src/boss/rbo8/e_blade.c
+    src/boss/rbo8/create_entity.c
+    src/boss/rbo8/popup.c
+    src/boss/rbo8/bss.c
 )
 
 set(SOURCE_FILES_BOSS_RBO5
@@ -2383,6 +2869,32 @@ set(SOURCE_FILES_CORE
     ${SOURCE_FILES_DRA}
     ${SOURCE_FILES_RIC}
 )
+# Playable Maria needs data from the European PSP disc, ignored by git
+option(USE_PLAYER_MARIA "Maria from the PSP version as playable character" ON)
+if(USE_PLAYER_MARIA)
+    set(MARIA_ASSETS
+        "${CMAKE_SOURCE_DIR}/src/maria/gen/maria.h"
+        "${CMAKE_SOURCE_DIR}/src/maria/gen/maria_pickups_spr.h"
+        "${CMAKE_SOURCE_DIR}/src/maria/gen/voices_vh.h"
+        "${CMAKE_SOURCE_DIR}/src/maria/gen/voices_vb.h")
+    set(MARIA_MISSING OFF)
+    foreach(asset IN LISTS MARIA_ASSETS)
+        if(NOT EXISTS "${asset}")
+            set(MARIA_MISSING ON)
+        endif()
+    endforeach()
+    if(MARIA_MISSING)
+        message(STATUS "Generating the assets of playable Maria")
+        execute_process(
+            COMMAND "${CMAKE_SOURCE_DIR}/tools/port/maria-assets.sh"
+            RESULT_VARIABLE MARIA_RESULT)
+        if(NOT MARIA_RESULT EQUAL 0)
+            message(WARNING "tools/port/maria-assets.sh failed: "
+                "building without playable Maria")
+            set(USE_PLAYER_MARIA OFF)
+        endif()
+    endif()
+endif()
 if(USE_PLAYER_MARIA)
     add_compile_definitions(USE_PLAYER_MARIA)
     list(APPEND SOURCE_FILES_CORE
@@ -2390,7 +2902,42 @@ if(USE_PLAYER_MARIA)
         src/pc/pl_maria.c)
 endif()
 
+# The build type is always Debug, for its symbols and asserts. These flags come
+# on top of it: first the ones for psyz, SDL and ImGui, then for the game.
+set(SOTN_OPT_RUNTIME "-O2" CACHE STRING "Optimization flags of the runtime")
+set(SOTN_OPT_GAME "-O2" CACHE STRING "Optimization flags of the game")
+if(NOT MSVC)
+    # Code written for the compiler of the PS1 counts on all of this
+    add_compile_options(-fno-strict-aliasing -fwrapv
+                        -fno-delete-null-pointer-checks ${SOTN_OPT_RUNTIME})
+endif()
+
 add_subdirectory(tools/psyz/psyz)
+
+# Dear ImGui (vendored with psyz) for the in-game debug menu
+set(CIMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tools/psyz/external/cimgui)
+add_library(cimgui_backend STATIC
+    ${CIMGUI_DIR}/cimgui.cpp
+    ${CIMGUI_DIR}/imgui/imgui.cpp
+    ${CIMGUI_DIR}/imgui/imgui_demo.cpp
+    ${CIMGUI_DIR}/imgui/imgui_draw.cpp
+    ${CIMGUI_DIR}/imgui/imgui_widgets.cpp
+    ${CIMGUI_DIR}/imgui/imgui_tables.cpp
+    ${CIMGUI_DIR}/imgui/backends/imgui_impl_sdl3.cpp
+    ${CIMGUI_DIR}/imgui/backends/imgui_impl_sdlgpu3.cpp)
+target_include_directories(cimgui_backend PUBLIC ${CIMGUI_DIR})
+target_include_directories(cimgui_backend PRIVATE
+    ${CIMGUI_DIR}/imgui ${CIMGUI_DIR}/imgui/backends)
+target_compile_definitions(cimgui_backend PUBLIC
+    "IMGUI_USER_CONFIG=\"../cimconfig.h\""
+    "IMGUI_DISABLE_OBSOLETE_FUNCTIONS=1"
+    "IMGUI_IMPL_API=extern \"C\" ")
+target_link_libraries(cimgui_backend PRIVATE SDL3::SDL3)
+target_compile_features(cimgui_backend PRIVATE cxx_std_11)
+
+if(NOT MSVC)
+    add_compile_options(${SOTN_OPT_GAME})
+endif()
 
 add_executable(${PROJECT_NAME}
     ${SOURCE_FILES_PC}
@@ -2410,7 +2957,7 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
     HARD_LINK
     _internal_version_us
     __psyz
-    SOTN_DATA_DIR="${SOTN_RUNTIME_DATA_DIR}"
+    SOTN_DATA_DIR="data" # next to the executable, see DataPath
 )
 
 target_include_directories(psyz PUBLIC tools/psyz/psyz/include)
@@ -2424,6 +2971,27 @@ if(NOT MSVC)
 endif()
 if(NOT WIN32)
     target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_DL_LIBS})
+endif()
+
+# In-game debug menu (GameShark) rendered with ImGui
+target_sources(${PROJECT_NAME} PRIVATE src/pc/debug_menu.c)
+set_source_files_properties(src/pc/compare.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/pc/spriteart.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/pc/effectart.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/pc/vramcopy.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/pc/dialogart.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/pc/art_text.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/pc/menuart.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/pc/screenart.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(src/pc/debug_menu.c PROPERTIES
+    COMPILE_DEFINITIONS "CIMGUI_DEFINE_ENUMS_AND_STRUCTS=1;CIMGUI_USE_SDL3=1")
+target_link_libraries(${PROJECT_NAME} PRIVATE cimgui_backend)
+find_package(ZLIB REQUIRED) # the pictures of src/pc/scene.c
+target_link_libraries(${PROJECT_NAME} PRIVATE ZLIB::ZLIB)
+if (APPLE)
+    target_link_libraries(${PROJECT_NAME} PRIVATE c++)
+elseif (NOT WIN32)
+    target_link_libraries(${PROJECT_NAME} PRIVATE stdc++)
 endif()
 
 psyz_exports(${PROJECT_NAME})
@@ -2452,7 +3020,15 @@ function(add_overlay name)
         OVERLAY_BUILD
     )
 
-    if(NOT MSVC AND NOT APPLE)
+    # An overlay must call its own functions even when the main program has one
+    # with the same name: Richter as a boss reuses the names of src/ric.
+    if(APPLE)
+        # psyz links modules with a flat namespace, where the main program wins.
+        # Hiding everything but the entry points binds the overlay to itself.
+        target_link_options(${name} PRIVATE
+            -Wl,-exported_symbol,_psyz_module_start
+            -Wl,-exported_symbol,_psyz_module_stop)
+    elseif(NOT MSVC)
         target_link_options(${name} PRIVATE -Wl,-Bsymbolic)
     endif()
 
@@ -2503,6 +3079,15 @@ add_overlay(rbo5 ${SOURCE_FILES_BOSS_RBO5})
 add_overlay(rbo4 ${SOURCE_FILES_BOSS_RBO4})
 add_overlay(rbo3 ${SOURCE_FILES_BOSS_RBO3})
 add_overlay(rbo0 ${SOURCE_FILES_BOSS_RBO0})
+add_overlay(bo0 ${SOURCE_FILES_BOSS_BO0})
+add_overlay(bo4 ${SOURCE_FILES_BOSS_BO4})
+add_overlay(bo6 ${SOURCE_FILES_BOSS_BO6})
+add_overlay(bo7 ${SOURCE_FILES_BOSS_BO7})
+add_overlay(bo2 ${SOURCE_FILES_BOSS_BO2})
+add_overlay(rbo1 ${SOURCE_FILES_BOSS_RBO1})
+add_overlay(rbo2 ${SOURCE_FILES_BOSS_RBO2})
+add_overlay(rbo6 ${SOURCE_FILES_BOSS_RBO6})
+add_overlay(rbo8 ${SOURCE_FILES_BOSS_RBO8})
 add_overlay(mad ${SOURCE_FILES_STAGE_MAD})
 add_overlay(no3 ${SOURCE_FILES_STAGE_NO3})
 
@@ -2510,6 +3095,11 @@ if(ENABLE_SATURN_STAGES)
     set(SATURN_STITCH_DIR "${CMAKE_BINARY_DIR}/saturn_stitches")
 
     function(add_saturn_stitch stage command prg map assets tileset rooms layers layouts)
+        # the stage of the PS1 stays as it is: which one loads is a choice made
+        # while playing
+        string(TOUPPER "${stage}" upper)
+        set(target "${stage}_sat")
+        add_overlay(${target} ${SOURCE_FILES_STAGE_${upper}})
         set(output "${SATURN_STITCH_DIR}/${stage}.stamp")
         set(asset_dir "${SATURN_STITCH_DIR}/assets/${stage}")
         set(source_dir "${SATURN_STITCH_DIR}/src/${stage}")
@@ -2547,16 +3137,16 @@ if(ENABLE_SATURN_STAGES)
             COMMENT "Packing ${stage} stitched stage assets")
         set_source_files_properties(${packed_sources} PROPERTIES GENERATED TRUE)
         add_custom_target(${stage}_stitch DEPENDS "${output}" "${packed_stamp}")
-        add_dependencies(${stage} ${stage}_stitch)
+        add_dependencies(${target} ${stage}_stitch)
         add_dependencies(${PROJECT_NAME} ${stage}_stitch)
-        get_target_property(stage_sources ${stage} SOURCES)
+        get_target_property(stage_sources ${target} SOURCES)
         list(FILTER stage_sources EXCLUDE REGEX
             "/gen/(us/)?(rooms|e_laydef|e_layout)\\.c$")
-        set_property(TARGET ${stage} PROPERTY SOURCES "${stage_sources}")
-        target_sources(${stage} PRIVATE ${packed_sources})
-        target_include_directories(${stage} BEFORE PRIVATE
+        set_property(TARGET ${target} PROPERTY SOURCES "${stage_sources}")
+        target_sources(${target} PRIVATE ${packed_sources})
+        target_include_directories(${target} BEFORE PRIVATE
             "${source_dir}" "${CMAKE_SOURCE_DIR}/src/st/${stage}")
-        target_compile_definitions(${stage} PRIVATE
+        target_compile_definitions(${target} PRIVATE
             ENABLE_SATURN_STAGES GEN_VERSION_ANGLE)
     endfunction()
 
@@ -2603,13 +3193,18 @@ if(ENABLE_SATURN_STAGES)
         "${CMAKE_SOURCE_DIR}/disks/us/ST/RNO4/F_RNO4.BIN"
         rooms layers entity_layouts)
 
-    target_sources(${PROJECT_NAME} PRIVATE src/pc/room_teleport.c)
+    target_sources(${PROJECT_NAME} PRIVATE
+        src/pc/room_teleport.c
+        src/pc/saturn/host/map.c)
     target_compile_definitions(${PROJECT_NAME} PRIVATE ENABLE_SATURN_STAGES)
     target_compile_definitions(${PROJECT_NAME} PRIVATE
         PC_ASSET_OVERRIDE_DIR="${SATURN_STITCH_DIR}/disks/us")
 endif()
 
-foreach(id 000 002 007 008 010 012 034 035 037 040 041 043 045 046 050 051 052)
+foreach(id 000 001 002 003 004 005 006 007 008 009 010 011 012 013 014
+        015 016 017 018 019 020 021 022 023 024 025 026 027 028 029
+        030 031 032 033 034 035 036 037 038 039 040 041 042 043 044
+        045 046 047 048 049 050 051 052 053 054 055 056 057 058)
     add_overlay(w0_${id} src/weapon/w_init.c src/weapon/right_hand.c src/weapon/w_${id}.c)
     target_compile_definitions(${w0_${id}_COMPILE_TARGET} PRIVATE WEAPON0)
     add_overlay(w1_${id} src/weapon/w_init.c src/weapon/left_hand.c src/weapon/w_${id}.c)

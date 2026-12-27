@@ -48,6 +48,9 @@ struct InitGameParams {
     const char* spawnPoint;
     bool exitAfterReplay;
     bool replayBoundlessFramerate;
+    int servant;  // familiar card to activate at boot, 0 = none
+    bool vanilla; // no test loadout, unless --kit asks for it
+    bool wide;    // 16:9 picture, see wide.c
 };
 
 struct FileOpenRead {
@@ -71,8 +74,32 @@ typedef struct FileUseContent {
     void* param;
 } FileLoad;
 
+#ifdef ENABLE_SATURN_STAGES
+// Doors to the stages that only the Saturn has. Off by default: the castle is
+// then the one of the PS1, file by file. Takes effect in the next stage that
+// loads.
+extern bool g_SaturnDoors;
+// the same, for the stage that is loaded now
+extern bool g_SaturnDoorsNow;
+void SaturnMap_Open(void);
+#endif
+
 extern struct InitGameParams g_GameParams;
 bool InitGame(struct InitGameParams* params);
+void TestMode_Init(void);
+void TestMode_OnFrame(void);
+void Wide_Init(void);
+bool Wide_IsOn(void);
+void Wide_Set(bool on);
+int Wide_Shift(void);
+void QuickSave_OnFrame(void);
+void QuickSave_RequestSave(void);
+void QuickSave_RequestLoad(void);
+void QuickSave_Teleport(s32 stageId, s32 left, s32 top, s32 x, s32 y);
+void QuickSave_OnRoomEntities(s32 layoutId);
+void DebugMenu_Notify(const char* message);
+void DebugMenu_FilterInput(void);
+void DebugMenu_ApplyGear(void);
 void MainGame(void);
 void ResetGame(void);
 
@@ -83,6 +110,7 @@ void Replay_OnFrame(void);
 bool Replay_DidDrift(void);
 bool Replay_DemoAborted(void);
 
+const char* DataPath(const char* filename, char* out, size_t size);
 bool PcLoadStageChr(const char* path);
 
 bool FileOpenRead(

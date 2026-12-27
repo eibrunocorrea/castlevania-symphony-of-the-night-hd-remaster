@@ -418,6 +418,10 @@ static void ReplayFrameReal(void) {
         WARNF("replay drifted from recording at frame %u; rest of the "
               "playthrough may be inaccurate",
               replayFrameCursor);
+        // SOTN_REPLAY_STRICT=1: not worth going on
+        if (getenv("SOTN_REPLAY_STRICT")) {
+            _Exit(3);
+        }
     }
     replayFrameCursor++;
 }
@@ -431,7 +435,32 @@ static void ReplayEnded(void) {
     }
 }
 
+// F9 is not a button of the pad, so it is not in the recording. With
+// SOTN_REPLAY_F9=408, the first recorded frame after the session went back to
+// a save state, load the one in quicksave/ and wait for it there.
+static bool WaitForQuickLoad(void) {
+    static bool done;
+    const char* at = getenv("SOTN_REPLAY_F9");
+    unsigned frame = at ? (unsigned)atoi(at) : 0;
+
+    if (!at || done || frame >= replayFrameCount) {
+        return false;
+    }
+    if (g_StageId == replayDriftRecords[frame].stageId) {
+        replayFrameCursor = frame;
+        done = true;
+        return false;
+    }
+    if (replayFrameCursor + 3 == frame) {
+        QuickSave_RequestLoad();
+    }
+    return replayFrameCursor == frame;
+}
+
 static void ReplayFrame(void) {
+    if (WaitForQuickLoad()) {
+        return;
+    }
     if (replayFrameCursor < replayFrameCount) {
         ReplayFrameReal();
     } else {

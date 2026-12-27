@@ -3,9 +3,17 @@
 #include "spawn_point.h"
 #include "dra.h"
 #include "psyz/log.h"
+#include "psyz/system.h"
 #include "stage.h"
 #include "dra_bss.h"
 #include "servant.h"
+#ifdef _WIN32
+#include <io.h>
+#define access _access
+#define R_OK 4
+#else
+#include <unistd.h>
+#endif
 #include <scratchpad.h>
 
 #include <stdio.h>
@@ -70,7 +78,7 @@ void SetFadeMode(u32 arg0);
 void func_800EB758(s16 px, s16 py, Entity* e, u8 flags, POLY_GT4* p, u8 flipX);
 bool func_80131F68(void);
 DR_ENV* func_800EDB08(Primitive* prim);
-u16* func_80106A28(u32 arg0, u16 kind);
+u16* func_80106A28(u16 ch, u16 kind);
 void func_80118894(Entity* self);
 Entity* func_80118970(void);
 s16 func_80118B18(Entity* ent1, Entity* ent2, s16 facingLeft);
@@ -86,7 +94,7 @@ bool LoadMonsterLibrarianPreview(s32 monsterId);
 s32 TimeAttackController(TimeAttackEvents eventId, TimeAttackActions action);
 void ForceAfterImageOn(void);
 s32 func_800FE044(s32 amount, s32 type);
-void AddToInventory(u16 itemId, s32 itemCategory);
+void AddToInventory(u16 itemId, EquipKind itemCategory);
 void InitStatsAndGear(bool isDeathTakingItems);
 s32 PlaySfxVolPan(s16 sfxId, u16 sfxVol, s16 sfxPan);
 s32 SetVolumeCommand22_23(s16 vol, s16 distance);
@@ -122,16 +130,79 @@ static void GameLoopCallback(void) {
         // load state after Play_Reset initialization
         D_8003C730 = 3;
     }
+    DebugMenu_FilterInput();
+    DebugMenu_ApplyGear();
     Replay_OnFrame();
+    QuickSave_OnFrame();
     SpawnPoint_OnFrame();
+    TestMode_OnFrame();
 }
 
+// The descriptions of the items use the font of the console, whose letters are
+// narrower than the ones of the built-in replacement: without it, long texts
+// are cut at the border of their window.
+static void LoadBiosFont(void) {
+    static const char* paths[] = {
+        "disks/SCPH1001.BIN", "disks/SCPH5501.BIN", "disks/SCPH7001.BIN",
+        "disks/SCPH5500.BIN", "disks/SCPH5502.BIN", "disks/SCPH7502.BIN",
+    };
+    int i;
+
+    for (i = 0; i < LEN(paths); i++) {
+        if (Psyz_KromFontLoad(paths[i]) == 0) {
+            INFOF("font of the console loaded from '%s'", paths[i]);
+            return;
+        }
+    }
+    WARNF("no BIOS dump in 'disks', texts will use a wider font");
+}
+
+#define DEFAULT_DISK_PATH "disks/sotn.us.cue"
 struct InitGameParams g_GameParams;
+// The overlays call these with ints, as g_api says. On macOS the caller clears
+// the upper bits of a u8 or a s16, so somebody has to do it in between: when
+// optimized, the function uses all the bits it gets.
+static s16 ApiAllocPrimitives(PrimitiveType type, s32 count) {
+    return AllocPrimitives(type, count);
+}
+static void ApiPlaySfx(s32 sfxId) { PlaySfx(sfxId); }
+static s16 Api_func_800EDB58(u8 primType, s32 count) {
+    return func_800EDB58(primType, count);
+}
+static void Api_func_800EA5AC(u32 a, u32 r, u32 g, u32 b) {
+    func_800EA5AC(a, r, g, b);
+}
+static void Api_func_800EB758(
+    s16 px, s16 py, Entity* e, u16 flags, POLY_GT4* p, u16 flipX) {
+    func_800EB758(px, py, e, flags, p, flipX);
+}
+static u16* Api_func_80106A28(u32 ch, u16 kind) {
+    return func_80106A28(ch, kind);
+}
+static s16 Api_func_80118B18(Entity* ent1, Entity* ent2, s32 facingLeft) {
+    return func_80118B18(ent1, ent2, facingLeft);
+}
+static void ApiAddToInventory(u32 id, EquipKind kind) {
+    AddToInventory(id, kind);
+}
+static s32 ApiPlaySfxVolPan(s32 sfxId, s32 sfxVol, s32 sfxPan) {
+    return PlaySfxVolPan(sfxId, sfxVol, sfxPan);
+}
+static s32 ApiSetVolumeCommand22_23(s32 vol, s32 distance) {
+    return SetVolumeCommand22_23(vol, distance);
+}
+
 bool InitGame(struct InitGameParams* params) {
     g_GameParams = *params;
     Replay_Init(params);
     SpawnPoint_Init(params);
+    TestMode_Init();
     Psyz_SetVSyncCb(GameLoopCallback);
+    if (!g_GameParams.diskPath && access(DEFAULT_DISK_PATH, R_OK) == 0) {
+        // without a disc there is no music, voices or movies
+        g_GameParams.diskPath = DEFAULT_DISK_PATH;
+    }
+    params = &g_GameParams;
     if (params->diskPath) {
         if (Psyz_CdSetDiskPath(params->diskPath) < 0) {
             WARNF("failed to parse CD layout at '%s'. Music will be disabled",
@@ -139,13 +210,16 @@ bool InitGame(struct InitGameParams* params) {
         }
     }
     if (!InitPlatform()) {
+        ERRORF("the game cannot start: it needs a screen, and a graphics card "
+               "with a driver for Metal (macOS) or Vulkan (Linux)");
         return false;
     }
+    LoadBiosFont();
 
     // These two are necessary to make HandleTitle working
     GameApi api;
     api.FreePrimitives = FreePrimitives;
-    api.AllocPrimitives = AllocPrimitives;
+    api.AllocPrimitives = ApiAllocPrimitives;
     api.CheckCollision = CheckCollision;
     api.ShakeCamera = ShakeCamera;
     api.UpdateAnim = UpdateAnim;
@@ -154,20 +228,20 @@ bool InitGame(struct InitGameParams* params) {
     api.GetEquipProperties = GetEquipProperties;
     api.func_800EA5E4 = func_800EA5E4;
     api.LoadGfxAsync = LoadGfxAsync;
-    api.PlaySfx = PlaySfx;
-    api.func_800EDB58 = func_800EDB58;
+    api.PlaySfx = ApiPlaySfx;
+    api.func_800EDB58 = Api_func_800EDB58;
     api.func_800EA538 = func_800EA538;
-    api.func_800EA5AC = func_800EA5AC;
+    api.func_800EA5AC = Api_func_800EA5AC;
     api.SetFadeMode = SetFadeMode;
-    api.func_800EB758 = func_800EB758;
+    api.func_800EB758 = Api_func_800EB758;
     api.CreateEntFactoryFromEntity = CreateEntFactoryFromEntity;
     api.func_80131F68 = func_80131F68;
     api.func_800EDB08 = func_800EDB08;
-    api.func_80106A28 = func_80106A28;
+    api.func_80106A28 = Api_func_80106A28;
     api.func_80118894 = func_80118894;
     api.enemyDefs = g_EnemyDefs;
     api.func_80118970 = func_80118970;
-    api.func_80118B18 = func_80118B18;
+    api.func_80118B18 = Api_func_80118B18;
     api.UpdateUnarmedAnim = UpdateUnarmedAnim;
     api.PlayAnimation = PlayAnimation;
     api.func_80118C28 = func_80118C28;
@@ -182,11 +256,11 @@ bool InitGame(struct InitGameParams* params) {
     api.TimeAttackController = TimeAttackController;
     api.ForceAfterImageOn = ForceAfterImageOn;
     api.func_800FE044 = func_800FE044;
-    api.AddToInventory = AddToInventory;
+    api.AddToInventory = ApiAddToInventory;
     api.relicDefs = g_RelicDefs;
     api.InitStatsAndGear = InitStatsAndGear;
-    api.PlaySfxVolPan = PlaySfxVolPan;
-    api.SetVolumeCommand22_23 = SetVolumeCommand22_23;
+    api.PlaySfxVolPan = ApiPlaySfxVolPan;
+    api.SetVolumeCommand22_23 = ApiSetVolumeCommand22_23;
     api.MakeAll = make_all;
     api.CheckEquipmentItemCount = CheckEquipmentItemCount;
     api.GetPlayerSensor = GetPlayerSensor;
@@ -227,8 +301,15 @@ bool InitGame(struct InitGameParams* params) {
     g_Vram.D_800ACDA8.h = 0x0010;
 
     if (!InitDraData()) {
-        ERRORF("failed to load DRA files, game will terminate.");
+        ERRORF("the files of the disc are not in the folder 'data' next to the "
+               "game: see BUILDING.md");
         return false;
+    }
+    // the walls of the castle map: the PS1 boot executable loads them, and
+    // without them every explored room is painted as a plain block
+    if (FileReadToBuf(SOTN_DATA_DIR "/F_MAP.BIN", g_BmpCastleMap, 0, 0x8000) !=
+        0x8000) {
+        WARNF("failed to load F_MAP.BIN, the castle map will have no walls");
     }
     return true;
 }
@@ -267,9 +348,9 @@ int MyStoreImage(RECT* rect, u_long* p) {
 }
 
 static bool ReadFromDra(u32 addr, void* dst, size_t len) {
-    const char* path = "disks/us/DRA.BIN";
+    const char* path = SOTN_DATA_DIR "/DRA.BIN";
     int readlen = FileReadToBuf(path, dst, addr - DRA_PRG_PTR, len);
-    if (readlen >= 0 && (size_t)readlen != len) {
+    if (readlen < 0 || (size_t)readlen != len) {
         ERRORF("file read for '%s' at %08X failed (%d/%zu)", path, addr,
                readlen, len);
         return false;
@@ -285,5 +366,9 @@ bool InitDraData(void) {
     ok &= ReadFromDra(0x8017D350, D_8017D350, LEN(D_8017D350));
     ok &= ReadFromDra(0x8018B4E0, D_8018B4E0, LEN(D_8018B4E0));
     ok &= ReadFromDra(0x801A9C80, D_801A9C80, LEN(D_801A9C80));
+    // songs that came with the game but that nothing in it plays
+    ok &= ReadFromDra(0x800BA07C, aPqes_1, 8961);
+    ok &= ReadFromDra(0x800BC37D, aPqes, 1862);
+    ok &= ReadFromDra(0x800BCAC3, aPqes_0, 1465);
     return ok;
 }

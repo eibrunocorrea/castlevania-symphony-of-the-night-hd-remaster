@@ -50,6 +50,7 @@ static void printHelp(void) {
     printf("  --demo <number>    play a specific Tactics demo\n");
     printf("  --scale <number>   game internal resolution integer scale "
            "(default 1)\n");
+    printf("  --wide             show more of the rooms, in 16:9\n");
     printf("  --test <mode>      run automated tests\n");
     printf("         sndlib      test sound library\n");
     printf("  --record <path>    record controller input to a file\n");
@@ -58,6 +59,9 @@ static void printHelp(void) {
     printf("  --replay-and-exit  quit automatically once the replay or demo "
            "ends\n");
     printf("  --replay-fast      disable frame limit during replay or demo\n");
+    printf("  --servant <1-7>    summon a familiar at boot\n");
+    printf("  --kit              start with everything, to try the game out\n");
+    printf("  --saturn           open the doors to the stages of the Saturn\n");
     printf("  --help             show this help message\n");
 }
 static void printAllowedParams(const char* allowedValues[], int n) {
@@ -90,6 +94,9 @@ static bool parseArgs(
     outParams->spawnPoint = NULL;
     outParams->exitAfterReplay = false;
     outParams->replayBoundlessFramerate = false;
+    outParams->servant = 0;
+    outParams->vanilla = true;
+    outParams->wide = false;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) {
@@ -153,6 +160,20 @@ static bool parseArgs(
                     "spawn point '%s' is invalid or not recognized\n", argv[i]);
                 return false;
             }
+        } else if (strcmp(argv[i], "--servant") == 0 && i + 1 < argc) {
+            outParams->servant = parseIntParam(argv[++i]);
+            if (outParams->servant < 1 || outParams->servant > 7) {
+                printf("invalid servant %s\n", argv[i]);
+                return false;
+            }
+        } else if (strcmp(argv[i], "--kit") == 0) {
+            outParams->vanilla = false;
+#ifdef ENABLE_SATURN_STAGES
+        } else if (strcmp(argv[i], "--saturn") == 0) {
+            g_SaturnDoors = true;
+#endif
+        } else if (strcmp(argv[i], "--wide") == 0) {
+            outParams->wide = true;
         } else if (strcmp(argv[i], "--replay-and-exit") == 0) {
             outParams->exitAfterReplay = true;
         } else if (strcmp(argv[i], "--replay-fast") == 0) {
@@ -165,6 +186,8 @@ static bool parseArgs(
     return true;
 }
 
+void DebugMenu_Install(void);
+
 int Main(int argc, char* argv[]) {
     struct InitGameParams params;
     if (!parseArgs(&params, argc, argv)) {
@@ -175,6 +198,16 @@ int Main(int argc, char* argv[]) {
         params.stage = SpawnPoint_StageForName(params.spawnPoint);
     }
     Psyz_VideoSetInternalResolution(params.scale);
+    if (params.wide || getenv("SOTN_WIDE")) {
+        Wide_Init();
+    }
+    // recorded input only lines up with an untouched save
+    // SOTN_KIT=1 replays a session that was played with the loadout
+    if ((params.replayPath || params.recordPath || params.demo >= 0) &&
+        !getenv("SOTN_KIT")) {
+        params.vanilla = true;
+    }
+    DebugMenu_Install();
     if (!InitGame(&params)) {
         return -1;
     }

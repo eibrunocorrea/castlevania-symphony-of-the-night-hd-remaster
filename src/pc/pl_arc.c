@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern ImgSrc* g_imgUnk8013C200;
+extern ImgSrc* g_imgUnk8013C270;
+
 static const int BaseAddr = 0x8013C000;
 u8* g_PlOvlSpritesheet[256];
 u8** g_PlOvlAluBatSpritesheet[1];
@@ -52,4 +55,10 @@ void InitPlayerArc(const struct FileUseContent* file) {
 
     ParseSpritesheetTable(8 * sizeof(u32), file->length, g_PlOvlSpritesheet,
                           LEN(g_PlOvlSpritesheet));
+
+    // the preview of the cloak in the menu reads two entries by their address
+    g_imgUnk8013C200 =
+        (ImgSrc*)g_PlOvlSpritesheet[(0x8013C200 - 0x8013C020) / 4];
+    g_imgUnk8013C270 =
+        (ImgSrc*)g_PlOvlSpritesheet[(0x8013C270 - 0x8013C020) / 4];
 }

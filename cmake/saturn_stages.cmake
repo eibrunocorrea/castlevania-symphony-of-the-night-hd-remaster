@@ -12,11 +12,17 @@ option(SATURN_STAGE_ENTITY_LABELS
 
 enable_testing()
 
-function(add_saturn_stage name source music test_stage)
+function(add_saturn_stage name source music test_stage stage_id)
     set(disc "${CMAKE_SOURCE_DIR}/disks/saturn")
     string(TOUPPER "${name}" upper)
     set(asset_dir "${SOTN_RUNTIME_DATA_DIR}/ST/${upper}")
-    add_overlay(${name} src/pc/stages/stage_saturn.c)
+    file(GLOB saturn_common CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/src/pc/saturn/*.c"
+        "${CMAKE_SOURCE_DIR}/src/pc/saturn/st/*.c")
+    add_overlay(${name} src/pc/stages/stage_saturn.c ${saturn_common})
+    # an interpreter is no use in a build that is not optimized
+    set_source_files_properties(src/pc/saturn/sh2.c PROPERTIES
+        COMPILE_OPTIONS "-O2")
     set(outputs
         "${asset_dir}/conversion-report.json"
         "${asset_dir}/saturn_stage_data.h"
@@ -60,6 +66,8 @@ function(add_saturn_stage name source music test_stage)
     add_dependencies(${name} ${name}_pc_assets)
     target_compile_definitions(${name} PRIVATE
         SATURN_STAGE_ASSET_DIR="${asset_dir}"
+        SATURN_STAGE_SOURCE="${source}"
+        SATURN_STAGE_ID=${stage_id}
         SATURN_STAGE_NATIVE_8X8)
     target_include_directories(${name} PRIVATE "${asset_dir}")
     if(SATURN_STAGE_ENTITY_LABELS)
@@ -81,7 +89,7 @@ function(add_saturn_stage name source music test_stage)
     add_test(NAME ${name}_rooms COMMAND ${name}_room_test)
 endfunction()
 
-add_saturn_stage(stage15 STAGE_15 SD25 TEST_STAGE15)
-add_saturn_stage(stage16 STAGE_16 SD26 TEST_STAGE16)
-add_saturn_stage(rstage15 RSTAGE15 SD29 TEST_RSTAGE15)
-add_saturn_stage(rstage16 RSTAGE16 SD2C TEST_RSTAGE16)
+add_saturn_stage(stage15 STAGE_15 SD25 TEST_STAGE15 0x42)
+add_saturn_stage(stage16 STAGE_16 SD26 TEST_STAGE16 0x43)
+add_saturn_stage(rstage15 RSTAGE15 SD29 TEST_RSTAGE15 0x62)
+add_saturn_stage(rstage16 RSTAGE16 SD2C TEST_RSTAGE16 0x63)
