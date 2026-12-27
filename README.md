@@ -210,7 +210,7 @@ Most of the rooms, and nearly all of the inverted castle. This is version 0.2.0,
 | Dracula in the prologue | yes, as a man and as the demon |
 | Rooms | the prologue, the whole castle entrance, the whole Alchemy Laboratory (23 rooms) and the save rooms of the normal castle. In the entrance, a few walls still show a 1997 block after you break them |
 | Other bosses | Death, Slogra and Gaibon, the Doppelganger, the Hippogryph, the Werewolf and the Minotaur, Cerberus and Granfaloon. Scylla, except the woman. Olrox and his true form, except the skeleton at the end. Shaft, without his orb |
-| Enemies, area by area | the castle entrance, the Alchemy Laboratory, the Marble Gallery, the Outer Wall, the Long Library and the Royal Chapel, with an exception here and there, such as the Flea Armor and the Hunting Girl, who only has a new sword |
+| Enemies, area by area | the castle entrance, the Alchemy Laboratory, the Marble Gallery, the Outer Wall, the Long Library and the Royal Chapel, with an exception here and there, such as the Hunting Girl, who only has a new sword |
 | Olrox's Quarters and the Colosseum | a part of the enemies, such as the Blade Master, the Valhalla Knight and the Hammer |
 | Inverted castle | six enemies of its own, such as the Jack O'Bones and the Cave Troll, and the ones that also live in the areas above. Not the rooms, not the bosses |
 | Talking characters | the eleven portraits. In the rooms, also the Librarian and the Ferryman. Not the Succubus, who fights as in 1997 |

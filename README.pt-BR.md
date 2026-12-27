@@ -210,7 +210,7 @@ A maior parte das salas e quase todo o castelo invertido. Esta é a versão 0.2.
 | Drácula no prólogo | sim, como homem e como demônio |
 | Salas | o prólogo, a entrada do castelo inteira, o Laboratório de Alquimia inteiro (23 salas) e as salas de salvar do castelo normal. Na entrada, algumas paredes ainda mostram um bloco de 1997 depois de quebradas |
 | Outros chefes | a Morte, Slogra e Gaibon, o Doppelganger, o Hippogryph, o Lobisomem e o Minotauro, Cerberus e Granfaloon. Scylla, menos a mulher. Olrox e a forma verdadeira dele, menos o esqueleto do fim. Shaft, sem a esfera |
-| Inimigos, área por área | a entrada do castelo, o Laboratório de Alquimia, a Galeria de Mármore, a Muralha Externa, a Biblioteca e a Capela Real, com uma exceção aqui e ali, como a Flea Armor e a Hunting Girl, que só tem a espada nova |
+| Inimigos, área por área | a entrada do castelo, o Laboratório de Alquimia, a Galeria de Mármore, a Muralha Externa, a Biblioteca e a Capela Real, com uma exceção aqui e ali, como a Hunting Girl, que só tem a espada nova |
 | Aposentos de Olrox e Coliseu | uma parte dos inimigos, como o Blade Master, o Valhalla Knight e o Hammer |
 | Castelo invertido | seis inimigos só dele, como o Jack O'Bones e o Cave Troll, e os que também vivem nas áreas acima. As salas e os chefes, não |
 | Personagens que conversam | os onze retratos. Nas salas, também o Bibliotecário e o Barqueiro. A Succubus, não: ela luta como em 1997 |

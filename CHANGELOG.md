@@ -49,7 +49,7 @@ areas and the familiars.
 
 - Still as in 1997: most of the rooms, nearly all of the inverted castle with its
   bosses, the Succubus, the woman of Scylla, the skeleton that Olrox leaves, the orb of
-  Shaft, the Flea Armor, the Hunting Girl except her sword, and many other enemies.
+  Shaft, the Hunting Girl except her sword, and many other enemies.
 - In the entrance, some walls still show a block of 1997 after they are broken.
 - On Linux it was only tried without a graphics card and without anybody at the
   controller.
