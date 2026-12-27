@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "dra.h"
 #include "dra_bss.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/spriteart.h"
+#endif
 
 // BSS
 extern s32 D_8013808C;
@@ -1201,6 +1204,9 @@ void EntityPlayerDissolves(Entity* self) {
         (self->step == 2 || self->step == 3)) {
         self->step = 4;
         LoadImage(&D_800AE138, D_80139A7C);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_STATUE, D_80139A7C);
+#endif
         self->ext.dissolve.unk7E = rand() & 0xFF;
         self->ext.dissolve.unk7C = 0x30;
         prim = &g_PrimBuf[self->primIndex];
@@ -1334,6 +1340,9 @@ void EntityPlayerDissolves(Entity* self) {
             }
         }
         LoadImage(&D_800AE130, data);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_BODY, data);
+#endif
         if (++self->ext.dissolve.unk7C == 8) {
             self->ext.dissolve.unk7C = 0;
             self->ext.dissolve.unk80 += 1;
@@ -1379,6 +1388,9 @@ void EntityPlayerDissolves(Entity* self) {
             self->ext.dissolve.unk7E &= 0xFF;
         }
         LoadImage(&D_800AE138, data);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_STATUE, data);
+#endif
         if (--self->ext.dissolve.unk7C == 0) {
             DestroyEntity(self);
             return;

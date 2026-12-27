@@ -36,6 +36,9 @@ static char richter_mist_label[] = "\x90\x0Eこの壁は俺には関係無いな
 static char alucard_mist_label[] = "\x7C\x0EMist could pass．";
 static char richter_mist_label[] =
     "\x94\x1EI have nothing to do\x01with this wall．．．";
+#ifdef USE_PLAYER_MARIA
+static char maria_mist_label[] = "\xA8\x0EI can’t get through．";
+#endif
 #endif
 
 #include "../get_lang.h"
@@ -75,6 +78,11 @@ void EntityMistDoor(Entity* self) {
                 messageBox->ext.messageBox.label = alucard_mist_label;
             }
 #else
+#ifdef USE_PLAYER_MARIA
+            if (g_PlayableCharacter == PLAYER_MARIA) {
+                messageBox->ext.messageBox.label = maria_mist_label;
+            } else
+#endif
             if (g_PlayableCharacter != PLAYER_ALUCARD) {
                 messageBox->ext.messageBox.label = richter_mist_label;
             } else {

@@ -62,7 +62,17 @@ s32 g_VabAddrs[] = {0x00001010, 0x00042CC0, 0x00050E90,
                     0x00060D40, 0x00060D40, 0x00060D40};
 #endif
 
-void func_80131EBC(const char* str, s16 id) { D_80138784[id + 1] = str; }
+void func_80131EBC(const char* str, s16 id) {
+#ifdef PLATFORM_PSYZ
+    // on PS1 the sequence IDs go past the end of D_80138784 and land exactly on
+    // g_SeqPointers, where PlaySeq expects them
+    if (id >= 0x200 && id < 0x200 + LEN(g_SeqPointers)) {
+        g_SeqPointers[id - 0x200] = (u_long*)str;
+        return;
+    }
+#endif
+    D_80138784[id + 1] = str;
+}
 
 void SetCdPos(s32 value) { g_CurCdPos = value; }
 

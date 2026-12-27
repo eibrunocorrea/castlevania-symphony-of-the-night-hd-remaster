@@ -1014,7 +1014,7 @@ void func_us_8019921C(Entity* self) {
         }
         args[6] = 0x20;
         func_us_801955A0(self, args);
-        if (self->ext.et_8019921C.hitFloor) {
+        if (self->ext.galamoth.hitFloor) {
             self->flags |= FLAG_DESTROY_IF_OUT_OF_CAMERA;
             self->zPriority = 0x5F;
         }

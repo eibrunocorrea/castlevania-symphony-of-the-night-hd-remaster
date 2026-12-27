@@ -145,7 +145,7 @@ void EntityLava(Entity* self) {
             self->ext.lava.unk84--;
         }
 
-        if (primArr[0]->next->x1 < -0x50) {
+        if (primArr[0]->next->x1 < -0x50 - WIDE_SHIFT) {
             primArr[0]->next->x1 = primArr[12]->next->x1 + 0x20;
             primArr[13] = primArr[0];
             primArr[13]->drawMode &= ~DRAW_HIDE;
@@ -157,7 +157,7 @@ void EntityLava(Entity* self) {
             primArr[0]->drawMode |= DRAW_HIDE;
         }
 
-        if (primArr[12]->next->x1 > 0x150) {
+        if (primArr[12]->next->x1 > 0x150 - WIDE_SHIFT) {
             primArr[12]->next->x1 = primArr[0]->next->x1 - 0x20;
             for (j = 13; j > 0; j--) {
                 primArr[j] = primArr[j - 1];
@@ -347,6 +347,14 @@ void EntityLavaEmbers(Entity* self) {
                 prim->u2 = (Random() & 0x1F) + 0x10;
                 prim->u3 = (Random() & 3) + 2;
             }
+#ifdef PLATFORM_PSYZ
+            else {
+                // the PS1 draws the numbers anyway and writes to the address 0
+                Random();
+                Random();
+                Random();
+            }
+#endif
         }
 
         // Embers rise up and change colour and eventually burn out to nothing

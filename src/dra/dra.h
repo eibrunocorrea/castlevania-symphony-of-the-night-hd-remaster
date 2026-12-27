@@ -15,6 +15,8 @@
 #define SFX_START (0x600)
 #if TARGET == TARGET_PSP
 #define SFX_LAST (0x90B)
+#elif defined(USE_PLAYER_MARIA)
+#define SFX_LAST (0x8F5) // SFX_VO_MAR_DEATH
 #else
 #define SFX_LAST (0x8E0)
 #endif
@@ -802,7 +804,12 @@ void GetServantStats(Entity* entity, s32 spellId, s32 arg2, FamiliarStats* out);
 bool func_8010FDF8(s32 branchFlags);
 
 #ifndef CREATE_FACTORY_FAKE_ARGS
+#ifdef FIX_UB
+Entity* CreateEntFactoryFromEntity(
+    Entity* source, u32 factoryParams, s16 arg2);
+#else
 Entity* CreateEntFactoryFromEntity(Entity* entity, u32, s32);
+#endif
 #endif
 
 // Forward declarations for all the entity updating functions
@@ -907,6 +914,29 @@ s16 AllocPrimitivesReverse(u8 type, s32 count);
 s16 GetStatusAilmentTimer(StatusAilments statusAilment, s16 timer);
 s16 func_80110394(void);
 int MemcardDetectSave(s32 nPort, u8* expectedSaveName, s32 block);
+
+// And without these they pass an int to who takes a u8 or a s16. On macOS it is
+// up to the caller to clear the upper bits, and an optimized callee uses them.
+void AddToInventory(u16 id, EquipKind kind);
+void AlucardHandleDamage(DamageParam* damage, s16 arg1, s16 arg2);
+void PlayerStepKill(DamageParam* damage, s16 arg_PlayerStep, s16 arg2);
+s32 CreateHPNumMove(s16 number, s16 type);
+void PlaySfx(s16 sfxId);
+s32 PlaySfxVolPan(s16 sfxId, u16 sfxVol, s16 sfxPan);
+void SetPlayerAnim(u8 anim);
+void func_800EA5AC(u16 a, u8 r, u8 g, u8 b);
+void func_800EB758(
+    s16 pivotX, s16 pivotY, Entity* e, u8 flags, POLY_GT4* p, u8 flipX);
+s32 func_800EDB58(u8 primType, s32 count);
+void func_800F9D88(const char* str, u32 y, bool arg2);
+void func_801071CC(Primitive* prim, u8 colorIntensity, s32 vertexIndex);
+void func_80107250(Primitive* prim, u8 colorIntensity);
+void func_8010E168(s32 arg0, s16 arg1);
+void func_8010E6AC(bool forceAnim13);
+s32 func_80119E78(Primitive* prim, s16 xCenter, s16 yCenter);
+void func_80131EBC(const char* str, s16 id);
+s32 MemcardWriteFile(s32 nPort, s32 nCard, const char* name, void* data,
+                     s32 flags, bool create);
 #endif
 
 #endif

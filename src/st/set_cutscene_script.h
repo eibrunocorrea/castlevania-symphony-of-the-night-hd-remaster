@@ -6,7 +6,11 @@
 #define NUM_CUTSCENE_PRIM 7
 #endif
 
-static u8 SetCutsceneScript(u8* script) {
+#ifndef CUTSCENE_GLOBAL
+static
+#endif
+    u8
+    SetCutsceneScript(u8* script) {
     Primitive* prim;
 
     g_Dialogue.primIndex[2] =
@@ -56,7 +60,13 @@ static u8 SetCutsceneScript(u8* script) {
         prim->r0 = prim->g0 = prim->b0 = 0xFF;
         prim->x0 = 3;
         prim->y0 = 0x2F;
+#ifdef PLATFORM_PSYZ
+        // the PS1 allocates one primitive less and writes this one to the
+        // address 0, so the shade it adds to the box is never seen
+        prim->v0 = 0;
+#else
         prim->v0 = 0x4A;
+#endif
         prim->priority = 0x1FC;
         prim->drawMode = DRAW_HIDE;
         return 1;

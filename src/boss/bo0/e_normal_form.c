@@ -42,6 +42,9 @@ static u8 D_us_80180BAC[] = {
 };
 static s16 D_us_80180BBC[] = {
     0, 31, 0, 4, 8, -4, -16,
+#ifdef FIX_UB
+    0, // four pairs are read
+#endif
 };
 static s16 D_us_80180BCC[] = {
     0,

@@ -16,7 +16,11 @@ static AnimationFrame anim3[] = {
     {5, 8}, {5, 7}, {5, 6}, {5, 5}, {5, 4}, {0, 0}};
 static AnimationFrame anim4[] = {{4, 10}, {4, 11}, {0, 0}};
 static s16 stone_rose_sway_table[] = {
-    0, 2, 4, 6, 8, 6, 4, 2, 0, -2, -4, -6, -8, -6, -2};
+    0, 2, 4, 6, 8, 6, 4, 2, 0, -2, -4, -6, -8, -6, -2,
+#ifdef FIX_UB
+    0,
+#endif
+};
 
 static Entity* spawnSeed(s32 params) {
     Entity* newEntity;

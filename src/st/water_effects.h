@@ -24,6 +24,46 @@ static s32 g_SmallWaterDropVel[] = {
     FIX(-1.5),  FIX(-1.6875), FIX(-0.75),  FIX(-1.375),
     FIX(-0.25), FIX(-1.4375), FIX(-0.375), FIX(-1.875)};
 
+#ifdef FIX_UB
+// PS1 lays these statics back to back (188 bytes, the whole water_effects
+// .data in NO4, RNO4, NO3, NZ1 and NP3). An index past the 8-entry table
+// reads the next halfword. Index 64 is the low half of -60 in
+// g_SideWaterSpeeds, disc s16 0xFFC4.
+static s16 SplashAspect(s32 index) {
+    s32 v;
+
+    if ((u32)index < 8) {
+        return g_splashAspects[index];
+    }
+    if (index < 16) {
+        return unused[index - 8];
+    }
+    if (index < 32) {
+        v = g_SplashYMovement[(index - 16) / 2];
+        return ((index - 16) & 1) ? (s16)(v >> 16) : (s16)v;
+    }
+    if (index < 38) {
+        return g_SurfacingYTbl[index - 32];
+    }
+    if (index < 70) {
+        v = g_SideWaterSpeeds[(index - 38) / 2];
+        return ((index - 38) & 1) ? (s16)(v >> 16) : (s16)v;
+    }
+    if (index < 78) {
+        return g_SideWaterAngles[index - 70];
+    }
+    if (index < 94) {
+        v = g_SmallWaterDropVel[(index - 78) / 2];
+        return ((index - 78) & 1) ? (s16)(v >> 16) : (s16)v;
+    }
+    // Past this segment the next file differs per overlay. Still fault.
+    return g_splashAspects[index];
+}
+#define SPLASH_ASPECT(i) SplashAspect(i)
+#else
+#define SPLASH_ASPECT(i) (g_splashAspects[i])
+#endif
+
 static u16 func_801C4144(s16 arg0, s16 arg1, s16 arg2, s16* arg3) {
     s16 temp;
     s16* ptr;
@@ -41,7 +81,7 @@ static u16 func_801C4144(s16 arg0, s16 arg1, s16 arg2, s16* arg3) {
     }
     *arg3 = temp;
 
-    temp = g_splashAspects[*ptr++];
+    temp = SPLASH_ASPECT(*ptr++);
     if (temp) {
         temp = arg1 / temp;
     } else {
@@ -416,7 +456,7 @@ void EntitySurfacingWater(Entity* self) {
             prim->x2 = prim->x0 = x - 9;
             prim->x3 = prim->x1 = x + 9;
             if (params) {
-                temp_s3 = g_splashAspects[params];
+                temp_s3 = SPLASH_ASPECT(params);
                 prim->y2 += 9 / temp_s3;
                 prim->y3 -= 9 / temp_s3;
             }

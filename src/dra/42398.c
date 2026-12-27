@@ -2,6 +2,9 @@
 #include "dra.h"
 #include "dra_bss.h"
 #include "lba.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/scene.h"
+#endif
 
 #if IS_VER_INTL
 #define PAD_RESETCOMBO ((PAD_START) | (PAD_SELECT))
@@ -889,9 +892,15 @@ loop_5:
         g_GpuUsage.sp16 = 0;
         g_GpuUsage.tile = 0;
         g_GpuUsage.sp = 0;
+#ifdef PLATFORM_PSYZ
+        Wide_NewFrame();
+#endif
         if (DebugUpdate() != 0) {
             UpdateGame();
         }
+#ifdef PLATFORM_PSYZ
+        Wide_BeginRender();
+#endif
         if (D_8003C0EC[3] == 0 && D_800973EC == 0) {
             RenderTilemap();
             RenderEntities();
@@ -902,6 +911,9 @@ loop_5:
             }
         }
         RenderPrimitives();
+#ifdef PLATFORM_PSYZ
+        Wide_EndRender();
+#endif
         UpdateCd();
 #if VERSION < VER_JP10
         PrintGpuInfo();
@@ -956,9 +968,16 @@ loop_5:
 #endif
             goto loop_5;
         }
+#ifdef PLATFORM_PSYZ
+        Wide_BeginDraw();
+#endif
         PutDrawEnv(&g_CurrentBuffer->draw);
         PutDispEnv(&g_CurrentBuffer->disp);
+#ifdef PLATFORM_PSYZ
+        Scene_DrawOTag(g_CurrentOT);
+#else
         DrawOTag(g_CurrentOT);
+#endif
         func_800EA7CC();
         func_801361F8();
         if (func_80131F28() > 900) {

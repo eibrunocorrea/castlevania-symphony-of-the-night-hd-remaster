@@ -279,7 +279,7 @@ void EntityFoliageMaker(Entity* self) {
         self->ext.utimer.t = 0;
         ptr = foliageParams;
         while (true) {
-            if (*ptr > 288) {
+            if (*ptr > 288 + WIDE_MORE) {
                 break;
             }
             newEntity = AllocEntity(&g_Entities[192], &g_Entities[256]);
@@ -298,12 +298,12 @@ void EntityFoliageMaker(Entity* self) {
     case 1:
         self->posX.i.hi = 128;
         ptr = &foliageParams[self->ext.utimer.t * 2];
-        temp_s3 = tilemap->scrollX.i.hi * 0xC0 / 0x100 + 288;
+        temp_s3 = tilemap->scrollX.i.hi * 0xC0 / 0x100 + 288 + WIDE_MORE;
         if (temp_s3 >= ptr[0]) {
             newEntity = AllocEntity(&g_Entities[192], &g_Entities[256]);
             if (newEntity != NULL) {
                 CreateEntityFromCurrentEntity(E_BACKGROUND_BLOCK, newEntity);
-                newEntity->posX.i.hi = temp_s3 - *ptr++ + 288;
+                newEntity->posX.i.hi = temp_s3 - *ptr++ + 288 + WIDE_MORE;
                 newEntity->posX.i.lo = self->posX.i.lo;
                 newEntity->params = *ptr++;
                 newEntity->unk68 = 0xC0;
@@ -372,7 +372,9 @@ void EntityBackgroundPineTrees(Entity* self) {
         InitializeEntity(g_EInitSpawner);
         self->flags |= FLAG_POS_CAMERA_LOCKED;
         self->unk68 = selfUnk68;
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 32);
+        // the pines are added and hidden one by one as the camera moves, so
+        // either amount does for either width
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE_KEEP(56, 32));
         if (primIndex == 0) {
             DestroyEntity(self);
             return;
@@ -386,7 +388,7 @@ void EntityBackgroundPineTrees(Entity* self) {
         }
 
         for (prim_s0 = &g_PrimBuf[primIndex]; true; prim_s0 = prim_s1->next) {
-            if (*var_s5 >= 0x121) {
+            if (*var_s5 >= 0x121 + WIDE_MORE) {
                 return;
             }
             self->ext.utimer.t++;
@@ -457,12 +459,12 @@ void EntityBackgroundPineTrees(Entity* self) {
             if (prim_s0->drawMode != DRAW_HIDE) {
                 prim_s0->x0 = prim_s0->x2 -= xpos;
                 prim_s0->x1 = prim_s0->x3 -= xpos;
-                if (prim_s0->x1 <= 0) {
+                if (prim_s0->x1 <= -WIDE_MORE) {
                     prim_s0->drawMode = DRAW_HIDE;
                 }
             }
         }
-        xpos = gTilemap->scrollX.i.hi * selfUnk68 / 256 + 0x120;
+        xpos = gTilemap->scrollX.i.hi * selfUnk68 / 256 + 0x120 + WIDE_MORE;
 
         if (xpos < *var_s5) {
             return;
@@ -486,7 +488,7 @@ void EntityBackgroundPineTrees(Entity* self) {
                         prim_s1->v0 = prim_s1->v1 = 0xC8;
                         prim_s1->v2 = prim_s1->v3 = 0xC8 + 0x30;
 
-                        xpos = 0x120 - (xpos - *var_s5++);
+                        xpos = 0x120 + WIDE_MORE - (xpos - *var_s5++);
                         width = var_s4 * 20 / 256;
 
                         prim_s0->x0 = prim_s0->x2 = xpos - width;
@@ -541,7 +543,7 @@ void EntityDistantTreeMaker(Entity* self) {
         self->ext.utimer.t = 0;
         ptr = treeXLocations;
         while (true) {
-            if (*ptr > 288) {
+            if (*ptr > 288 + WIDE_MORE) {
                 break;
             }
             newEntity = AllocEntity(&g_Entities[192], &g_Entities[256]);
@@ -559,12 +561,12 @@ void EntityDistantTreeMaker(Entity* self) {
     case 1:
         self->posX.i.hi = 0x80;
         ptr = &treeXLocations[self->ext.utimer.t];
-        temp_s3 = tilemap->scrollX.i.hi * 0x18 / 0x100 + 288;
+        temp_s3 = tilemap->scrollX.i.hi * 0x18 / 0x100 + 288 + WIDE_MORE;
         if (temp_s3 >= *ptr) {
             newEntity = AllocEntity(&g_Entities[192], &g_Entities[256]);
             if (newEntity != NULL) {
                 CreateEntityFromCurrentEntity(E_BACKGROUND_BLOCK, newEntity);
-                newEntity->posX.i.hi = temp_s3 - *ptr + 288;
+                newEntity->posX.i.hi = temp_s3 - *ptr + 288 + WIDE_MORE;
                 newEntity->posX.i.lo = self->posX.i.lo;
                 newEntity->params = 0x10;
                 if (self->ext.utimer.t == 5) {

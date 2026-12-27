@@ -17,12 +17,12 @@ void func_us_801CC750(Entity* self) {
     }
 
     InitializeEntity(D_us_80180A88);
-    primIndex = g_api.AllocPrimitives(PRIM_GT4, 9);
+    primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(17, 9));
     if (primIndex != -1) {
         self->primIndex = primIndex;
         prim = &g_PrimBuf[primIndex];
         self->flags |= FLAG_HAS_PRIMS;
-        for (i = -0x10; prim != NULL; i += 0x1E) {
+        for (i = -0x10 - IF_WIDE(0x1E * 4, 0); prim != NULL; i += 0x1E) {
             prim->tpage = 0xF;
             prim->clut = 0x2A;
             prim->u0 = prim->u2 = 0xC0;
@@ -62,11 +62,11 @@ void func_us_801CC8F8(Entity* self) {
         return;
     }
 
-    if (self->posX.i.hi < -0x40) {
+    if (self->posX.i.hi < -0x40 - WIDE_SHIFT) {
         self->posX.i.hi += 0x180;
     }
 
-    if (self->posX.i.hi > 0x140) {
+    if (self->posX.i.hi > 0x140 - WIDE_SHIFT) {
         self->posX.i.hi -= 0x180;
     }
 }

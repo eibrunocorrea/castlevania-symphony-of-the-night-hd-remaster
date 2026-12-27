@@ -201,6 +201,10 @@ s32 MemcardReadFile(
 
     g_MemcardFd = fd;
     _clear_event();
+#ifdef FIX_UB
+    // or a file that is too short would end with the previous one
+    memset(data, 0, nBytes);
+#endif
     read(fd, data, nBytes);
     return 0;
 }

@@ -565,6 +565,11 @@ s32 UnkCollisionFunc(s16* hitSensors, s16 sensorCount) {
         return 0;
     }
 
+#ifdef FIX_UB
+    // standing still, PSX returns what is left in $v0: sensorCount. Callers
+    // pass 2 or 3 and test bit 1, so the enemy jumps when it meets a ledge
+    return sensorCount;
+#endif
     // implicit return
 }
 

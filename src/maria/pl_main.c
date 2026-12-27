@@ -33,7 +33,7 @@ static TeleportCheck GetTeleportToOtherCastle(void) {
     // Check for X/Y boundaries in RTOP
     if (g_StageId == STAGE_RTOP) {
         if (abs((g_Tilemap.left << 8) + g_PlayerX - 8384) < 4 &&
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)
             abs((g_Tilemap.top << 8) + g_PlayerY - 14407) < 4) {
 #else
             abs((g_Tilemap.top << 8) + g_PlayerY) - 14407 < 4) {
@@ -778,7 +778,7 @@ void MarMain(void) {
         if (PLAYER.poseTimer < 0) {
             PLAYER.animCurFrame |= ANIM_FRAME_LOAD;
         }
-#if VERSION < VER_JP10 || TARGET == TARGET_PSP
+#if VERSION < VER_JP10 || TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)
         PLAYER.posX.val += PLAYER.velocityX;
         PLAYER.posY.val += PLAYER.velocityY;
         return;

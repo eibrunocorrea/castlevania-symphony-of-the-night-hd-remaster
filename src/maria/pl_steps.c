@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "maria.h"
 #include "sfx.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/spriteart.h"
+#endif
 
 enum DeathKind {
     DEATH_GENERIC,
@@ -915,6 +918,9 @@ void MarStepDead(
             D_80174F6C &= 0xFF;
         }
         LoadImage(&D_801545A0, (u_long*)imgPtr);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_BODY, imgPtr);
+#endif
         if (--D_80174F68 == 0) {
             PLAYER.velocityY = 0;
             playerDraw->enableColorBlend = 0;

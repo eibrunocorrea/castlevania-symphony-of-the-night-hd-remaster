@@ -88,7 +88,11 @@ static s8 armHitboxes[] = {
 static u8 bombArmHitboxOffsets[] = {0, 1, 2,  3,  4, 5, 6, 6, 7, 8, 7,  6, 6,
                                     6, 9, 10, 11, 6, 6, 6, 6, 6, 6, 12, 6};
 static u8 rockArmHitboxOffsets[] = {24, 25, 26, 27, 5, 6, 6, 7, 28, 7,  29, 30,
-                                    31, 32, 33, 25, 6, 6, 6, 6, 6,  34, 35, 6};
+                                    31, 32, 33, 25, 6, 6, 6, 6, 6,  34, 35, 6,
+#ifdef FIX_UB // frame 64 reads the first byte of what follows on PSX
+                                    4
+#endif
+};
 
 static AnimateEntityFrame anim_another_bomb_throw[] = {
     {4, 1}, {4, 2}, {4, 3}, {4, 4}, {4, 5}, {4, 6}, {2, 7}, {2, 8}, POSE_END};
@@ -153,10 +157,18 @@ void EntityBombKnight(Entity* self) {
         PlaySfxPositional(SFX_ROCK_KNIGHT_DEATH);
         SetStep(KNIGHT_DEAD);
     }
+#if VERSION < VER_BETA_HD
+    rock_knight_mode = self->params;
+#else
     rock_knight_mode = self->params & 1;
+#endif
     animBlock = animations + (rock_knight_mode * 5);
     switch (self->step) { /* irregular */
     case KNIGHT_INIT:
+#if VERSION < VER_BETA_HD
+        InitializeEntity(g_EInitBombKnight);
+        self->animCurFrame = 1; // bomb knight holding bomb
+#else
         if (!self->params) {
             InitializeEntity(g_EInitBombKnight);
             self->animCurFrame = 1; // bomb knight holding bomb
@@ -164,6 +176,7 @@ void EntityBombKnight(Entity* self) {
             InitializeEntity(g_EInitRockKnight);
             self->animCurFrame = 41; // rock knight holding rock
         }
+#endif
         other = self + 1;
         CreateEntityFromCurrentEntity(E_BOMB_KNIGHT_ARM, other);
         other->params = self->params;
@@ -205,9 +218,11 @@ void EntityBombKnight(Entity* self) {
             } else {
                 self->velocityX = FIX(-0.375);
             }
+#if VERSION >= VER_BETA_HD
             if (self->params & 0x100) {
                 self->velocityX = 0;
             }
+#endif
             if (self->ext.bombKnight.throwTimer) {
                 self->ext.bombKnight.throwTimer--;
             }
@@ -216,9 +231,11 @@ void EntityBombKnight(Entity* self) {
             } else if (GetDistanceToPlayerX() > 0x70) {
                 self->ext.bombKnight.playerClose = 0;
             } else if (!self->ext.bombKnight.throwTimer) {
+#if VERSION >= VER_BETA_HD
                 if (rock_knight_mode == 0) {
                     PlaySfxPositional(SFX_UNK_RNO4_75C);
                 }
+#endif
                 if (GetDistanceToPlayerX() < 0x50) {
                     SetStep(KNIGHT_CLOSETHROW);
                 } else {
@@ -332,7 +349,14 @@ void EntityBombKnight(Entity* self) {
     }
     hitbox = &hitboxes[0];
     if (rock_knight_mode != 0) {
-        offsetX = hitboxOffsets[self->animCurFrame - 40];
+#ifdef FIX_UB
+        // Its first pose is the one of the bomb knight, which reads the
+        // hitboxes that come before the array
+        if (self->animCurFrame < 40) {
+            offsetX = (u8)hitboxes[LEN(hitboxes) + self->animCurFrame - 40];
+        } else
+#endif
+            offsetX = hitboxOffsets[self->animCurFrame - 40];
     } else {
         offsetX = hitboxOffsets[self->animCurFrame];
     }
@@ -393,14 +417,20 @@ void EntityThrownBomb(Entity* self) {
             self->hitFlags = 0;
             self->velocityX = -self->velocityX;
             self->velocityY += FIX(-2);
+#if VERSION < VER_BETA_HD
+            other = AllocEntity(&g_Entities[0x10], &g_Entities[0x20]);
+#else
             other = AllocEntity(&g_Entities[0x20], &g_Entities[0x2F]);
+#endif
             if (other != NULL) {
                 DestroyEntity(other);
                 // This is a really weird thing to do.
                 // We copy ourself into an other, set it as a death parts,
                 // and then destroy our self.
                 *other = *self;
+#if VERSION >= VER_BETA_HD
                 other->entityId = BOMB_DEATH_ENTITYID;
+#endif
                 other->drawFlags |= ENTITY_ROTATE;
                 other->hitboxState = 2;
                 other->attackElement = ELEMENT_FIRE;
@@ -423,16 +453,22 @@ void EntityThrownBomb(Entity* self) {
         case 0:                 /* switch 2 */
             self->animSet = ANIMSET_OVL(ANIMSET);
             self->palette = PAL_BOMB_KNIGHT_THROW_BOMB_2;
+#if VERSION < VER_BETA_HD
+            if ((self->hitboxState) == 2) {
+                self->palette = PAL_BOMB_KNIGHT_THROW_BOMB_3;
+            }
+#else
             if ((self->hitboxState) == 2) {
                 self->palette = PAL_BOMB_KNIGHT_THROW_BOMB_3;
             } else {
                 self->hitboxState = 1;
             }
+#endif
             self->unk5A = UNK5A_VAL;
             self->animCurFrame = 1;
             self->blendMode = BLEND_ADD | BLEND_TRANSP;
 // please konami what are you doing, other doesn't even exist yet
-#if VERSION == VER_US
+#if (VERSION == VER_US || VERSION < VER_BETA_HD) && !defined(FIX_UB)
             other->drawFlags = ENTITY_DEFAULT;
 #else
             self->drawFlags = ENTITY_DEFAULT;
@@ -634,12 +670,25 @@ void EntityBombKnightArm(Entity* self) {
         self->nextPart = self - 1;
     }
     other = self - 1;
+#ifdef FIX_UB // the frame of anything else is out of the tables below
+    if (other->entityId != E_BOMB_KNIGHT) {
+        DestroyEntity(self);
+        return;
+    }
+#endif
     self->facingLeft = other->facingLeft;
     self->posX.i.hi = other->posX.i.hi;
     self->posY.i.hi = other->posY.i.hi;
     hitbox = armHitboxes;
     if (self->params) {
-        offsetX = rockArmHitboxOffsets[other->animCurFrame - 40];
+#ifdef FIX_UB
+        // The knight is already gone. The read before the array gives 16, one
+        // of the empty hitboxes.
+        if (other->animCurFrame < 40) {
+            offsetX = 16;
+        } else
+#endif
+            offsetX = rockArmHitboxOffsets[other->animCurFrame - 40];
     } else {
         offsetX = bombArmHitboxOffsets[other->animCurFrame];
     }

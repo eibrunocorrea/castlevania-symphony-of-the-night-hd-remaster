@@ -322,3 +322,12 @@ extern AnimationFrame D_801558DC[];
 extern AnimationFrame D_8015591C[];
 extern AnimationFrame D_80155950[];
 extern FrameProperty D_80155964[];
+
+#ifdef FIX_UB
+// see the prototypes at the end of dra.h
+void RicSetStep(s16 step);
+s32 func_8015FDB0(Primitive* prim, s16 posX, s16 posY);
+void RicSetInvincibilityFrames(s32 kind, s16 invincibilityFrames);
+void RicStepHit(
+    s32 damageEffect, u32 damageKind, s16 prevStep, s32 prevStepS);
+#endif

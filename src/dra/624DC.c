@@ -51,6 +51,14 @@ s32 func_801025F4(void) {
     return prim->clut;
 }
 
+#ifdef PLATFORM_PSYZ
+// for src/pc/roomart.c: under a black fade, what is missing does not show
+bool IsScreenBlack(void) {
+    const Primitive* prim = &g_PrimBuf[fade.fadePrim];
+    return prim->drawMode != DRAW_HIDE && prim->r0 == 0xFF;
+}
+#endif
+
 void SetFadeWidth(s32 fadeWidth) {
     Primitive* prim;
     s32 i;

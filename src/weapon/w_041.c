@@ -8,7 +8,11 @@
 #define g_Animset2 w_041_2
 #include "sfx.h"
 
+#ifdef FIX_UB
+static s16 D_123000_8017A284[N_ARRAY_PAL * COLORS_PER_PAL] = {
+#else
 static s16 D_123000_8017A284[] = {
+#endif
     COLOR16(0, 0, 0, 0),    COLOR16(3, 3, 3, 0),    COLOR16(5, 5, 5, 0),
     COLOR16(7, 7, 7, 0),    COLOR16(8, 8, 8, 0),    COLOR16(11, 11, 11, 0),
     COLOR16(14, 14, 14, 0), COLOR16(16, 16, 16, 0), COLOR16(28, 28, 0, 0),

@@ -67,7 +67,7 @@ Primitive* StainedGlassRecurse(
         UV(tempPrim->u2) = uvValues[index2];
         UV(tempPrim->u3) = uvValues[index3];
 
-        if ((tempPrim->x1 >= 0) && (tempPrim->x0 <= 256)) {
+        if ((tempPrim->x1 >= -WIDE_MORE) && (tempPrim->x0 <= 256 + WIDE_MORE)) {
             if (iterations == 1) {
                 dstPrimNext = dstPrim->next;
                 *dstPrim = *tempPrim;

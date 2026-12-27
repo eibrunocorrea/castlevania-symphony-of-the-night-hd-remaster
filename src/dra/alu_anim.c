@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "dra.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/spriteart.h"
+#endif
 
 extern AnimationFrame* D_800B0594[];
 
@@ -70,6 +73,9 @@ void InitPlayerAfterImage(void) {
             prim->y1 = 0;
             prim->x2 = PLAYER.facingLeft;
             prim->y2 = PLAYER.palette;
+#ifdef PLATFORM_PSYZ
+            SpriteArt_KeepTrail(i);
+#endif
         }
         prim = prim->next;
     }
@@ -126,6 +132,9 @@ void DrawPlayerAfterImage(void) {
         g_Entities[(i / 2) + E_AFTERIMAGE_1].posX.i.hi = prim->x0;
         g_Entities[(i / 2) + E_AFTERIMAGE_1].posY.i.hi = prim->y0;
         g_Entities[(i / 2) + E_AFTERIMAGE_1].animCurFrame = prim->x1;
+#ifdef PLATFORM_PSYZ
+        SpriteArt_ShowTrail((i / 2) + E_AFTERIMAGE_1, i);
+#endif
         g_Entities[(i / 2) + E_AFTERIMAGE_1].blendMode = prim->y1;
         g_Entities[(i / 2) + E_AFTERIMAGE_1].facingLeft = prim->x2;
         g_Entities[(i / 2) + E_AFTERIMAGE_1].palette = prim->y2;
@@ -250,6 +259,16 @@ void PlayAnimation(s8* frameProps, AnimationFrame** frames) {
 
         // Please check function UpdateAnim down below
         frameProps = &frameProps[((animFrame->pose >> 9) & 0x7F) * 4];
+#ifdef FIX_UB
+        // The death copies animCurFrame to D_800AFC50, and ANIM_FRAME_LOAD
+        // makes it number 64 of the 22 in D_800B0130. The PS1 reads a pointer
+        // of D_800B01B8 there (DRA.BIN 0x10230).
+        if (((animFrame->pose >> 9) & 0x7F) == 64) {
+            static s8 pastTheEnd[] = {0xA8, 0xE6, 0x0A, 0x80};
+
+            frameProps = pastTheEnd;
+        }
+#endif
         g_CurrentEntity->hitboxOffX = *frameProps;
         frameProps++;
         g_CurrentEntity->hitboxOffY = *frameProps;

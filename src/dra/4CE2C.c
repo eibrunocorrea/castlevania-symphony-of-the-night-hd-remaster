@@ -3,6 +3,10 @@
 #include "dra.h"
 #include "dra_bss.h"
 #include <scratchpad.h>
+#ifdef PLATFORM_PSYZ
+#include "../pc/scene.h"
+#include "../pc/roomart.h"
+#endif
 
 void HideAllBackgroundLayers(void) {
     s32 i;
@@ -59,6 +63,10 @@ void RenderTilemap(void) {
     if (g_PcStageLayerRenderer != NULL && g_PcStageLayerRenderer()) {
         return;
     }
+    if (g_WideMargin) {
+        Wide_RenderTilemap();
+        return;
+    }
 #else
     SPRT_16* sp16 = ((SPRT_16*)SP(0x00));
     TilemapRenderer* r = ((TilemapRenderer*)SP(sizeof(SPRT_16)));
@@ -78,8 +86,14 @@ void RenderTilemap(void) {
     if (t->hideTimer > 0) {
         t->hideTimer--;
     } else {
+#ifdef PLATFORM_PSYZ
+        Scene_Owner(SCENE_OWNER_LAYER, 0);
+#endif
         r->flags = t->flags;
         if (r->flags & LAYER_SHOW) {
+#ifdef PLATFORM_PSYZ
+            RoomArt_AddLayer(0, r->ot, 0);
+#endif
             r->clutAlt = r->flags & LAYER_CLUT_ALT;
             r->page = t->tileDef->gfxPage;
             r->gfx = t->tileDef->gfxIndex;
@@ -122,6 +136,11 @@ void RenderTilemap(void) {
                     if (tile == 0) {
                         continue;
                     }
+#ifdef PLATFORM_PSYZ
+                    if (RoomArt_Covers(0, tx, ty, tile)) {
+                        continue;
+                    }
+#endif
                     u = r->gfx[tile] << 0x4;
                     v = r->gfx[tile] & 0xF0;
                     page = r->page[tile];
@@ -167,10 +186,16 @@ void RenderTilemap(void) {
             bg->hideTimer--;
             continue;
         }
+#ifdef PLATFORM_PSYZ
+        Scene_Owner(SCENE_OWNER_LAYER, 1 + l);
+#endif
         r->flags = bg->flags;
         if ((r->flags & LAYER_SHOW) == 0) {
             continue;
         }
+#ifdef PLATFORM_PSYZ
+        RoomArt_AddLayer(1 + l, r->ot, 0);
+#endif
         r->clutAlt = r->flags & LAYER_CLUT_ALT;
         r->page = bg->tileDef->gfxPage;
         r->gfx = bg->tileDef->gfxIndex;
@@ -224,6 +249,11 @@ void RenderTilemap(void) {
                 if (tile == 0) {
                     continue;
                 }
+#ifdef PLATFORM_PSYZ
+                if (RoomArt_Covers(1 + l, tx, ty, tile)) {
+                    continue;
+                }
+#endif
                 u = r->gfx[tile] << 0x4;
                 v = r->gfx[tile] & 0xF0;
                 page = r->page[tile];

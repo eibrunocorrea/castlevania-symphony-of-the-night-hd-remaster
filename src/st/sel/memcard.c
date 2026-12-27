@@ -77,6 +77,14 @@ void HydrateSaveSummaryEntry(s32 port, s32 slot, s32 slotValue) {
 
     g_SaveSummary[port].slot[slot] = slotValue;
     save = (SaveData*)g_Pix;
+#ifdef FIX_UB
+    // a damaged file would be read past the end of the icons and of the stages
+    if (save->info.cardIcon < 0 || save->info.cardIcon >= 16 ||
+        save->info.stage < 0 || save->info.stage >= 80) {
+        memset(&save->info, 0, sizeof(save->info));
+    }
+    save->info.name[sizeof(save->info.name) - 1] = '\0';
+#endif
     g_SaveSummary[port].icon[slot] = save->info.cardIcon;
     g_SaveSummary[port].stage[slot] = save->info.stage;
     g_SaveSummary[port].roomX[slot] = save->info.roomX;
@@ -350,7 +358,8 @@ void func_801B3A54(s32 arg0, s32 arg1) {
     D_801BB008 = arg1;
 }
 
-s32 func_801B3A94(s32 arg0) {
+// name: NULL, 1 to flag the save as cleared, or the new save name
+s32 func_801B3A94(const char* name) {
     char saveFile[0x20];
     s32 ret;
     SaveData* save;
@@ -388,12 +397,12 @@ s32 func_801B3A94(s32 arg0) {
                 g_MemCardRStep--;
             } else {
                 save = (SaveData*)g_Pix;
-                if (arg0 != 0) {
-                    if (arg0 == 1) {
+                if (name != NULL) {
+                    if (name == (const char*)1) {
                         save->info.endGameFlags |= 1;
                     } else {
-                        strcpy(save->info.name, (const char*)arg0);
-                        strcpy(save->status.saveName, (const char*)arg0);
+                        strcpy(save->info.name, name);
+                        strcpy(save->status.saveName, name);
                     }
                 }
                 ApplySaveData(g_Pix);

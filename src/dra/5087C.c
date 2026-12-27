@@ -14,6 +14,9 @@ typedef struct {
 extern s32 D_psp_091CE578;
 extern void (*D_psp_08CE9C48)();
 extern s32 D_psp_091CE570;
+#ifdef PLATFORM_PSYZ
+extern void SpawnPoint_Cancel(void);
+#endif
 
 #if TARGET == TARGET_PSP
 #define CAN_PAUSE g_PauseAllowed&& D_psp_091CE578
@@ -32,6 +35,10 @@ static s32 D_801375B0;
 static s32 D_801375B4;
 static s32 D_801375B8;
 static RoomLoadDefHolder D_801375BC;
+#ifdef PLATFORM_PSYZ
+// for src/pc/wide.c
+RoomLoadDef* GetRoomLoadDef(void) { return D_801375BC.def; }
+#endif
 #if TARGET == TARGET_PSP
 bool g_canRevealMap;
 #endif
@@ -1122,6 +1129,9 @@ void DrawMapCursor(void) {
     y = g_Tilemap.top + (g_PlayerY >> 8);
     x = x * 4 - 14;
     y = y * 4 - 13;
+#ifdef PLATFORM_PSYZ
+    x -= g_WideShift; // the map does not move with the room
+#endif
     if (g_StageId & 0x20) {
         x -= 1;
         y -= 17;
@@ -1240,6 +1250,9 @@ void RunMainEngine(void) {
     void (*RichterUpdater)(void);
     u32 tempX;
     u32 tempY;
+#ifdef PLATFORM_PSYZ
+    s32 bossTele;
+#endif
 
 #if TARGET == TARGET_PSP
     if (g_InfiniteHearts) {
@@ -1282,6 +1295,20 @@ void RunMainEngine(void) {
         g_cameraOffsetX = 0;
         g_cameraOffsetY = 0;
         func_800F14CC();
+#ifdef PLATFORM_PSYZ
+        // A robot warp (D_8003C730 == 1) into a live boss exit never stores
+        // def, and NowLoading already replaced D_8006C374. Take the same exit
+        // the player takes on foot and do not load this layer.
+        bossTele = FindBossTeleport(g_Tilemap.left, g_Tilemap.top);
+        if (D_8003C730 == 1 && bossTele > 1) {
+            D_8006C374 = bossTele - 2;
+            D_8003C730 = 0;
+            D_80097C98 = 0;
+            g_GameStep = Play_PrepareNextStage;
+            SpawnPoint_Cancel();
+            return;
+        }
+#endif
         LoadRoomLayer(D_801375BC.def->tileLayoutId);
         if (D_8003C708.flags & FLAG_UNK_20) {
             LoadGfxAsync(ANIMSET_DRA(3));

@@ -139,6 +139,12 @@ void EntityStopWatch(Entity* self) {
         CreateEntFactoryFromEntity(self, FACTORY(BP_STOPWATCH_ACTIVATE, 0), 0);
         PlaySfx(SFX_UI_ALERT_TINK);
         g_unkGraphicsStruct.D_800973FC = 1;
+#ifdef PLATFORM_64BIT
+        // in 32 bits the parent left by the factory falls on these two, which
+        // makes the first bounce a high one
+        self->ext.stopwatch.unk8C = 1;
+        self->ext.stopwatch.unk8E = 1;
+#endif
         self->step++;
         break;
     case 1:

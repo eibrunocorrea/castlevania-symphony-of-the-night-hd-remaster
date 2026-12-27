@@ -5,7 +5,9 @@ enum StageNameDissolverSteps {
     STAGE_NAME_DISSOLVER_LOWER_HALF = 2,
 };
 
+#ifndef FIX_UB
 s32 PrimDecreaseBrightness(Primitive* prim, u8 arg1);
+#endif
 static void StageNamePopupDissolver(Primitive* prim) {
     u8 offsetX;
     s32 i, j;

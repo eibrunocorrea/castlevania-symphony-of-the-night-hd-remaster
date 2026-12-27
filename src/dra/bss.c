@@ -126,7 +126,7 @@ s8 g_KeyStatus[SPU_VOICE_NUM];
 s32 D_80138F7C;
 s16 D_80138F80;
 STATIC_PAD_BSS(2);
-s32 g_SeqPointers[10];
+u_long* g_SeqPointers[10];
 s16 g_SfxRingBufferReadPos;
 STATIC_PAD_BSS(2);
 DebugMode g_DebugMode;

@@ -881,7 +881,12 @@ u16 DealDamage(Entity* enemyEntity, Entity* attackerEntity) {
     u16 result;
 
     enemy = &sp20;
+#ifdef PLATFORM_PSYZ
+    // same table, unless the stage brings enemies of its own
+    *enemy = g_api.enemyDefs[enemyEntity->enemyId];
+#else
     *enemy = g_EnemyDefs[enemyEntity->enemyId];
+#endif
     if (CheckEquipmentItemCount(ITEM_DRAGON_HELM, EQUIP_HEAD) != 0) {
         enemy->defense /= 2;
     }

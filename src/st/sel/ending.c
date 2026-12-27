@@ -4,6 +4,11 @@
 #include "sel.h"
 #include "stage.h"
 
+#ifdef FIX_UB
+// stage.h has the prototype of the one that the other stages share
+#define SetStep Ending_SetStep
+#endif
+
 enum {
     ENT_BACKGROUND,
     ENT_WATER_RIPPLES,
@@ -454,7 +459,7 @@ static void ActorRichterSolo(void) {
 
     switch (self->step) {
     case 0:
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)
         if (g_PlayableCharacter == PLAYER_MARIA) {
             SetMariaSoloPose(self);
         } else {

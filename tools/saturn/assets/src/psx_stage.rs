@@ -1406,6 +1406,10 @@ pub fn convert(
         .collect();
     let transitions = internal_transitions(&bounds);
     let mut special_rooms = Vec::new();
+    // What each of them holds: the lists from 48 on are for a save room closed
+    // on the left, on no side and on the right, the ones from 51 on for the
+    // rooms between two stages.
+    let mut special_layouts = Vec::new();
     let mut trigger_rooms = Vec::new();
     for record in &records {
         let RoomKind::Special { params, room } = record.kind else {
@@ -1438,6 +1442,11 @@ pub fn convert(
                 None => (0x10, 0x10, 0xA0, false),
             }
         };
+        special_layouts.push(match (is_save, params & 2) {
+            (true, 0) => 48usize,
+            (true, _) => 50,
+            (false, _) => 51,
+        });
         special_rooms.push((
             room as usize,
             record.bounds,
@@ -1755,7 +1764,7 @@ pub fn convert(
             "left": room.left, "top": room.top,
             "right": room.right, "bottom": room.bottom,
             "tileLayoutId": id, "tilesetId": 0,
-            "objGfxId": 0, "objLayoutId": 48 + index
+            "objGfxId": 0, "objLayoutId": special_layouts[index]
         }));
     }
     for (room, id) in &trigger_rooms {
@@ -1789,7 +1798,9 @@ pub fn convert(
     write_json(&output.join("rooms.roomdef.json"), &room_json)?;
     let mut entity_layouts = Vec::new();
     let layout_table = read_layout_table(&prg)?;
-    let layout_ids = (1..=bounds.len()).chain(48..48 + special_rooms.len());
+    special_layouts.sort_unstable();
+    special_layouts.dedup();
+    let layout_ids = (1..=bounds.len()).chain(special_layouts);
     for layout_id in layout_ids {
         let address = *layout_table.get(layout_id).ok_or_else(|| {
             Error::Format(format!("entity layout {layout_id} is outside the table"))

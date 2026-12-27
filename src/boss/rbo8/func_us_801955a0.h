@@ -13,5 +13,5 @@ void func_us_801955A0(Entity* self, Collider* collider) {
     }
 
     collider->unk18 = result;
-    self->ext.et_8019921C.hitFloor = hitFloor;
+    self->ext.galamoth.hitFloor = hitFloor;
 }

@@ -75,12 +75,21 @@
 #define TcbStACTIVE 0x4000
 
 struct DIRENTRY {
+#ifdef PLATFORM_PSYZ
+    // as in the runtime, which fills it: long is 64 bits here
+    char name[20];
+    int attr;
+    int size;
+    struct DIRENTRY* next;
+    char system[8];
+#else
     /* 0x00 */ char name[20];
     /* 0x14 */ long attr;
     /* 0x18 */ long size;
     /* 0x1C */ struct DIRENTRY* next;
     /* 0x20 */ long head;
     /* 0x24 */ char system[4];
+#endif
 }; // size = 0x28
 
 void EnterCriticalSection(void);

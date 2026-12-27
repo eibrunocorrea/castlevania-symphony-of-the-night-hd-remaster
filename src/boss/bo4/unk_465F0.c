@@ -27,7 +27,9 @@ void func_8010FAF4(void);
 bool func_us_801C6040(s32 arg0);
 void DecelerateX(s32 amount);
 void SetSpeedX(s32 speed);
+#ifndef FIX_UB
 void SetDopplegangerAnim(s32 anim);
+#endif
 
 void func_80111CC0(void) {
     if (g_Dop.timers[ALU_T_CURSE]) {
@@ -342,7 +344,9 @@ void func_us_801C6E7C(u16 arg0) {
     }
 }
 
+#ifndef FIX_UB
 void SetDopplegangerAnim(s32 anim);
+#endif
 bool func_us_801C6040(s32 branchFlags);
 
 extern PlayerState g_Dop;

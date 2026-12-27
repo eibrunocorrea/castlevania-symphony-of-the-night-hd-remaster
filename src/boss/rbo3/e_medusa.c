@@ -473,20 +473,20 @@ void func_us_801923DC(Entity* self) {
         angle = self->rotate;
         self->velocityX = rcos(angle) * 160;
         self->velocityY = rsin(angle) * 160;
-        self->ext.factory.unk82 = angle;
-        self->ext.factory.unk80 = 0x40;
+        self->ext.medusaUnk1A.angle = angle;
+        self->ext.medusaUnk1A.timer = 0x40;
 
     case 1:
         MoveEntity();
         player = &PLAYER;
         angle = GetAngleBetweenEntities(self, player);
-        tempY = 96 - self->ext.factory.unk80;
-        angle = LimitAngleChange(tempY, self->ext.factory.unk82, angle);
+        tempY = 96 - self->ext.medusaUnk1A.timer;
+        angle = LimitAngleChange(tempY, self->ext.medusaUnk1A.angle, angle);
         self->velocityX = rcos(angle) * 160;
         self->velocityY = rsin(angle) * 160;
-        self->ext.factory.unk82 = angle;
+        self->ext.medusaUnk1A.angle = angle;
 
-        if (!--self->ext.factory.unk80 || self->hitFlags & 0x80) {
+        if (!--self->ext.medusaUnk1A.timer || self->hitFlags & 0x80) {
             self->step++;
         }
         break;

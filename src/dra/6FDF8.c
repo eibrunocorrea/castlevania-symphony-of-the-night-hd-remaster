@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "dra.h"
+
+#ifdef FIX_UB
+// some calls here pass a volume and a pan that PlaySfx does not take
+#define PlaySfx(sfxId, ...) PlaySfx(sfxId)
+#endif
 #include "dra_bss.h"
 
 bool func_8010FDF8(s32 branchFlags) {
@@ -60,7 +65,12 @@ bool func_8010FDF8(s32 branchFlags) {
 
                 if (PLAYER.velocityY > FIX(6.875)) {
                     func_8010E470(1, 0);
+#ifdef FIX_UB
+                    // no volume nor pan here: $a1 is 0 since func_8010E470
+                    PlaySfxVolPan(SFX_STOMP_HARD_B, 0, 0);
+#else
                     PlaySfxVolPan(SFX_STOMP_HARD_B);
+#endif
                     CreateEntFactoryFromEntity(g_CurrentEntity, BP_0, 0);
                 } else {
                     if (g_Player.unk44 & 0x10) {

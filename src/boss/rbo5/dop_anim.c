@@ -8,16 +8,29 @@ extern PlayerState g_Dop;
 // may be equivalent func_8010DFF0 in DRA
 void func_us_801C4954(s32 resetAnims, s32 arg1) {
     Primitive* prim;
+#ifdef PLATFORM_PSYZ
+    s32 i;
+#endif
 
     if (resetAnims) {
         g_Entities[E_ID_41].ext.disableAfterImage.resetFlag = 1;
         g_Entities[E_ID_41].animCurFrame = g_Entities[E_ID_42].animCurFrame =
             g_Entities[E_ID_43].animCurFrame = 0;
         prim = &g_PrimBuf[g_Entities[E_AFTERIMAGE_1].primIndex];
+#ifdef PLATFORM_PSYZ
+        // BUG: the original resets the player's primitives instead of the
+        // Doppleganger's. The last two hold a DR_ENV pointer that overlaps x1
+        // on 64-bit, so stop at the after-images.
+        for (i = 0; i < MaxAfterImages && prim != NULL; i++) {
+            prim->x1 = 0;
+            prim = prim->next;
+        }
+#else
         while (prim != NULL) {
             prim->x1 = 0;
             prim = prim->next;
         }
+#endif
     }
     g_Entities[E_ID_41].ext.disableAfterImage.disableFlag = 1;
     g_Entities[E_ID_41].ext.disableAfterImage.index = MaxAfterImageIndex;

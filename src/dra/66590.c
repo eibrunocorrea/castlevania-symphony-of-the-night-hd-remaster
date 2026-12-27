@@ -10,6 +10,9 @@ void DestroyEntity(Entity* entity) {
     if (entity->flags & FLAG_HAS_PRIMS) {
         FreePrimitives(entity->primIndex);
     }
+#ifdef PLATFORM_PSYZ
+    Wide_ForgetEntity(entity);
+#endif
 
     ptr = (u32*)entity;
     length = sizeof(Entity) / sizeof(u32);

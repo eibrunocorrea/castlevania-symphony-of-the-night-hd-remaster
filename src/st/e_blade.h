@@ -29,6 +29,17 @@ static void func_801D0A00(s16* arg0) {
 
 static void func_801D0B40(void) {
     Entity* ent;
+#ifdef PLATFORM_64BIT
+    Entity* parent;
+
+    ent = g_CurrentEntity + 15;
+    parent = ent->ext.GH_Props.parent;
+    ent->ext.GH_Props.rotate = parent->ext.GH_Props.rotate - 0x600;
+
+    ent = g_CurrentEntity + 16;
+    parent = ent->ext.GH_Props.parent;
+    ent->ext.GH_Props.rotate = parent->ext.GH_Props.rotate - 0x600;
+#else
     s16* unk88;
 
     ent = g_CurrentEntity + 15;
@@ -38,6 +49,7 @@ static void func_801D0B40(void) {
     ent = g_CurrentEntity + 16;
     unk88 = ent->ext.et_801D0B40.unk88;
     ent->ext.et_801D0B40.unk84 = unk88[0x4E] - 0x600;
+#endif
 }
 
 static s32 func_801D0B78(Entity* ent) {
@@ -178,17 +190,41 @@ static unkStr_801CDD80 D_80183638[] = {
 static s16 D_80183658[] = {0x100,  0x040,  0x080, -0x400, 0x000, -0x380,
                            -0x0C0, -0x0C0, 0x080, 0x000,  0x300, 0x000};
 static s16 D_80183670[] = {0x0C0,  -0x100, 0x100, -0x480, 0x000, -0x400,
-                           -0x0E0, -0x040, 0x100, -0x080, 0x240, 0x000};
+                           -0x0E0, -0x040, 0x100, -0x080, 0x240, 0x000,
+#ifdef FIX_UB
+    -0x140, -0x180,
+#endif
+};
 static s16 D_80183688[] = {-0x140, -0x180, 0x240, -0x400, 0x000, -0x400,
-                           -0x100, -0x100, 0x2C0, -0x100, 0x040, 0x000};
+                           -0x100, -0x100, 0x2C0, -0x100, 0x040, 0x000,
+#ifdef FIX_UB
+    -0x1C0, -0x200,
+#endif
+};
 static s16 D_801836A0[] = {-0x1C0, -0x200, 0x2C0, -0x200, 0x000, -0x200,
-                           -0x0E0, 0x000,  0x440, -0x140, 0x000, 0x000};
+                           -0x0E0, 0x000,  0x440, -0x140, 0x000, 0x000,
+#ifdef FIX_UB
+    -0x0C0, -0x300,
+#endif
+};
 static s16 D_801836B8[] = {-0x0C0, -0x300, 0x240, -0x100, -0x180, 0x000,
-                           -0x0C0, 0x000,  0x440, -0x180, -0x040, 0x000};
+                           -0x0C0, 0x000,  0x440, -0x180, -0x040, 0x000,
+#ifdef FIX_UB
+    0x020, -0x380,
+#endif
+};
 static s16 D_801836D0[] = {0x020,  -0x380, 0x1C0, 0x000,  -0x240, 0x100,
-                           -0x0C0, 0x000,  0x400, -0x140, 0x000,  0x000};
+                           -0x0C0, 0x000,  0x400, -0x140, 0x000,  0x000,
+#ifdef FIX_UB
+    0x080, -0x400,
+#endif
+};
 static s16 D_801836E8[] = {0x080,  -0x400, 0x100, 0x040,  -0x380, 0x100,
-                           -0x0C0, 0x000,  0x300, -0x0C0, 0x080,  0x000};
+                           -0x0C0, 0x000,  0x300, -0x0C0, 0x080,  0x000,
+#ifdef FIX_UB
+    0x005, 0x000,
+#endif
+};
 static unkStr_801CDD80 D_80183700[] = {
     {5, D_80183670},
     {5, D_80183688},
@@ -808,7 +844,7 @@ void EntityBladeWeapon(Entity* self) {
     self->hitboxOffY = (rcos(angle) * 13) >> 12;
 
     prim = self->ext.GH_Props.prim;
-#if VERSION >= VER_JP11 && TARGET != TARGET_PSP
+#if (VERSION >= VER_JP11 && TARGET != TARGET_PSP) || defined(FIX_UB)
     if (prim != NULL) {
 #else
     if (1) {

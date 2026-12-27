@@ -22,7 +22,7 @@ void EntityBackgroundGears(Entity* self) {
         self->posX.i.hi = 0;
         self->posY.i.hi = 0;
         self->unk68 = 0x80;
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 9);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(15, 9));
         if (primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -45,7 +45,7 @@ void EntityBackgroundGears(Entity* self) {
 
         posX = self->posX.i.hi;
         posX &= 0x7F;
-        posX -= 128;
+        posX -= 128 + IF_WIDE(128, 0);
         posY = self->posY.i.hi;
         posY &= 0x7F;
         posY -= 128;
@@ -60,7 +60,7 @@ void EntityBackgroundGears(Entity* self) {
 
         prim = self->ext.prim;
         for (i = 0; i < 3; i++) {
-            for (j = 0; j < 3; j++) {
+            for (j = 0; j < IF_WIDE(5, 3); j++) {
                 prim->x0 = prim->x2 = posX + (j * 128);
                 prim->x1 = prim->x3 = posX + (j * 128) + 128;
                 prim->y0 = prim->y1 = posY + (i * 128);

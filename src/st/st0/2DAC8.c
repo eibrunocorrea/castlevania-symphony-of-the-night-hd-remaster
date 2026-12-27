@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "st0.h"
+#ifdef PLATFORM_PSYZ
+#include "../../pc/effectart.h"
+#endif
 
 // D_801C2578 is initialized in this file, but the bss layout for psx does not
 // allow for it to be defined in this file currently
@@ -1268,6 +1271,13 @@ void func_801AF774(Entity* self) {
             LOW(prim->r3) = LOW(prim->r0);
             prim = prim->next;
         }
+#ifdef PLATFORM_PSYZ
+        EffectArt_KeepMesh(NULL, NULL, NULL, 0);
+        EffectArt_KeepMesh(
+            self->ext.et_801AF774.prim1, D_801BEB64, D_801813E8, 47);
+        EffectArt_KeepMesh(
+            self->ext.et_801AF774.prim2, D_801BEB64, D_801814A8, 42);
+#endif
         self->ext.et_801AF774.unk8E--;
 #if TARGET == TARGET_PSP
         self->ext.et_801AF774.unk8C = self->ext.et_801AF774.unk8E << 8;

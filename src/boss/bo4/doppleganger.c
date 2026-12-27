@@ -40,6 +40,10 @@ static void func_us_801C1A38(void) {
     // BUG: this loop seems to be clearing parts of the floor
     //      ceiling colliders, but not all of them
     colliderSize = (sizeof(Collider) * 6) + 0x1C;
+#ifdef PLATFORM_PSYZ
+    // the original count is sizeof(PlayerState) in words: it clears all of g_Dop
+    colliderSize = sizeof(PlayerState) / sizeof(s32);
+#endif
     colliders = (s32*)g_Dop.colFloor;
     for (i = 0; i < colliderSize; i++) {
         *colliders++ = 0;

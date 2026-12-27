@@ -16,7 +16,7 @@ void EntityPurpleBrickScrollingBackground(Entity* self) {
         self->posY.i.hi = 0;
         self->unk68 = 0x80;
         // Composed of 15 primitives
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 15);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(25, 15));
         if (primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -41,14 +41,14 @@ void EntityPurpleBrickScrollingBackground(Entity* self) {
         // Add a scrolling effect
         tempPosX = self->posX.i.hi;
         tempPosX = tempPosX & 0x7F;
-        tempPosX = (tempPosX)-0x80;
+        tempPosX = (tempPosX)-0x80 - IF_WIDE(0x80, 0);
         tempPosY = self->posY.i.hi;
         tempPosY = tempPosY & 0x3F;
         tempPosY = tempPosY - 0x40;
         prim = self->ext.prim;
         // Primitives are laid out in a 5-tall by 3-wide grid
         for (y = 0; y < 5; y++) {
-            for (x = 0; x < 3; x++) {
+            for (x = 0; x < IF_WIDE(5, 3); x++) {
                 prim->x0 = prim->x2 = tempPosX + (x * 0x80);
                 prim->x1 = prim->x3 = tempPosX + (x * 0x80) + 0x80;
                 prim->y0 = prim->y1 = tempPosY + (y * 0x40);

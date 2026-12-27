@@ -10,6 +10,7 @@ enum Palettes {
     PAL_NONE,
     PAL_DEATH = 0x200,
     PAL_DEATH_2 = 0x20D,
+    PAL_EXPLOSION_FLAME = 0x2E0,
 };
 
 typedef enum EntityID {
@@ -62,6 +63,10 @@ enum BossMgrState {
 };
 
 #if TARGET == TARGET_PSP
+extern s32 E_ID(UNK_1F);
+extern s32 E_ID(UNK_17);
+extern s32 E_ID(UNK_1D);
+extern s32 E_ID(UNK_1E);
 extern s32 E_ID(UNK_18);
 extern s32 E_ID(UNK_19);
 extern s32 E_ID(UNK_1A);

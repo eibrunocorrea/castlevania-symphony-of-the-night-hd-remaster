@@ -13,7 +13,24 @@ static u16 D_169000_8017A950[N_ARRAY_PAL][COLORS_PER_PAL] = {
     {0x0000, 0x0421, 0x04CA, 0x152F, 0x2173, 0x1218, 0x1EDF, 0x20A4, 0x03E0,
      0x3BF6, 0x0623, 0x0000, 0x45A7, 0x5A4F, 0x5F37, 0x6F99},
     {0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
-     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000}};
+     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000},
+#ifdef FIX_UB
+    // Flamberge, Zwei hander and Obsidian sword use the colors of the two
+    // palettes below, which are loaded only because they come right after
+    {0x0000, 0x0421, 0x04CA, 0x152F, 0x2173, 0x1218, 0x1EDF, 0x20A4, 0x03E0,
+     0x3BF6, 0x0623, 0x0000, 0x01DB, 0x0131, 0x00CB, 0x4215},
+    {0x0000, 0x821F, 0x81FD, 0x81DB, 0x81B9, 0x8197, 0x8175, 0x8153, 0x8131,
+     0x810F, 0x80ED, 0x80CB, 0x80A9, 0x8087, 0x8065, 0x8044},
+    {0x0000, 0x0421, 0x04CA, 0x152F, 0x2173, 0x1218, 0x1EDF, 0x20A4, 0x03E0,
+     0x3BF6, 0x0623, 0x0000, 0x45A7, 0x5A4F, 0x5F37, 0x6F99},
+    {0x0000, 0xFE00, 0xF5E0, 0xEDC0, 0xE5A0, 0xDD80, 0xD560, 0xCD40, 0xC520,
+     0xBD00, 0xB4E0, 0xACC0, 0xA4A0, 0x9C80, 0x9460, 0x9040},
+    {0x0000, 0x0421, 0x04CA, 0x152F, 0x2173, 0x1218, 0x1EDF, 0x20A4, 0x03E0,
+     0x3BF6, 0x0623, 0x0000, 0x08A2, 0x0882, 0x0862, 0x0842},
+    {0x0000, 0x83E0, 0x83A0, 0x8360, 0x8320, 0x82E0, 0x82A0, 0x8260, 0x8220,
+     0x81E0, 0x81A0, 0x8160, 0x8120, 0x80E0, 0x80A0, 0x8080},
+#endif
+};
 static u16 D_169000_8017A990[N_ARRAY_PAL][COLORS_PER_PAL] = {
     {0x0000, 0x0421, 0x04CA, 0x152F, 0x2173, 0x1218, 0x1EDF, 0x20A4, 0x03E0,
      0x3BF6, 0x0623, 0x0000, 0x01DB, 0x0131, 0x00CB, 0x4215},
@@ -167,15 +184,11 @@ static WeaponAnimation D_169000_8017AD18[] = {
     {D_169000_8017ACBC, hitboxes, 0, SFX_WEAPON_SWISH_C, 0xD6, 4},
     {D_169000_8017ACA0, hitboxes, 0, SFX_WEAPON_SWISH_C, 0xD6, 4},
     {D_169000_8017ACA0, hitboxes, 0, SFX_WEAPON_SWISH_C, 0xD6, 4},
-#if true || HAND_ID == LEFT_HAND
     {D_169000_8017ACA0, hitboxes, 0, SFX_WEAPON_SWISH_C, 0xD6, 4},
-#else
-    {D_169000_8017ACA0, hitboxes, 0, SFX_WEAPON_SWISH_C, 0xA6, 4},
-#endif
 };
 
-static s16 D_169000_8017AD58[] = {
-    0xAC68, 0x8017, 0xABE0, 0x8017, 0x0000, 0x06A2, 0x00D6, 0x0000,
+static WeaponAnimation D_169000_8017AD58[] = {
+    {D_169000_8017AC68, hitboxes, 0, SFX_DEATH_SWISH, 0xD6, 0},
 };
 
 static s16 _r = 0;
@@ -304,6 +317,12 @@ void EntityWeaponAttack(Entity* self) {
     subType = self->params & 0x7FFF;
     subType >>= 8;
     anim = &D_169000_8017ACD8[subType];
+#ifdef FIX_UB
+    // Estoc is number 8, past the four of this table and the four of the next
+    if (subType == 8) {
+        anim = D_169000_8017AD58;
+    }
+#endif
     if (PLAYER.ext.player.anim < anim->frameStart ||
         PLAYER.ext.player.anim >= anim->frameStart + 7 || !g_Player.unk46) {
         DestroyEntity(self);
@@ -332,9 +351,9 @@ void EntityWeaponAttack(Entity* self) {
             self->blendMode = BLEND_TRANSP;
         }
         if (subType != 0) {
-            _r = D_169000_8017AD58[subType * 0x10 - 2];
-            _g = D_169000_8017AD58[subType * 0x10];
-            _b = D_169000_8017AD58[subType * 0x10 + 2];
+            _r = color_table[(subType - 1) * 8];
+            _g = color_table[(subType - 1) * 8 + 1];
+            _b = color_table[(subType - 1) * 8 + 2];
             color_step = 0;
             _a = 0;
         }
@@ -394,9 +413,9 @@ s32 func_ptr_80170004(Entity* self) {
             self->blendMode = BLEND_TRANSP;
         }
         if (subType != 0) {
-            _r = D_169000_8017AD58[subType * 0x10 - 2];
-            _g = D_169000_8017AD58[subType * 0x10];
-            _b = D_169000_8017AD58[subType * 0x10 + 2];
+            _r = color_table[(subType - 1) * 8];
+            _g = color_table[(subType - 1) * 8 + 1];
+            _b = color_table[(subType - 1) * 8 + 2];
             color_step = 0;
             _a = 0;
         }

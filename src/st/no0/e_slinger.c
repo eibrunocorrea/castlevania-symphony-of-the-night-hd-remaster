@@ -42,7 +42,13 @@ static u8 attack_timer_cycles[2][4] = {
     {0xF0, 0xC0, 0xA0, 0x80},
 };
 
-static s16 sensors_ground[][2] = {{0, 19}, {8, 0}};
+static s16 sensors_ground[][2] = {
+    {0, 19}, {8, 0},
+#ifdef FIX_UB
+    // UnkCollisionFunc3 takes four and goes on into sensors_move
+    {-12, 16}, {0, -16},
+#endif
+};
 static s16 sensors_move[][2] = {{-12, 16}, {0, -16}, {0, -16}};
 
 void SlingerAttackCheck(Entity* self) {

@@ -437,6 +437,12 @@ void HandlePlay(void) {
                 g_CastleFlags[SHAFT_ORB_DEFEATED] = 1;
                 g_CastleFlags[INVERTED_CASTLE_UNLOCKED] = 1;
             }
+#ifdef USE_PLAYER_MARIA
+            // she does not meet herself, and the way down is open as on PSP
+            if (g_PlayableCharacter == PLAYER_MARIA) {
+                g_CastleFlags[MET_MARIA_IN_CEN] = 1;
+            }
+#endif
 
             for (i = 0, ptr = (u8*)&g_MenuNavigation;
                  i < sizeof(MenuNavigation); i++) {
@@ -461,7 +467,7 @@ void HandlePlay(void) {
                 g_Settings.isSoundMono = true;
                 ApplySoundMode();
             }
-#elif VERSION == VER_JP12
+#elif VERSION == VER_JP12 || defined(PLATFORM_PSYZ)
             // BUGFIX: don't reset sound settings to mono
 #else
             g_Settings.isSoundMono = true;
@@ -781,7 +787,7 @@ void func_800E5498(void) {
 
     setSemiTrans(poly, true);
     setShadeTex(poly, false);
-    SetPrimRect((Primitive*)poly, 0, 0, 256, 256);
+    SetPrimRect((Primitive*)poly, 0 - WIDE_MORE, 0, 256 + WIDE_MORE * 2, 256);
     setUV4(poly, 16, 16, 24, 16, 16, 24, 24, 24);
     func_801072BC(poly);
     poly->tpage = 0x5A;

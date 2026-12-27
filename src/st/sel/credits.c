@@ -21,14 +21,27 @@ static u16 D_801BB0F8[0x30][0x30];
 #endif
 
 u8 func_801B76F0(u8* msg) {
-    // aliases g_Dialogue.prim[1]; TODO must split like src/st/st0/3101C_psx.c
+    // On PS1, primIndex[-5] is prim[1]: five 4-byte pointers sit 20 bytes
+    // above primIndex. EntityCutsceneCredits reads that slot back with
+    // (s32)g_Dialogue.prim[1]. On 64-bit the alias lands inside prim[3].
+#ifdef FIX_UB
+    s32 primHead;
+#define PRIM_HEAD primHead
+#else
     const int PRIM = -LEN(g_Dialogue.prim);
+#define PRIM_HEAD g_Dialogue.primIndex[PRIM]
+#endif
     Primitive* prim;
     s16 i;
     s16 temp_v0;
 
+#ifdef FIX_UB
+    primHead = g_api.AllocPrimitives(PRIM_SPRT, 0x20);
+    g_Dialogue.prim[1] = (Primitive*)(intptr_t)primHead;
+#else
     g_Dialogue.primIndex[PRIM] = g_api.AllocPrimitives(PRIM_SPRT, 0x20);
-    if (g_Dialogue.primIndex[PRIM] != -1) {
+#endif
+    if (PRIM_HEAD != -1) {
         g_Dialogue.scriptCur = msg;
         g_Dialogue.startY = g_Dialogue.nextCharX = 0x200;
 #if VERSION >= VER_JP12
@@ -41,8 +54,8 @@ u8 func_801B76F0(u8* msg) {
         g_Dialogue.portraitAnimTimer = 0;
         g_Dialogue.unk12 = 0;
         g_Dialogue.clutIndex = 0;
-        g_Dialogue.prim[0] = &g_PrimBuf[g_Dialogue.primIndex[PRIM]];
-        prim = &g_PrimBuf[g_Dialogue.primIndex[PRIM]];
+        g_Dialogue.prim[0] = &g_PrimBuf[PRIM_HEAD];
+        prim = &g_PrimBuf[PRIM_HEAD];
         for (i = 0; i < 0x20; i++) {
             temp_v0 = i & 1;
             if (temp_v0) {
@@ -67,7 +80,11 @@ u8 func_801B76F0(u8* msg) {
 
         return 1;
     }
+#ifdef FIX_UB
+    g_Dialogue.prim[1] = NULL;
+#else
     g_Dialogue.primIndex[PRIM] = 0;
+#endif
     return 0;
 }
 
@@ -116,7 +133,26 @@ u16* func_801B78BC(char ch) {
         }
     }
 #else
-    jCh = 'A';
+    // The literals above are Shift-JIS on hardware, but UTF-8 here
+    static const struct {
+        char ch;
+        u16 jCh;
+    } symbols[] = {
+        {',', 0x8143}, {'/', 0x815E}, {'.', 0x8144},
+        {'-', 0x817C}, {'(', 0x8169}, {')', 0x816A},
+        {'\'', 0x8166}, {'&', 0x8195}, {'"', 0x8168},
+    };
+    s32 i;
+
+    if (ch == ' ') {
+        return NULL;
+    }
+    jCh = ch >= 'a' ? 0x8281 - 'a' + ch : 0x8260 - 'A' + ch;
+    for (i = 0; i < LEN(symbols); i++) {
+        if (ch == symbols[i].ch) {
+            jCh = symbols[i].jCh;
+        }
+    }
 #endif
 
     return g_api.func_80106A28(jCh, 0);

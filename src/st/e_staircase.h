@@ -47,6 +47,11 @@ void EntityStaircase(Entity* self) {
         }
         prim = self->ext.prim;
         prim->y1 = 112 - offsetY;
+#ifdef PLATFORM_PSYZ
+        // the stairs go on past the right edge of the PS1 picture
+        prim->x1 = prim->x2 = prim->x3 = 256 + WIDE_MORE;
+        prim->y1 -= (232 - prim->y1) * WIDE_MORE / (256 - 104);
+#endif
         break;
     }
 }

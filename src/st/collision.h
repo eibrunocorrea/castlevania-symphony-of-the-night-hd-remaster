@@ -401,7 +401,12 @@ void HitDetection(void) {
                 CreateEntityFromEntity(E_SOUL_STEAL_ORB, entity, otherEntity);
             }
         }
-        miscVar1 = g_testCollEnemyLookup[entityHit->enemyId];
+#ifdef PLATFORM_PSYZ
+        // enemies that only the Saturn has come after the end of the table
+        miscVar1 = 0;
+        if (entityHit->enemyId < LEN(g_testCollEnemyLookup))
+#endif
+            miscVar1 = g_testCollEnemyLookup[entityHit->enemyId];
         if (miscVar1) {
             miscVar1--;
             miscVar3 = 1 << (miscVar1 & 7);
@@ -505,7 +510,7 @@ void HitDetection(void) {
                 miscVar1 &= 0x3FFF;
                 if (entityHit->flags & FLAG_UNK_10) {
                     // Different on PSP vs PSX
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)
                     if (g_PlayableCharacter == PLAYER_RICHTER) {
 #else
                     if (g_PlayableCharacter != PLAYER_ALUCARD) {
@@ -622,8 +627,12 @@ void HitDetection(void) {
                                 !g_GameClearFlag) {
                                 miscVar3 = ITEMDROP_TURQUOISE;
                             } else {
-                                miscVar1 =
-                                    g_testCollEnemyLookup[entityHit->enemyId];
+#ifdef PLATFORM_PSYZ
+                                if (entityHit->enemyId <
+                                    LEN(g_testCollEnemyLookup))
+#endif
+                                    miscVar1 = g_testCollEnemyLookup
+                                        [entityHit->enemyId];
                             }
                         } else if (miscVar3 & 0x20) {
                             miscVar3 = enemyDef->uncommonItemId;

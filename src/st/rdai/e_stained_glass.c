@@ -141,7 +141,7 @@ Primitive* StainedGlassRecurse(
         UV(tempPrim->u2) = uvValues[index2];
         UV(tempPrim->u3) = uvValues[index3];
 
-        if ((tempPrim->x1 >= 0) && (tempPrim->x0 <= 256)) {
+        if ((tempPrim->x1 >= -WIDE_MORE) && (tempPrim->x0 <= 256 + WIDE_MORE)) {
             if (iterations == 1) {
                 dstPrimNext = dstPrim->next;
                 *dstPrim = *tempPrim;
@@ -183,7 +183,7 @@ void EntityStainedGlass(Entity* self) {
     switch (self->step) {
     case 0: // init
         InitializeEntity(g_EInitInteractable);
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 60);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(64, 60));
         if (primIndex != -1) {
             self->flags |= FLAG_HAS_PRIMS;
             self->primIndex = primIndex;

@@ -18,6 +18,9 @@ static AnimParam animParams[] = {
 static s16 fogMovement[] = {4, 5, 6, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2};
 STATIC_PAD_DATA(1);
 
+// the wide screen needs one more column of clouds, on the left
+#define CLOUDS_MORE IF_WIDE(13, 0)
+
 // bss
 static s16 D_us_801D6328[6];
 static s16 D_us_801D6334[6];
@@ -66,14 +69,15 @@ void EntityFog(Entity* self) {
         for (i = 0; i < LEN(D_us_801D6340); i++) {
             D_us_801D6340[i] = (i << 0xC) / 7;
         }
-        self->primIndex = g_api.AllocPrimitives(PRIM_GT4, aP->count);
+        self->primIndex =
+            g_api.AllocPrimitives(PRIM_GT4, aP->count + CLOUDS_MORE);
         if (self->primIndex == -1) {
             DestroyEntity(self);
             return;
         }
         self->flags |= FLAG_HAS_PRIMS;
         prim = &g_PrimBuf[self->primIndex];
-        for (i = 0, j = 0; i < aP->count; i++) {
+        for (i = 0, j = 0; i < aP->count + CLOUDS_MORE; i++) {
             switch (i) {
             case 0:
                 if (weatherMode == WEATHER_CLEAR) {
@@ -177,6 +181,19 @@ void EntityFog(Entity* self) {
             prim = prim->next;
         }
     }
+#ifdef PLATFORM_PSYZ
+    if (g_WideMargin) {
+        // the horizon goes on past the edges of the PS1 picture
+        prim = &g_PrimBuf[self->primIndex];
+        prim->x0 = prim->x2 = -WIDE_MORE;
+        prim->x1 = prim->x3 = 0xFF + WIDE_MORE;
+        prim = prim->next->next;
+        prim->drawMode |= DRAW_WIDE_LEFT | DRAW_WIDE_RIGHT;
+        prim = prim->next;
+        prim->x1 = prim->x3 = 0x100;
+        prim->drawMode |= DRAW_WIDE_LEFT | DRAW_WIDE_RIGHT;
+    }
+#endif
     g_api.UpdateAnim(NULL, NULL);
 
     prim = &g_PrimBuf[self->primIndex];
@@ -197,13 +214,18 @@ void EntityFog(Entity* self) {
             x0 *= fogMovement[i];
             D_us_801D635C[i] = x0 >> 3;
         }
-        for (i = 0; i < 0x27; i++) {
+        for (i = 0; i < 0x27 + CLOUDS_MORE; i++) {
             if (i < 13) {
                 xOffset = -0x10;
             } else if (i < 0x1A) {
                 xOffset = 0x6F;
             } else {
                 xOffset = 0xEE;
+#ifdef PLATFORM_PSYZ
+                if (i >= 0x27) {
+                    xOffset = -0x10 - 0x7F;
+                }
+#endif
             }
             prim->u0 = prim->u2 = 0x80;
             prim->u1 = prim->u3 = 0xFF;
@@ -228,6 +250,17 @@ void EntityFog(Entity* self) {
 }
 
 #define PrimLine(x) ((PrimLineG2*)(x))
+
+// columns of the fog pattern
+#ifdef PLATFORM_PSYZ
+#define FOG_COLUMNS IF_WIDE(5, 4)
+#define FOG_X(i) ((i) % FOG_COLUMNS)
+#define FOG_Y(i) ((i) / FOG_COLUMNS)
+#else
+#define FOG_COLUMNS 4
+#define FOG_X(i) ((i) & 3)
+#define FOG_Y(i) ((i) >> 2)
+#endif
 
 void EntityRain(Entity* self) {
     s32 blink;
@@ -299,7 +332,8 @@ void EntityRain(Entity* self) {
                 }
             }
             if (weatherMode == WEATHER_FOG) {
-                self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x24);
+                self->primIndex =
+                    g_api.AllocPrimitives(PRIM_GT4, 9 * FOG_COLUMNS);
                 if (self->primIndex == -1) {
                     DestroyEntity(self);
                     return;
@@ -310,8 +344,8 @@ void EntityRain(Entity* self) {
                 D_us_801D6334[1] = D_us_801D6328[3] = ROT(360 * 0.4);
                 D_us_801D6334[2] = D_us_801D6328[4] = ROT(360 * 0.2);
                 i = 0;
-                posX = -(g_Tilemap.scrollX.i.hi * 5) / 4;
-                while (posX < -0x90) {
+                posX = -(g_Tilemap.scrollX.i.hi * 5) / 4 - IF_WIDE(0x120, 0);
+                while (posX < -0x90 - IF_WIDE(0x90, 0)) {
                     posX += 0x90;
                 }
 
@@ -323,20 +357,20 @@ void EntityRain(Entity* self) {
                 prim = &g_PrimBuf[self->primIndex];
 
                 while (prim != NULL) {
-                    x0 = (rsin(D_us_801D6328[((i >> 2) + 0) % 5]) >> 9) - 8 +
+                    x0 = (rsin(D_us_801D6328[(FOG_Y(i) + 0) % 5]) >> 9) - 8 +
                          posX;
-                    x1 = (rsin(D_us_801D6328[((i >> 2) + 1) % 5]) >> 9) - 8 +
+                    x1 = (rsin(D_us_801D6328[(FOG_Y(i) + 1) % 5]) >> 9) - 8 +
                          posX;
-                    y0 = (rcos(D_us_801D6334[((i >> 2) + 0) % 5]) >> 10) - 8 +
+                    y0 = (rcos(D_us_801D6334[(FOG_Y(i) + 0) % 5]) >> 10) - 8 +
                          posY;
-                    y1 = (rcos(D_us_801D6334[((i >> 2) + 1) % 5]) >> 10) - 8 +
+                    y1 = (rcos(D_us_801D6334[(FOG_Y(i) + 1) % 5]) >> 10) - 8 +
                          posY;
-                    prim->x0 = ((i & 3) * 0x90) + x0;
-                    prim->x2 = ((i & 3) * 0x90) + x1;
+                    prim->x0 = (FOG_X(i) * 0x90) + x0;
+                    prim->x2 = (FOG_X(i) * 0x90) + x1;
                     prim->x1 = prim->x0 + 0x90;
                     prim->x3 = prim->x2 + 0x90;
-                    prim->y1 = prim->y0 = ((i >> 2) * 0x42) + y0;
-                    prim->y3 = prim->y2 = ((i >> 2) * 0x42 + 0x42) + y1;
+                    prim->y1 = prim->y0 = (FOG_Y(i) * 0x42) + y0;
+                    prim->y3 = prim->y2 = (FOG_Y(i) * 0x42 + 0x42) + y1;
                     prim->u0 = prim->u2 = 0x7E;
                     prim->v0 = prim->v1 = 0x78;
                     prim->u1 = prim->u3 = 2;
@@ -388,6 +422,10 @@ void EntityRain(Entity* self) {
                         PrimLine(prim)->xLength + PrimLine(prim)->x0;
                     PrimLine(prim)->preciseY.i.hi = PrimLine(prim)->y1 =
                         PrimLine(prim)->yLength + PrimLine(prim)->y0;
+#ifdef PLATFORM_PSYZ
+                    PrimLine(prim)->drawMode |=
+                        DRAW_WIDE_LEFT | DRAW_WIDE_RIGHT;
+#endif
                 }
                 i++;
                 prim = (Primitive*)PrimLine(prim)->next;
@@ -401,8 +439,8 @@ void EntityRain(Entity* self) {
                 D_us_801D6328[i] += 16;
                 D_us_801D6334[i] += 16;
             }
-            posX = -(g_Tilemap.scrollX.i.hi * 5) / 4;
-            while (posX < -0x90) {
+            posX = -(g_Tilemap.scrollX.i.hi * 5) / 4 - IF_WIDE(0x120, 0);
+            while (posX < -0x90 - IF_WIDE(0x90, 0)) {
                 posX += 0x90;
             }
             posY = -(g_Tilemap.scrollY.i.hi * 5) / 4;
@@ -412,18 +450,18 @@ void EntityRain(Entity* self) {
             i = 0;
             prim = &g_PrimBuf[self->primIndex];
             while (prim != NULL) {
-                angle = ((i >> 2) + 0) % 5;
+                angle = (FOG_Y(i) + 0) % 5;
                 x0 = (rsin(D_us_801D6328[angle]) >> 9) - 8 + posX;
                 y0 = (rcos(D_us_801D6334[angle]) >> 10) - 8 + posY;
-                angle = ((i >> 2) + 1) % 5;
+                angle = (FOG_Y(i) + 1) % 5;
                 x1 = (rsin(D_us_801D6328[angle]) >> 9) - 8 + posX;
                 y1 = (rcos(D_us_801D6334[angle]) >> 10) - 8 + posY;
-                prim->x0 = ((i & 3) * 0x90) + x0;
-                prim->x2 = ((i & 3) * 0x90) + x1;
+                prim->x0 = (FOG_X(i) * 0x90) + x0;
+                prim->x2 = (FOG_X(i) * 0x90) + x1;
                 prim->x1 = prim->x0 + 0x90;
                 prim->x3 = prim->x2 + 0x90;
-                prim->y1 = prim->y0 = ((i >> 2) * 0x42) + y0;
-                prim->y3 = prim->y2 = ((i >> 2) * 0x42 + 0x42) + y1;
+                prim->y1 = prim->y0 = (FOG_Y(i) * 0x42) + y0;
+                prim->y3 = prim->y2 = (FOG_Y(i) * 0x42 + 0x42) + y1;
                 i++;
                 prim = prim->next;
             }

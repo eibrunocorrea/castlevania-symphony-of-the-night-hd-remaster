@@ -1099,6 +1099,10 @@ void EntityOwlKnightSword(Entity* self) {
     self->posY.i.hi = parent->posY.i.hi;
     hitboxPtr = D_us_80181E64;
     index = parent->animCurFrame - 0xF;
+#ifdef FIX_UB
+    // the same as in the knight, who has no pose while he fades away
+    index = CLAMP_MIN(index, 0);
+#endif
     index = D_us_80181E94[index] - 4;
     if (index < 0) {
         index = 0;

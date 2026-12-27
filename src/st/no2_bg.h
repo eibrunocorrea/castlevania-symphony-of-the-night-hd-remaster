@@ -14,10 +14,10 @@ void func_us_801B3D8C(Entity* self) {
     s32 i;
 
     if (self->params) {
-        offsetX = 0;
+        offsetX = IF_WIDE(-0x80, 0);
         offsetY = -0x40;
     } else {
-        offsetX = 0;
+        offsetX = IF_WIDE(-0x80, 0);
         offsetY = 0x58;
     }
     if (!self->step) {

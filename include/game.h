@@ -90,6 +90,11 @@ typedef enum {
     DRAW_UNK_800 = 0x800,   // unknown
     DRAW_UNK_1000 = 0x1000, // unknown
     DRAW_ABSPOS = 0x2000,   // use absolute coordinates with DRAW_MENU
+#ifdef PLATFORM_PSYZ
+    // draw it again 256 columns away, for what the wide screen adds
+    DRAW_WIDE_LEFT = 0x4000,
+    DRAW_WIDE_RIGHT = 0x8000,
+#endif
 } DrawMode;
 
 typedef enum {
@@ -143,6 +148,7 @@ typedef enum {
 #define MAX_POLY_GT3_COUNT 0x30
 #define MAX_LINE_G2_COUNT 0x100
 #define MAXSPRT16 0x280
+#define MAXSPRT16_WIDE 0x500 // for src/pc/wide.c
 #define MAX_TILE_COUNT 0x100
 #define MAX_SPRT_COUNT 0x200
 
@@ -968,9 +974,13 @@ typedef struct GpuBuffer { // also called 'DB' in the PSY-Q samples
     /* 0x0D874 */ POLY_G4 polyG4[MAX_POLY_G4_COUNT];    // untextured quads
     /* 0x0FC74 */ POLY_GT3 polyGT3[MAX_POLY_GT3_COUNT]; // textured triangles
     /* 0x103F4 */ LINE_G2 lineG2[MAX_LINE_G2_COUNT];    // lines
-    /* 0x117F4 */ SPRT_16 sprite16[MAXSPRT16];          // tile map sprites
-    /* 0x13FF4 */ TILE tiles[MAX_TILE_COUNT];           // squared sprites
-    /* 0x14FF4 */ SPRT sprite[MAX_SPRT_COUNT];          // dynamic-size sprites
+#ifdef PLATFORM_PSYZ
+    SPRT_16 sprite16[MAXSPRT16_WIDE];
+#else
+    /* 0x117F4 */ SPRT_16 sprite16[MAXSPRT16]; // tile map sprites
+#endif
+    /* 0x13FF4 */ TILE tiles[MAX_TILE_COUNT];  // squared sprites
+    /* 0x14FF4 */ SPRT sprite[MAX_SPRT_COUNT]; // dynamic-size sprites
 #ifdef VERSION_SD
     /* 0x177F4*/ s8 unk177F4[0x800];
 #endif
@@ -2169,6 +2179,30 @@ extern s32 D_8003C100;
 extern u16 g_ClutIds[]; // array of palette VRAM offsets
 #ifdef PLATFORM_PSYZ
 extern bool (*g_PcStageLayerRenderer)(void);
+// see src/pc/wide.c
+extern s32 g_WideMargin; // columns added to each side, 0 when it is off
+extern s32 g_WideShift;  // how much the room is moved to the right
+#define WIDE_MORE (g_WideMargin * 2) // the most that may show past an edge
+// for what an entity does differently on a wide screen: it is remembered, to
+// make its primitives again when the width changes
+#define IF_WIDE(wide, normal) (Wide_Margin() ? (wide) : (normal))
+// the same, for what copes with the width changing later: nothing is made again
+#define IF_WIDE_KEEP(wide, normal) (g_WideMargin ? (wide) : (normal))
+#define WIDE_SHIFT g_WideShift
+s32 Wide_Margin(void);
+void Wide_ForgetEntity(const Entity* e);
+void Wide_NewFrame(void);
+void Wide_BeginRender(void);
+void Wide_EndRender(void);
+void Wide_BeginDraw(void);
+void Wide_RenderTilemap(void);
+Primitive* Wide_AdjustPrim(Primitive* prim, s32* tileWidth);
+Primitive* Wide_RepeatPrim(const Primitive* prim);
+#else
+#define WIDE_MORE 0
+#define IF_WIDE(wide, normal) (normal)
+#define IF_WIDE_KEEP(wide, normal) (normal)
+#define WIDE_SHIFT 0
 #endif
 extern s32 g_CutsceneHasControl;
 extern FgLayer D_8003C708;

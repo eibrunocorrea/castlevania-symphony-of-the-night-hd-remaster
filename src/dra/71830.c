@@ -2,6 +2,9 @@
 #include "dra.h"
 #include "dra_bss.h"
 #include "sfx.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/spriteart.h"
+#endif
 
 // Forward declaration. EntityAlucard needs to not know these args are s16.
 // But 80113D7C (in this file, but before PlayerStepKill) needs to know
@@ -1198,7 +1201,7 @@ void func_80113F7C(void) {
     s16 playerHitboxOffX;
     s16 posX;
 
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(FIX_UB)
     if (other == NULL) {
         return;
     }
@@ -1946,6 +1949,9 @@ void PlayerStepKill(DamageParam* damage, s16 arg_PlayerStep, s16 arg2) {
             D_80137FE4 &= 0xFF;
         }
         LoadImage(&D_800AE130, (u_long*)data);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_BODY, data);
+#endif
         if (--D_80137FE8 == 0) {
             PLAYER.velocityY = 0;
             plDraw->enableColorBlend = 0;

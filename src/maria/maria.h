@@ -110,3 +110,13 @@ void MarPlaySfx(s32 sfx);
 #define MARIA_PLAY_SFX(sfx) PlaySfx(sfx)
 #define MARIA_API_PLAY_SFX(sfx) g_api.PlaySfx(sfx)
 #endif
+
+#ifdef FIX_UB
+// see the prototypes at the end of dra.h
+void MarSetStep(s16 step);
+void PlaySfx(s16 sfxId);
+void MarSetInvincibilityFrames(s32 kind, s16 invincibilityFrames);
+void MarStepHit(
+    s32 damageEffect, u32 damageKind, s16 prevStep, s32 prevStepS);
+s32 func_pspeu_092BFEB0(Entity* parent);
+#endif

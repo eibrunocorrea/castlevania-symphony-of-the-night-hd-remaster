@@ -2828,7 +2828,8 @@ void func_us_801B420C(Primitive* prim, Entity* arg1) {
             prim = prim->next;
             prim->drawMode = DRAW_HIDE;
             prim = prim->next;
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(PLATFORM_PSYZ)
+            // BUGFIX: the US shop shows the wrong ATT and DEF when selling
             ptr++;
 #endif
         }

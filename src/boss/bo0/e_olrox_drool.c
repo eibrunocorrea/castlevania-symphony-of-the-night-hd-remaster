@@ -102,7 +102,11 @@ void EntityRealOlroxDrool(Entity* self) {
 }
 
 Primitive* FindFirstUnkPrim(Primitive* prim);
+#ifdef FIX_UB
+Primitive* FindFirstUnkPrim2(Primitive* prim, u8 index);
+#else
 Primitive* FindFirstUnkPrim2(Primitive* prim, int);
+#endif
 
 void func_us_801BA4AC(Entity* self) {
     Primitive* prim;
@@ -204,6 +208,9 @@ void func_us_801BA724(Entity* self) UNUSED {
 
         // n.b.! if this doesn't enter with `self->step == 0`
         // `prim` will be uninitialized.
+#ifdef FIX_UB
+        prim = self->ext.olroxDrool.prim;
+#endif
         prim->tpage = tpage;
         prim->u1 = prim->u3 = 0xFF;
         prim->u0 = prim->u2 = 0;

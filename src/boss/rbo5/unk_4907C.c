@@ -612,6 +612,12 @@ void func_us_801C9D58(Entity* self) {
     self->posX.i.hi = DOPPLEGANGER.posX.i.hi;
 }
 
+#ifdef FIX_UB
+#include "../../smoke_puff_data.h"
+#define D_us_80181804 smokePuffData.offsetX
+#define D_us_80181810 smokePuffData.velocityY
+#define D_us_80181828 smokePuffData.scale
+#else
 static s16 D_us_80181804[] = {
     0, -4, -8, -12, -16, -20,
 };
@@ -621,6 +627,7 @@ static s32 D_us_80181810[] = {
 static s16 D_us_80181828[] = {
     0x30, 0x40, 0x50, 0x60, 0x70, 0x80,
 };
+#endif
 static AnimationFrame D_800AD57C[] = {
     POSE(1, 1, 0),  POSE(1, 2, 0),  POSE(1, 3, 0),  POSE(1, 4, 0),
     POSE(1, 5, 0),  POSE(1, 6, 0),  POSE(1, 7, 0),  POSE(1, 8, 0),

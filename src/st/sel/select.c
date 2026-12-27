@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "sel.h"
+#ifdef PLATFORM_PSYZ
+#include "../../pc/screenart.h"
+#endif
+
+s32 func_801B3A94(const char* name);
 
 extern u8* ending_sprites[];
 extern char g_AsciiSet[];
@@ -611,6 +616,11 @@ void func_801ACFBC(s32 port, s32 slot, s32 textId) {
     }
 #else
     func_801B25D4("　", textId + 1);
+#ifdef USE_PLAYER_MARIA
+    if (g_SaveSummary[port].character[slot] == PLAYER_MARIA) {
+        func_801B2608("Maria", textId + 2);
+    } else
+#endif
     if (g_SaveSummary[port].character[slot]) {
         func_801B2608("Richter", textId + 2);
     } else if (g_SaveSummary[port].kind[slot] & SAVE_FLAG_CLEAR) {
@@ -629,6 +639,12 @@ void PrintFileSelectPlaceName(s32 port, s32 slot, s32 y) {
     volatile u32 pad; // !FAKE:
 
     s32 stage = g_SaveSummary[port].stage[slot];
+#ifdef PLATFORM_PSYZ
+    if (ScreenArt_AddPlace(
+            stage_names[stage].line1, stage_names[stage].line2, 0xA0, y)) {
+        return;
+    }
+#endif
     DrawString8x8(stage_names[stage].line1, 0xA0, y, 1);
     DrawString8x8(stage_names[stage].line2, 0xA0, y + 8, 1);
 #endif
@@ -806,6 +822,9 @@ void func_801AD590(void) {
 }
 
 static char* D_80180468 = "richter ";
+#ifdef USE_PLAYER_MARIA
+static char* D_psp_092840B0 = "maria   ";
+#endif
 
 void func_801AD66C(void) {
     s32 i;
@@ -847,6 +866,21 @@ void func_801AD66C(void) {
     } else {
         g_PlayableCharacter = PLAYER_ALUCARD;
     }
+
+#ifdef USE_PLAYER_MARIA
+    // taken from the PSP version, same condition as Richter
+    if (g_PlayableCharacter == PLAYER_ALUCARD) {
+        strPtr = D_psp_092840B0;
+        for (i = 0; i < 8; i++) {
+            if (g_Status.saveName[i] != *strPtr++) {
+                break;
+            }
+        }
+        if (i == 8 && g_GameClearFlag != SAVE_FLAG_NORMAL) {
+            g_PlayableCharacter = PLAYER_MARIA;
+        }
+    }
+#endif
 }
 
 void func_801AD78C(void) {
@@ -1584,8 +1618,17 @@ void Update(void) {
                 func_801B2608("Input ””RICHTER”” to play", 4);
                 func_801B2608("as Richter Belmont．", 5);
 #endif
+#ifndef USE_PLAYER_MARIA
+                D_801BAF0C = 0;
+#endif
+            }
+#ifdef USE_PLAYER_MARIA
+            if (D_801BAF0C == 0x400) {
+                func_801B2608("Input ””MARIA”” to play", 4);
+                func_801B2608("as Maria Renard．", 5);
                 D_801BAF0C = 0;
             }
+#endif
             if ((g_pads[0].tapped & PAD_START) && D_801BAF14) {
                 g_api.PlaySfx(SFX_UI_CONFIRM);
 #if REGION == REGION_JP
@@ -1966,7 +2009,7 @@ void Update(void) {
         func_801ADF94(0x82, 1);
         func_801AE6D0();
         D_800978C4 = 0;
-        temp_s1 = func_801B3A94(0);
+        temp_s1 = func_801B3A94(NULL);
         if (temp_s1 != 0) {
             D_800978C4 = 1;
         }
@@ -2502,7 +2545,7 @@ void func_801B17C8(void) {
 
     case 2:
         D_800978C4 = 0;
-        var_s0 = func_801B3A94(1);
+        var_s0 = func_801B3A94((const char*)1);
         if (var_s0 != 0) {
             D_800978C4 = 1;
             g_GameStep++;

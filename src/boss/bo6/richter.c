@@ -1,6 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "bo6.h"
 
+// unused
+u8 D_us_801CE7C8[0xC00];
+s32 D_us_801CF3C8; // Richter Think Step
+s32 D_us_801CF3CC; // Richter Think Step_s
+s32 D_us_801CF3D0;
+STATIC_PAD_BSS(4);
+s32 D_us_801CF3D8;
+STATIC_PAD_BSS(4);
+s32 D_us_801CF3E0;
+s32 D_us_801CF3E4;
+
+s32 D_us_80181210[] = {
+    0x20,  0x40, 0x8000, 0x2000, 0x4000, 0x1000, 0x800, 0x200,
+    0x100, 0x20, 0x20,   0x20,   0x20,   0x20,   0x20,  0x20,
+};
+u16 D_us_80181250[] = {
+    0x822F, 0x822F, 0x8220, 0x822F, 0x822F, 0x8220, 0x822F, 0x822F,
+    0x8220, 0x822F, 0x822E, 0x822F, 0x822E, 0x822F, 0x8220,
+};
+u16 D_us_80181270[] = {0x8220, 0x822B, 0x822C, 0x822D};
+s32 D_us_80181278 = 0;
+
 extern AnimationFrame D_us_80182008[];
 extern s32 D_us_801D11C8[];
 extern s32 D_us_801D1248[];
@@ -123,9 +145,6 @@ void CheckHighJumpInput(void) {
     }
 }
 
-extern s32 D_us_80181210[];
-extern u16 D_us_80181250[];
-extern u16 D_us_80181270[];
 extern AnimationFrame* D_us_80181F14[];
 extern AnimationFrame D_us_801820BC[];
 extern AnimationFrame D_us_801821E0[];
@@ -500,8 +519,6 @@ void RicMain(void) {
 #endif
 }
 
-extern s32 D_us_801CF3C8; // Richter Think Step
-extern s32 D_us_801CF3CC; // Richter Think Step_s
 void func_us_801B5A14(s32 step) {
     D_us_801CF3C8 = step;
     D_us_801CF3CC = 0;
@@ -510,17 +527,9 @@ void func_us_801B5A14(s32 step) {
 typedef enum { THINK_STEP_INIT } ThinkStep;
 
 // RIC base = 0x800762D8
-extern s32 D_us_80181278;
-extern s32 D_us_801CF3C8; // Richter Think Step
-extern s32 D_us_801CF3CC; // Richter Think Step_s
-extern s32 D_us_801CF3D0;
-extern s32 D_us_801CF3D8;
-extern s32 D_us_801CF3E0;
-extern s32 D_us_801CF3E4;
 extern s32 g_CutsceneFlags;
 
 extern s32 D_us_801D169C; // padSim + 0xB0
-static void func_us_801B5A14(s32 step);
 
 // not matching on PSP
 void RichterThinking(void) {
@@ -1062,8 +1071,6 @@ void func_us_801B6998(void) {
 }
 
 extern EInit D_us_80180400; //
-extern s32 D_us_801CF3E0;
-extern s32 D_us_801CF3E4;
 
 void EntityRichter(Entity* self) {
     Entity* entity;
@@ -1091,181 +1098,3 @@ void EntityRichter(Entity* self) {
     }
     g_Ric.unk6C = g_Ric.unk6A;
 }
-
-// possible file split - pl_setstep
-
-INCLUDE_ASM("boss/bo6/nonmatchings/richter", RicStepStand);
-
-void RicStepWalk(void) {
-    if (RicCheckInput(CHECK_FALL | CHECK_FACING | CHECK_JUMP | CHECK_CRASH |
-                      CHECK_ATTACK | CHECK_CROUCH) == 0) {
-        DecelerateX(FIX(0.125));
-        if (RicCheckFacing() == 0) {
-            RicSetStand(0);
-            return;
-        }
-        if (RIC.step_s == 0) {
-            RicSetSpeedX(FIX(1.25));
-        }
-    }
-}
-
-extern AnimationFrame D_us_80181F24[];
-
-void RicStepRun(void) {
-    g_Ric.timers[PL_T_8] = 8;
-    g_Ric.timers[PL_T_CURSE] = 8;
-    if (RicCheckInput(0x305C) == 0) {
-        DecelerateX(FIX(0.125));
-        if (RicCheckFacing() == 0) {
-            RicSetStand(0);
-            if (g_Ric.timers[PL_T_RUN] == 0) {
-                if (!(g_Ric.vram_flag & (TOUCHING_L_WALL | TOUCHING_R_WALL))) {
-                    RicSetAnimation(&D_us_80181F24);
-                    RicCreateEntFactoryFromEntity(g_CurrentEntity, 0, 0);
-                }
-            } else {
-                RIC.velocityX = 0;
-            }
-        } else if (RIC.step_s == 0) {
-            RicSetSpeedX(FIX(2.25));
-        }
-    }
-}
-
-INCLUDE_ASM("boss/bo6/nonmatchings/richter", RicStepJump);
-
-void RicStepFall(void) {
-    if (RicCheckInput(
-            CHECK_GROUND | CHECK_FACING | CHECK_ATTACK | CHECK_GRAVITY_FALL)) {
-        return;
-    }
-    DecelerateX(FIX(1. / 16));
-    if (RIC.step_s == 0) {
-        if (g_Ric.timers[PL_T_5] && g_Ric.padTapped & PAD_CROSS) {
-            func_us_801B9E70();
-            return;
-        }
-        if (RicCheckFacing()) {
-            RicSetSpeedX(FIX(0.75));
-        }
-    }
-}
-
-INCLUDE_ASM("boss/bo6/nonmatchings/richter", RicStepCrouch);
-
-void RicResetPose(void) {
-    RIC.poseTimer = 0;
-    RIC.pose = 0;
-    g_Ric.unk44 = 0;
-    g_Ric.unk46 = 0;
-    RIC.drawFlags &= ~ENTITY_ROTATE;
-}
-
-void func_us_801B77D8(void) {
-    if ((RIC.posX.i.hi - PLAYER.posX.i.hi) <= 0) {
-        RIC.entityRoomIndex = 0;
-    } else {
-        RIC.entityRoomIndex = 1;
-    }
-}
-
-INCLUDE_ASM("boss/bo6/nonmatchings/richter", RicStepHit);
-
-INCLUDE_ASM("boss/bo6/nonmatchings/richter", RicStepDead);
-
-extern AnimationFrame D_us_801820B0[];
-
-void RicStepStandInAir(void) {
-    if (RIC.step_s == 0) {
-        RIC.velocityY += FIX(0.21875);
-        if (RIC.velocityY > 0) {
-            RIC.velocityY = 0;
-            RIC.step_s = 1;
-        }
-    } else if (g_Ric.unk4E != 0) {
-        g_Ric.unk46 = 0;
-        RicSetStep(PL_S_JUMP);
-        RicSetAnimation(D_us_801820B0);
-        g_Ric.unk44 = 0;
-    }
-}
-
-void RicStepEnableFlameWhip(void) {
-    if ((RIC.animCurFrame == 0xB5) && (RIC.poseTimer == 1)) {
-        RicCreateEntFactoryFromEntity(g_CurrentEntity, BP_35, 0);
-        g_api.PlaySfx(SFX_WEAPON_APPEAR);
-    }
-    if (RIC.poseTimer < 0) {
-        RicSetStand(0);
-        g_Ric.unk46 = 0;
-        RicCreateEntFactoryFromEntity(
-            g_CurrentEntity, FACTORY(BP_RIC_BLINK, 0x45), 0);
-        g_Ric.timers[PL_T_POISON] = 0x800;
-    }
-}
-
-void RicStepHydrostorm(void) {
-    if (RIC.poseTimer < 0) {
-        RicSetStand(0);
-        g_Ric.unk46 = 0;
-    }
-}
-
-void RicStepGenericSubwpnCrash(void) {
-    if (g_Ric.unk4E != 0) {
-        RicSetStand(0);
-        g_Ric.unk46 = 0;
-    }
-}
-
-INCLUDE_ASM("boss/bo6/nonmatchings/richter", RicStepThrowDaggers);
-
-INCLUDE_ASM("boss/bo6/nonmatchings/richter", RicStepSlide);
-
-INCLUDE_ASM("boss/bo6/nonmatchings/richter", RicStepSlideKick);
-
-void RicStepBladeDash(void) {
-    DecelerateX(FIX(0.109375));
-    if (RIC.poseTimer < 0) {
-        g_Ric.unk46 = 0;
-        RicSetStand(0);
-    } else if (RIC.pose >= 0x12 && !(g_Ric.vram_flag & TOUCHING_GROUND)) {
-        g_Ric.unk46 = 0;
-        RicSetFall();
-    } else {
-        if (!(g_GameTimer & 3) && (RIC.pose < 0x12) &&
-            (g_Ric.vram_flag & TOUCHING_GROUND)) {
-            RicCreateEntFactoryFromEntity(
-                g_CurrentEntity, FACTORY(BP_SLIDE, 2), 0);
-        }
-        if (RIC.pose == 18 && RIC.poseTimer == 1 &&
-            (g_Ric.vram_flag & TOUCHING_GROUND)) {
-            RicCreateEntFactoryFromEntity(g_CurrentEntity, BP_SKID_SMOKE, 0);
-        }
-    }
-}
-
-void func_us_801B8E80(s32 arg0) {
-    s32 var_s0;
-
-    var_s0 = 3;
-    if (RIC.facingLeft != 0) {
-        var_s0 = -3;
-    }
-    RIC.posY.i.hi -= 0x10;
-    RIC.posX.i.hi = var_s0 + RIC.posX.i.hi;
-    RicCreateEntFactoryFromEntity(g_CurrentEntity, FACTORY(BP_EMBERS, 1), 0);
-    RIC.posY.i.hi += 0x10;
-    RIC.posX.i.hi -= var_s0;
-    if (arg0 & 1) {
-        g_api.ShakeCamera(SHAKE_Y_SMALL2);
-        g_api.PlaySfx(SFX_WALL_DEBRIS_B);
-    }
-    if (arg0 & 2) {
-        RIC.velocityX = 0;
-        RIC.velocityY = 0;
-    }
-}
-
-INCLUDE_ASM("boss/bo6/nonmatchings/richter", RicStepHighJump);

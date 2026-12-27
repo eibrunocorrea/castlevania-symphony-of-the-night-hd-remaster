@@ -111,7 +111,9 @@ void EntitySkullLord(Entity* self) {
 
         if (!self->poseTimer) {
             if (!self->pose) {
+#if VERSION >= VER_BETA_HD
                 PlaySfxPositional(SFX_SKULL_KNOCK_B);
+#endif
                 self->animCurFrame = 1;
                 self->poseTimer = (Random() & 0x7F) | 7;
                 self->pose = 1;
@@ -286,6 +288,10 @@ void EntitySkullLordOutline(Entity* self) {
             break;
 
         case 2:
+#ifdef FIX_UB
+            // left without a value: this is what the PS1 has in the register
+            opacity = 0x3C;
+#endif
             shouldDestroy = false;
             self->opacity -= 1;
             if (!self->opacity) {

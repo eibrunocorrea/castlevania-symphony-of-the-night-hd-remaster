@@ -827,10 +827,17 @@ void func_80160F0C(Entity* self) {
 // Entity ID #2. Created by 6 blueprints:
 // 0, 1, 24, 74, 75, 76.
 // Matches DRA func_8011B5A4
+#ifdef FIX_UB
+#include "../smoke_puff_data.h"
+#define pos_x_80154C50 smokePuffData.offsetX
+#define velocity_x_80154C5C smokePuffData.velocityY
+#define rot_x_80154C74 smokePuffData.scale
+#else
 static s16 pos_x_80154C50[] = {0, -4, -8, -12, -16, -20};
 static s32 velocity_x_80154C5C[] = {
     FIX(-0.1875), FIX(-0.25), -0x6000, FIX(-0.5), FIX(-0.625), FIX(-0.75)};
 static s16 rot_x_80154C74[] = {0x0030, 0x0040, 0x0050, 0x0060, 0x0070, 0x0080};
+#endif
 static AnimationFrame anim_smoke_puff[] = {
     POSE(1, 0x01, 0), POSE(1, 0x02, 0), POSE(1, 0x03, 0), POSE(1, 0x04, 0),
     POSE(1, 0x05, 0), POSE(1, 0x06, 0), POSE(1, 0x07, 0), POSE(1, 0x08, 0),

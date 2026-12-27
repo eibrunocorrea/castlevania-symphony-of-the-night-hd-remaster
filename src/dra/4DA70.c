@@ -3,6 +3,14 @@
 #include "dra.h"
 #include "dra_bss.h"
 #include <scratchpad.h>
+#ifdef PLATFORM_PSYZ
+#include "../pc/scene.h"
+#include "../pc/roomart.h"
+#include "../pc/spriteart.h"
+#include "../pc/effectart.h"
+#include "../pc/dialogart.h"
+#include "../pc/screenart.h"
+#endif
 
 static void DestroyPrimitive(Primitive* prim) {
     s32 i;
@@ -142,6 +150,9 @@ s16 AllocPrimitivesReverse(u8 type, s32 count) {
     }
 #if TARGET == TARGET_PSP
     return 0;
+#elif defined(FIX_UB)
+    // out of primitives, PSX returns what is left in $v0: the last type read
+    return g_PrimBuf[0].type;
 #endif
 }
 
@@ -187,6 +198,7 @@ void RenderPrimitives(void) {
 #endif
 
 #ifdef PLATFORM_PSYZ
+    s32 cameraY;
     RECT _rect;
     RECT* rect = &_rect;
     PrimitivesRenderer _r;
@@ -209,6 +221,10 @@ void RenderPrimitives(void) {
     DRAWENV drawEnv;
     s16 drawOfs;
     DR_ENV* env;
+#ifdef PLATFORM_PSYZ
+    Primitive* gamePrim;
+    s32 wideTile;
+#endif
 
     r->ot = &g_CurrentBuffer->ot[0];
     r->gt4 = &g_CurrentBuffer->polyGT4[g_GpuUsage.gt4];
@@ -233,17 +249,31 @@ void RenderPrimitives(void) {
             r->tile->y0 = 0;
             r->tile->w = DISP_STAGE_W;
             r->tile->h = DISP_STAGE_H;
+#ifdef PLATFORM_PSYZ
+            r->tile->x0 -= WIDE_MORE;
+            r->tile->w += WIDE_MORE * 2;
+#endif
             addPrim(&r->ot[0], r->tile);
             g_GpuUsage.tile++;
             D_8003C0EC[3]--;
         }
     } else {
         unkBool = 0;
+#ifdef PLATFORM_PSYZ
+        cameraY = g_cameraOffsetY;
+#endif
         for (i = 0, prim = &g_PrimBuf[0]; i < MAX_PRIM_COUNT; prim++, i++) {
             primType = prim->type;
             if (!primType) {
                 continue;
             }
+#ifdef PLATFORM_PSYZ
+            Scene_Owner(SCENE_OWNER_PRIM, i);
+            g_cameraOffsetY = cameraY + RoomArt_GetPrimDrop(i);
+            if (RoomArt_HidesPrim(i)) {
+                continue;
+            }
+#endif
             if (prim->drawMode & DRAW_HIDE) {
                 continue;
             }
@@ -277,6 +307,11 @@ void RenderPrimitives(void) {
             } else {
                 dtd = false;
             }
+#ifdef PLATFORM_PSYZ
+            gamePrim = prim;
+            prim = Wide_AdjustPrim(prim, &wideTile);
+        wide_again:
+#endif
             switch (primType) {
             case PRIM_TILE:
             case PRIM_TILE_ALT:
@@ -295,6 +330,18 @@ void RenderPrimitives(void) {
                     }
                     primbuf->tile.w = prim->u0;
                     primbuf->tile.h = prim->v0;
+#ifdef PLATFORM_PSYZ
+                    if (wideTile) {
+                        primbuf->tile.w = wideTile;
+                    } else if (EffectArt_AddTile(
+                                   &r->ot[prim->priority], &primbuf->tile,
+                                   prim->drawMode & DRAW_TRANSP
+                                       ? (prim->drawMode >> 5) & 3
+                                       : -1,
+                                   gamePrim)) {
+                        break;
+                    }
+#endif
                     *r->tile = primbuf->tile;
 #if TARGET == TARGET_PSP
                     if (prim->priority < 0 || prim->priority >= 0x200) {
@@ -349,7 +396,16 @@ void RenderPrimitives(void) {
                         prim->priority = 0x1FF;
                     }
 #endif
+#ifdef PLATFORM_PSYZ
+                    if (!EffectArt_AddLine(
+                            &r->ot[prim->priority], r->g2,
+                            (prim->drawMode & (DRAW_UNK_40 | DRAW_TPAGE2)) >> 5,
+                            prim)) {
+                        addPrim(&r->ot[prim->priority], r->g2);
+                    }
+#else
                     addPrim(&r->ot[prim->priority], r->g2);
+#endif
                     r->g2++;
                     g_GpuUsage.line++;
                     if ((primType & 0x10) == 0 &&
@@ -411,6 +467,10 @@ void RenderPrimitives(void) {
                         prim->priority = 0x1FF;
                     }
 #endif
+#ifdef PLATFORM_PSYZ
+                    DialogArt_AddBox(
+                        &r->ot[prim->priority], r->g4, prim->priority);
+#endif
                     addPrim(&r->ot[prim->priority], r->g4);
                     r->g4++;
                     g_GpuUsage.g4++;
@@ -431,6 +491,14 @@ void RenderPrimitives(void) {
                 }
                 break;
             case PRIM_GT4:
+#ifdef FIX_UB
+                // A Frozen Shade shard may reuse a hidden GT4, and its x lands
+                // in clut. Past the table the PS1 reads whatever is in RAM, at
+                // most of those x a clear palette, so here nothing is drawn
+                if (prim->clut >= 0x400) {
+                    break;
+                }
+#endif
                 setPolyGT4(&primbuf->gt4);
                 if (g_GpuUsage.gt4 < MAX_POLY_GT4_COUNT) {
                     setSemiTrans(&primbuf->gt4, prim->drawMode & DRAW_TRANSP);
@@ -484,7 +552,18 @@ void RenderPrimitives(void) {
                         prim->priority = 0x1FF;
                     }
 #endif
+#ifdef PLATFORM_PSYZ
+                    if (!SpriteArt_AddPiece(
+                            &r->ot[prim->priority], r->gt4, prim->clut) &&
+                        !ScreenArt_AddPoly(
+                            &r->ot[prim->priority], r->gt4, prim->clut) &&
+                        !EffectArt_Add(&r->ot[prim->priority], r->gt4,
+                                       prim->clut, EFFECTART_PRIMITIVE)) {
+                        addPrim(&r->ot[prim->priority], r->gt4);
+                    }
+#else
                     addPrim(&r->ot[prim->priority], r->gt4);
+#endif
                     r->gt4++;
                     g_GpuUsage.gt4++;
                     if (dtd && g_GpuUsage.drawModes < MAX_DRAW_MODES) {
@@ -546,7 +625,14 @@ void RenderPrimitives(void) {
                         prim->priority = 0x1FF;
                     }
 #endif
+#ifdef PLATFORM_PSYZ
+                    if (!EffectArt_AddTriangle(
+                            &r->ot[prim->priority], r->gt3, prim->clut)) {
+                        addPrim(&r->ot[prim->priority], r->gt3);
+                    }
+#else
                     addPrim(&r->ot[prim->priority], r->gt3);
+#endif
                     r->gt3++;
                     g_GpuUsage.gt3++;
                     if (dtd && g_GpuUsage.drawModes < MAX_DRAW_MODES) {
@@ -589,7 +675,21 @@ void RenderPrimitives(void) {
                         prim->priority = 0x1FF;
                     }
 #endif
+#ifdef PLATFORM_PSYZ
+                    if (!ScreenArt_AddSprite(&r->ot[prim->priority], r->sprt,
+                                             prim->tpage, prim->clut) &&
+                        !DialogArt_AddSprite(&r->ot[prim->priority], r->sprt,
+                                             prim->tpage, prim->clut) &&
+                        !EffectArt_AddSprite(
+                            &r->ot[prim->priority], r->sprt,
+                            prim->tpage + (prim->drawMode &
+                                           (DRAW_UNK_40 | DRAW_TPAGE2)),
+                            prim->clut)) {
+                        addPrim(&r->ot[prim->priority], r->sprt);
+                    }
+#else
                     addPrim(&r->ot[prim->priority], r->sprt);
+#endif
                     r->sprt++;
                     g_GpuUsage.sp++;
                     if ((primType & 0x10) == 0 &&
@@ -647,11 +747,22 @@ void RenderPrimitives(void) {
                 }
                 break;
             }
+#ifdef PLATFORM_PSYZ
+            prim = Wide_RepeatPrim(prim);
+            if (prim) {
+                goto wide_again;
+            }
+            prim = gamePrim;
+#endif
             if (primType & 0x10) {
                 unkBool = true;
             } else {
                 unkBool = false;
             }
         }
+#ifdef PLATFORM_PSYZ
+        g_cameraOffsetY = cameraY;
+        DialogArt_EndSprites();
+#endif
     }
 }

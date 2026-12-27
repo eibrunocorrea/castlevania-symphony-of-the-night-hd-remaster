@@ -9,6 +9,13 @@
 #define NAME_CEN "rou"
 #endif
 
+#if defined(PLATFORM_PSYZ) && defined(ENABLE_SATURN_STAGES)
+// The four stages of the Saturn load on their own, see LoadFileSim. This is
+// what the game asks about them: the music to go back to after the save menu,
+// and the door to come in from, see room_teleport.c.
+#define MU_SATURN_STAGE 0x533 // see stage_saturn.c
+#endif
+
 // clang-format off
 Lba g_StagesLba[] = {
     {ST_NO0_F_BIN_OFF, ST_NO0_BIN_OFF, ST_NO0_BIN_LEN, ST_NO0_VH_OFF, ST_NO0_VH_LEN, ST_NO0_VB_LEN, MU_MARBLE_GALLERY, "F_NO0", "NO0", "rou", 0x16, 0xFF},
@@ -87,8 +94,17 @@ Lba g_StagesLba[] = {
     {ST_TE4_F_BIN_OFF, ST_TE4_BIN_OFF, ST_TE4_BIN_LEN, ST_TE4_VH_OFF, ST_TE4_VH_LEN, ST_TE4_VB_LEN, MU_RAINBOW_CEMETERY, "F_NO0", "TE4", "rou", 0x7E, 0xFF},
     {ST_TE2_F_BIN_OFF, ST_TE2_BIN_OFF, ST_TE2_BIN_LEN, ST_TE2_VH_OFF, ST_TE2_VH_LEN, ST_TE2_VB_LEN, MU_LOST_PAINTING, "F_NO0", "TE5", "rou", 0x7E, 0xFF},
     {ST_TOP_F_BIN_OFF, ST_TOP_BIN_OFF, ST_TOP_BIN_LEN, ST_TOP_VH_OFF, ST_TOP_VH_LEN, ST_TOP_VB_LEN, MU_NO_AUDIO, "F_TOP", "TOP", "top", 0x2C, 0xFF},
+#if defined(PLATFORM_PSYZ) && defined(ENABLE_SATURN_STAGES)
+    {0, 0, 0, 0, 0, 0, MU_SATURN_STAGE, "F_STAGE", "STAGE15", "", 0x83, 0xFF},
+    {0, 0, 0, 0, 0, 0, MU_SATURN_STAGE, "F_STAGE", "STAGE16", "", 0x85, 0xFF},
+#else
     {ST_TE2_F_BIN_OFF, ST_TE2_BIN_OFF, ST_TE2_BIN_LEN, ST_TE2_VH_OFF, ST_TE2_VH_LEN, ST_TE2_VB_LEN, MU_LOST_PAINTING, "F_NO0", "TE2", "rou", 0x7E, 0xFF},
     {ST_TE2_F_BIN_OFF, ST_TE2_BIN_OFF, ST_TE2_BIN_LEN, ST_TE2_VH_OFF, ST_TE2_VH_LEN, ST_TE2_VB_LEN, MU_LOST_PAINTING, "F_NO0", "TE2", "rou", 0x7E, 0xFF},
+#endif
     {ST_TE2_F_BIN_OFF, ST_TE2_BIN_OFF, ST_TE2_BIN_LEN, ST_TE2_VH_OFF, ST_TE2_VH_LEN, ST_TE2_VB_LEN, MU_LOST_PAINTING, "F_NO0", "TE2", "rou", 0x7E, 0xFF},
     {ST_TE2_F_BIN_OFF, ST_TE2_BIN_OFF, ST_TE2_BIN_LEN, ST_TE2_VH_OFF, ST_TE2_VH_LEN, ST_TE2_VB_LEN, MU_LOST_PAINTING, "F_NO0", "TE2", "rou", 0x7E, 0xFF},
+#if defined(PLATFORM_PSYZ) && defined(ENABLE_SATURN_STAGES)
+    [0x6C] = {0, 0, 0, 0, 0, 0, MU_SATURN_STAGE, "F_STAGE", "RSTAGE15", "", 0x83, 0xFF},
+    [0x6D] = {0, 0, 0, 0, 0, 0, MU_SATURN_STAGE, "F_STAGE", "RSTAGE16", "", 0x85, 0xFF},
+#endif
 };

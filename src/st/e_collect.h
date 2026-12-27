@@ -103,7 +103,24 @@ static AnimateEntityFrame D_80180DD0[] = {POSE(1, 0x8F, 0), POSE_LOOP(0)};
 #endif
 static s8 unusedStuff[] = {-4, -4, 4, -4, -4, 4, 4, 4, 0x80, 0x00};
 static u16 aluric_subweapons_idx[] = {1, 2, 4, 3, 6, 5, 7, 8, 9};
-static u16 aluric_subweapons_id[] = {0, 14, 15, 17, 16, 19, 18, 20, 21, 22};
+static u16 aluric_subweapons_id[] = {
+    0,
+    14,
+    15,
+    17,
+    16,
+    19,
+    18,
+    20,
+    21,
+    22,
+#if TARGET == TARGET_PSP && defined(STAGE_IS_RNZ1)
+    // RNZ1 pads this table with two unused entries, which keeps the
+    // animation tables below at their original addresses.
+    0,
+    0,
+#endif
+};
 
 // Gold appears up here on PSX, down lower on PSP
 #if TARGET != TARGET_PSP && STAGE != STAGE_ST0
@@ -131,7 +148,7 @@ AnimateEntityFrame* g_SubweaponAnimPrizeDrop[] = {
 #endif
 };
 
-#if TARGET == TARGET_PSP && STAGE != STAGE_ST0
+#if (TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)) && STAGE != STAGE_ST0
 static u16 maria_subweapons_idx[] = {1, 2, 4, 3, 0, 0, 0, 0, 0};
 static u16 maria_subweapons_id[] = {19, 14, 15, 17, 16};
 static AnimateEntityFrame D_psp_09246398[] = {
@@ -147,9 +164,22 @@ static AnimateEntityFrame D_psp_092463C8[] = {
     POSE(5, 0xB4, 0), POSE(5, 0xB5, 0), POSE(5, 0xB6, 0),
     POSE(5, 0xB7, 0), POSE(5, 0xB8, 0), POSE_LOOP(0)};
 static AnimateEntityFrame D_psp_092463E0[] = {
-    POSE(5, 0xB9, 0), POSE(5, 0xBA, 0), POSE(5, 0xBB, 0),
-    POSE(5, 0xBC, 0), POSE(5, 0xBD, 0), POSE(5, 0xBE, 0),
-    POSE(5, 0xBF, 0), POSE(5, 0xC0, 0), POSE_LOOP(0)};
+    POSE(5, 0xB9, 0),
+    POSE(5, 0xBA, 0),
+    POSE(5, 0xBB, 0),
+    POSE(5, 0xBC, 0),
+    POSE(5, 0xBD, 0),
+    POSE(5, 0xBE, 0),
+    POSE(5, 0xBF, 0),
+    POSE(5, 0xC0, 0),
+    POSE_LOOP(0),
+#ifdef STAGE_IS_RNZ1
+    // RNZ1 pads this animation with two unused frames, which keeps
+    // g_MariaSubweaponAnimPrizeDrop at its original address.
+    POSE_LOOP(0),
+    POSE_LOOP(0),
+#endif
+};
 AnimateEntityFrame* g_MariaSubweaponAnimPrizeDrop[] = {
     D_80180C94,     D_80180C98,     D_80180CC4,     D_80180CD4, D_80180CD8,
     D_80180CDC,     D_80180CE0,     D_80180CE4,     D_80180CE8, D_80180CEC,
@@ -157,7 +187,9 @@ AnimateEntityFrame* g_MariaSubweaponAnimPrizeDrop[] = {
     D_psp_092463B0, D_psp_092463E0, D_psp_092463C8, D_80180C94, D_80180D80,
     D_80180C94,     D_80180C94,     D_80180C94,     D_80180DD0,
 };
+#endif
 
+#if TARGET == TARGET_PSP && STAGE != STAGE_ST0
 #if STAGE != STAGE_ST0
 const char* g_goldCollectTexts[] = {GOLD_COLLECT_TEXT};
 static u32 c_GoldPrizes[] = {1, 25, 50, 100, 250, 400, 700, 1000, 2000, 5000};
@@ -311,7 +343,7 @@ void func_801937BC(void) {}
 void UnusedDestroyCurrentEntity(void) { DestroyEntity(g_CurrentEntity); }
 #endif
 
-#if TARGET == TARGET_PSP && STAGE != STAGE_ST0
+#if (TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)) && STAGE != STAGE_ST0
 #include "collect_subweapon_psp.h"
 #else
 #include "collect_subweapon.h"
@@ -375,7 +407,7 @@ void EntityPrizeDrop(Entity* self) {
     // if self->params & 0x8000 then the item will not disappear
     itemId = self->params & 0x7FFF;
     if (self->step) {
-#if TARGET == TARGET_PSP && STAGE != STAGE_ST0
+#if (TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)) && STAGE != STAGE_ST0
         if (g_PlayableCharacter == PLAYER_MARIA) {
             AnimateEntity(g_MariaSubweaponAnimPrizeDrop[itemId], self);
         } else {
@@ -413,7 +445,7 @@ void EntityPrizeDrop(Entity* self) {
             itemId = self->params = 0;
         }
 
-#if TARGET == TARGET_PSP && STAGE != STAGE_ST0
+#if (TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)) && STAGE != STAGE_ST0
         if (g_PlayableCharacter == PLAYER_MARIA && itemId >= 0xE &&
             itemId < 23) {
             switch (itemId) {
@@ -569,7 +601,7 @@ void EntityPrizeDrop(Entity* self) {
         switch (self->step_s) {
         case 0:
             self->animCurFrame = 0;
-#if TARGET == TARGET_PSP && STAGE != STAGE_ST0
+#if (TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)) && STAGE != STAGE_ST0
             if (itemId >= 14 && itemId < 23) {
                 s32 subWeaponId;
                 if (g_PlayableCharacter == PLAYER_MARIA) {

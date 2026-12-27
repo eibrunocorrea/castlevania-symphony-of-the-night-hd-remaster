@@ -125,9 +125,15 @@ void func_us_801AE8E8(Entity* self) {
                 self->ext.et_801AE8E8.unk94 = prim;
                 prim->type = PRIM_G4;
                 prim->x0 = prim->x2 = self->posX.i.hi;
-                prim->x1 = prim->x3 = 0x100;
+                prim->x1 = prim->x3 = 0x100 + IF_WIDE(WIDE_MORE, 0);
                 prim->y0 = self->posY.i.hi - 0x58;
                 prim->y1 = self->posY.i.hi - 0x40;
+#ifdef PLATFORM_PSYZ
+                // longer, with the same slope
+                if (self->posX.i.hi < 0x100) {
+                    prim->y1 += 0x18 * WIDE_MORE / (0x100 - self->posX.i.hi);
+                }
+#endif
                 prim->y2 = prim->y3 = self->posY.i.hi;
                 prim->priority = self->zPriority - 1;
                 prim->drawMode =
@@ -252,9 +258,9 @@ void func_us_801AE8E8(Entity* self) {
     temp_a0_3 = D_us_80180D28;
     prim2 = self->ext.et_801AE8E8.unk98;
     for (i = 0; i < 8; i++) {
-        RotTransPers(*temp_a0_2, &((long*)SPAD(0))[i], &p, &flag);
+        RotTransPers(*temp_a0_2, (long*)&SPAD(0)[i], &p, &flag);
         VectorNormalS(*temp_a0_3, &sp70);
-        NormalColorDpq(&sp70, &sp68, p, &((long*)SPAD(8))[i]);
+        NormalColorDpq(&sp70, &sp68, p, (CVECTOR*)&SPAD(8)[i]);
         temp_a0_2++;
         temp_a0_3++;
     }

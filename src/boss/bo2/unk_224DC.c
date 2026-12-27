@@ -1,44 +1,123 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "bo2.h"
 
-extern u8* g_eBreakableAnimations[];
-extern u8 g_eBreakableHitboxes[];
-extern u8 g_eBreakableExplosionTypes[];
-extern u16 g_eBreakableanimSets[];
-extern u8 blend_modes[];
-extern EInit g_EInitInteractable;
 extern s32 D_us_80180AB0;
 extern EInit g_EInitMinotaurus;
 extern s32 D_us_80180AAC;
-extern s16 D_us_801806C8[];
-extern s16 D_us_801806D0[];
-extern s8 D_us_80180880[][4];
-extern u8 D_us_80180908[];
-extern u8 D_us_801806E0[];
-extern u8 D_us_801806F4[];
-extern u8 D_us_80180704[];
-extern u8 D_us_80180714[];
-extern u8 D_us_80180724[];
-extern u8 D_us_80180734[];
-extern u8 D_us_8018073C[];
-extern u8 D_us_80180750[];
-extern u8 D_us_80180770[];
-extern u8 D_us_8018077C[];
-extern u8 D_us_80180790[];
-extern u8 D_us_80180798[];
-extern u8 D_us_801807AC[];
-extern u8 D_us_801807B4[];
-extern u8 D_us_801807D0[];
-extern u8 D_us_801807F4[];
-extern u8 D_us_801807FC[];
-extern u8 D_us_80180808[];
-extern u8 D_us_80180810[];
-extern u8 D_us_80180818[];
-extern u8 D_us_80180824[];
-extern u8 D_us_80180850[];
-extern u8 D_us_80180858[];
+
+static u8 D_us_80180668[] = {4, 1, 4, 2, 0, 0};
+static u8 D_us_80180670[] = {4, 0, 4, 0, 0, 0};
+static u8* g_eBreakableAnimations[8] = {D_us_80180668, D_us_80180670};
+static u8 g_eBreakableHitboxes[] = {8, 8, 0, 0, 0, 0, 0, 0};
+static u8 g_eBreakableExplosionTypes[] = {0, 0, 0, 0, 0, 0, 0, 0};
+static u16 g_eBreakableanimSets[] = {
+    ANIMSET_DRA(3), ANIMSET_DRA(3), 0, 0, 0, 0, 0, 0};
+static u8 blend_modes[16] = {
+    BLEND_TRANSP | BLEND_ADD, BLEND_TRANSP | BLEND_ADD};
 
 #include "../../st/e_breakable.h"
+
+static s16 D_us_801806C8[] = {0, 0x28, 0x10, 0};
+static s16 D_us_801806D0[] = {0, 0x28, 0, 4, 0x10, -4, -0x20, 0};
+static u8 D_us_801806E0[] = {
+    6, 1, 0xE, 0x4C, 9, 2, 0xA, 3, 9, 4, 6, 0x49, 6, 4, 8, 3, 7, 2, 0, 0};
+static u8 D_us_801806F4[] = {0xA, 5, 9, 6, 7, 7, 0xA, 8, 9, 7, 7, 6, 0, 0};
+static u8 D_us_80180704[] = {
+    7, 0xA, 5, 0xB, 6, 0xC, 5, 0x4A, 0x1A, 0x4B, 3, 0x50, 0x31, 0xD, 0xFF, 0};
+static u8 D_us_80180714[] = {
+    6, 0xE, 2, 0xF, 2, 0x10, 3, 0x11, 3, 0x51, 0x43, 0x11, 0xFF, 0};
+static u8 D_us_80180724[] = {
+    6, 0x13, 5, 0x14, 1, 0x4D, 0x1C, 0x58, 3, 0x4E, 3, 0x15, 1, 0x4F, 0xFF, 0};
+static u8 D_us_80180734[] = {6, 0x16, 6, 0x17, 0x20, 0x18, 0xFF, 0};
+static u8 D_us_8018073C[] = {6, 0x2C, 6, 0x2D, 6, 0x2E, 6, 0x2D, 0, 0};
+// unused
+static u8 D_us_80180748[] = {0xD, 0x1A, 0xC, 0x1B, 0xC, 0x1C, 0, 0};
+static u8 D_us_80180750[] = {
+    4,    1,    6, 0x1D, 0x15, 0x1E, 4, 0x1F, 3,    0x20,
+    0xC,  0x21, 6, 0x22, 4,    0x23, 3, 0x24, 1,    0x52,
+    0x16, 0x24, 6, 0x23, 5,    0x25, 4, 9,    0xFF, 0};
+static u8 D_us_80180770[] = {4, 1, 4, 0x1D, 6, 0x1E, 1, 0x1F, 0xFF, 0};
+static u8 D_us_8018077C[] = {2,    0x20, 4, 0x22, 3, 0x23, 3, 0x24, 1,    0x52,
+                             0x16, 0x24, 6, 0x23, 5, 0x25, 4, 9,    0xFF, 0};
+static u8 D_us_80180790[] = {4, 0x26, 0x10, 0x27, 4, 0x26, 0xFF, 0};
+static u8 D_us_80180798[] = {0x10, 1, 0x10, 0x11, 8,    0x51, 4,    6,    4,
+                             5,    3, 0x12, 3,    0x53, 0x31, 0x12, 0xFF, 0};
+static u8 D_us_801807AC[] = {2, 0x28, 6, 0x29, 6, 0x28, 0, 0};
+static u8 D_us_801807B4[] = {
+    6,    0x2F, 6,    0x30, 6,    0x31, 1,    0x32, 1,    0x54, 1,    0x32, 1,
+    0x54, 1,    0x32, 1,    0x54, 1,    0x32, 1,    0x54, 0x31, 0x32, 0xFF, 0};
+static u8 D_us_801807D0[] = {
+    4, 8,    4, 9,    4, 0xA,  6, 0x31, 6,    0x30, 6, 0x2F,
+    6, 0x33, 6, 0x34, 7, 0x35, 4, 0x36, 4,    0x37, 4, 0x38,
+    4, 0x39, 4, 0x33, 4, 0x56, 4, 0x57, 0xFF, 0};
+static u8 D_us_801807F4[] = {1, 0x3A, 1, 0x3B, 0, 0};
+static u8 D_us_801807FC[] = {5, 0x3C, 4, 0x3D, 3, 0x3E, 1, 0x3F, 0xFF, 0};
+static u8 D_us_80180808[] = {1, 0x3F, 1, 0x55, 0, 0};
+static u8 D_us_80180810[] = {1, 0x3F, 1, 0x40, 0, 0};
+static u8 D_us_80180818[] = {
+    4, 0x31, 4, 0x30, 4, 0x31, 4, 0x32, 4, 0x31, 0xFF, 0};
+static u8 D_us_80180824[] = {0x18, 0x41, 8, 0x43, 8,    0x44, 8,    0x45,
+                             8,    0x46, 8, 0x47, 0x18, 0x48, 0xFF, 0};
+static u8 anim_spit[] = {
+    1,   9, 1,    0xA, 1,    0xB, 1,    0xC, 1,    0xD, 1,    0xE,  1,
+    0xF, 1, 0x10, 1,   0x11, 1,   0x12, 1,   0x13, 1,   0x14, 0xFF, 0};
+static u8 D_us_80180850[] = {3, 0xA, 3, 0xB, 4, 0xC, 0xFF, 0};
+static u8 D_us_80180858[] = {2, 0xB, 2, 0xE, 2, 0xF, 2, 0x49, 2, 0x11, 0xFF, 0};
+static u8 anim_death_puff[] = {
+    3, 1, 3, 2, 3, 3,   3, 4,   3, 5,   3, 6,   3,    7,
+    3, 8, 3, 9, 3, 0xA, 3, 0xB, 3, 0xC, 3, 0xD, 0xFF, 0};
+static s8 D_us_80180880[][4] = {
+    {0, 0, 0, 0},      {0, 4, 16, 33},     {0, 8, 16, 28},
+    {-4, 3, 15, 33},   {1, 4, 15, 33},     {12, 8, 12, 28},
+    {0, 0, 16, 29},    {-2, -4, 13, 33},   {-3, 3, 13, 32},
+    {0, -3, 16, 31},   {-5, 6, 14, 31},    {1, 4, 17, 33},
+    {3, 1, 16, 35},    {-1, 6, 17, 30},    {1, 8, 18, 29},
+    {-2, 13, 16, 25},  {-14, 14, 16, 25},  {-5, 7, 16, 16},
+    {-9, 3, 16, 25},   {0, 1, 17, 31},     {0, 10, 16, 25},
+    {-3, 14, 16, 25},  {-13, 15, 15, 21},  {-12, 14, 16, 23},
+    {0, 3, 16, 31},    {-1, 9, 18, 27},    {0, -1, 16, 33},
+    {-64, -88, 0, 0},  {2, -3, 17, 12},    {-16, 17, 16, 20},
+    {-24, -8, 16, 16}, {-19, -21, 16, 22}, {-13, -31, 14, 35},
+    {4, 1, 16, 35},
+};
+static u8 D_us_80180908[] = {
+    0,    1,    1,    1,    1,    1,    1,    1,    1,    2,    3,    4,
+    5,    6,    7,    8,    9,    1,    0xA,  0xB,  0xC,  0xD,  0xE,  0xF,
+    0x10, 0x11, 0x12, 0x12, 0x13, 1,    1,    0x14, 0x15, 0x16, 0x17, 0x18,
+    1,    0x19, 1,    0x1A, 1,    1,    1,    1,    0x1C, 0x1C, 0x1C, 1,
+    0xB,  0xC,  0xC,  1,    1,    1,    1,    1,    1,    1,    0x1D, 0x1D,
+    0xF,  0x1E, 0x1F, 0x20, 0x20, 0x1B, 0x1B, 0x1B, 0x1B, 0x1B, 0x1B, 0x1B,
+    0x1B, 1,    5,    5,    1,    0xC,  0xB,  0xD,  6,    1,    1,    0xA,
+    0xC,  0x20, 0xF,  0x10, 0x21, 0,    0,    0};
+static s8 minotaur_attack_hitboxes[][4] = {
+    {0, 0, 0, 0},       {-38, -18, 17, 12}, {-34, -16, 17, 12},
+    {-35, -15, 17, 11}, {-37, -15, 17, 11}, {-39, -16, 17, 12},
+    {-36, -18, 17, 12}, {-8, -52, 11, 21},  {33, -31, 12, 11},
+    {50, 7, 10, 11},    {33, -8, 14, 12},   {27, -36, 14, 12},
+    {-5, -56, 10, 26},  {-44, -25, 24, 40}, {-34, 30, 17, 11},
+    {-46, 11, 28, 10},  {-36, -5, 17, 11},  {-33, -14, 13, 13},
+    {-64, -88, 0, 0},   {-48, -104, 0, 0},  {-8, -32, 12, 9},
+    {-40, -15, 14, 13}, {-44, -16, 10, 11}, {-40, -26, 12, 11},
+    {-30, -30, 11, 11}, {-23, -31, 12, 13}, {-8, -29, 12, 16},
+    {-9, -25, 11, 18},  {-7, -27, 11, 17},  {13, -21, 11, 11},
+    {20, -22, 11, 11},  {-21, -31, 11, 13}, {-30, -6, 17, 11},
+    {-19, 20, 12, 12},  {-26, -30, 13, 13}, {-38, -17, 13, 13},
+    {-25, -30, 13, 13}, {-45, 8, 13, 13},   {-30, 2, 13, 13},
+};
+static u8 minotaur_attack_hitbox_indices[] = {
+    0,    1,    1,    1,    1,    2,    3,    4,    5,    6,    7,    8,
+    9,    0xA,  0xB,  0xC,  0xD,  0xE,  0xF,  0x10, 0x11, 0x11, 0x26, 0x26,
+    0x25, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D,
+    0x1E, 0x1F, 0x20, 0x21, 0x12, 0x12, 3,    0,    0x13, 0x13, 0x13, 0x12,
+    0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12,
+    0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12, 0x12,
+    0x12, 1,    9,    9,    1,    0x22, 0x23, 0x11, 0xA,  0xE,  0x1E, 0xF,
+    0x12, 0x12, 0x12, 0x12, 0x24, 0,    0,    0};
+static s32 fireball_config[][2] = {
+    {0x60000, 0x100}, {0x60000, 0x180}, {0x60000, 0x200}, {0x60000, 0x280},
+    {0x60000, 0x300}, {0x60000, 0x380}, {0x60000, 0x400}, {0x60000, 0x480},
+    {0x60000, 0x500}, {0x60000, 0x580},
+};
 
 void func_us_801A2610(void) {
     s32 posX;
@@ -570,151 +649,3 @@ void func_us_801A269C(Entity* self) {
 }
 
 #include "e_minotaur.h"
-
-INCLUDE_ASM("boss/bo2/nonmatchings/unk_224DC", func_us_801A3E04);
-
-void func_us_801A460C(Entity* self) {
-    DRAWENV drawEnv;
-    RECT clipRect;
-    RECT unused;
-    Primitive* prim;
-    DR_ENV* dr_env;
-    Entity* entity;
-    s32 primIndex;
-    s32 left;
-    s32 right;
-    s32 floorY;
-
-    switch (self->step) {
-    case 0:
-        InitializeEntity(g_EInitInteractable);
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 2);
-        if (primIndex == -1) {
-            DestroyEntity(self);
-            return;
-        }
-        prim = &g_PrimBuf[primIndex];
-        self->primIndex = primIndex;
-        self->ext.et_801A460C.prim = prim;
-        self->flags |= FLAG_HAS_PRIMS;
-        dr_env = g_api.func_800EDB08((POLY_GT4*)prim);
-        if (dr_env == NULL) {
-            DestroyEntity(self);
-            return;
-        }
-        prim->type = PRIM_ENV;
-        drawEnv = g_CurrentBuffer->draw;
-        clipRect.w = 0x100;
-        clipRect.y = 0x14;
-        drawEnv.isbg = 0;
-        drawEnv.r0 = 0;
-        drawEnv.g0 = 0;
-        drawEnv.b0 = 0;
-        drawEnv.dtd = 0;
-        drawEnv.ofs[0] = 0;
-        clipRect.x = 0;
-        clipRect.h = 0xCF;
-        drawEnv.clip = clipRect;
-        SetDrawEnv(dr_env, &drawEnv);
-        prim->priority = self->params * 4 + 0x9F;
-        prim->drawMode = DRAW_HIDE;
-        prim = prim->next;
-        dr_env = g_api.func_800EDB08((POLY_GT4*)prim);
-        if (dr_env == NULL) {
-            DestroyEntity(self);
-            return;
-        }
-        prim->type = PRIM_ENV;
-        prim->drawMode = DRAW_UNK_800 | DRAW_HIDE;
-        prim->priority = self->params * 4 + 0xA1;
-        self->ext.et_801A460C.halfWidth = 0;
-    case 1:
-        switch (self->step_s) {
-        case 0:
-            if (++self->ext.et_801A460C.timer & 1) {
-                self->ext.et_801A460C.halfWidth++;
-            }
-            if (!(g_Timer & 0xF)) {
-                g_api.PlaySfx(SFX_FIREBALL_SHOT_B);
-            }
-            if (self->ext.et_801A460C.halfWidth >= 0x1E) {
-                self->step_s++;
-            }
-            break;
-        case 1:
-            if (D_us_80180AB0) {
-                self->ext.et_801A460C.timer = 0x80;
-                self->step_s++;
-            }
-            if (!(g_Timer & 0xF)) {
-                g_api.PlaySfx(SFX_FIREBALL_SHOT_B);
-            }
-            break;
-        case 2:
-            if (!--self->ext.et_801A460C.timer) {
-                DestroyEntity(self);
-                return;
-            }
-            break;
-        }
-
-        left = self->posX.i.hi - self->ext.et_801A460C.halfWidth;
-        right = self->ext.et_801A460C.halfWidth + self->posX.i.hi;
-        prim = self->ext.et_801A460C.prim;
-        floorY = 0xD0 - g_Tilemap.scrollY.i.hi;
-        if (left < 0) {
-            left = 0;
-        }
-        if (left > 0x100) {
-            left = 0x100;
-        }
-        if (right < 0) {
-            right = 0;
-        }
-        if (right > 0x100) {
-            right = 0x100;
-        }
-        dr_env = *(DR_ENV**)&prim->r1;
-        drawEnv = g_CurrentBuffer->draw;
-        clipRect.w = right - left;
-        clipRect.y = 0x14;
-        drawEnv.isbg = 0;
-        clipRect.h = floorY - 0x15;
-        clipRect.x = drawEnv.ofs[0] + left;
-        drawEnv.clip = clipRect;
-        SetDrawEnv(dr_env, &drawEnv);
-        prim->drawMode = DRAW_DEFAULT;
-        prim = prim->next;
-        prim->drawMode = DRAW_UNK_800;
-
-        if (!D_us_80180AB0 && !(g_Timer & 1)) {
-            if (Random() & 1) {
-                entity = AllocEntity(&g_Entities[144], &g_Entities[256]);
-                if (entity != NULL) {
-                    CreateEntityFromCurrentEntity(E_UNK_29, entity);
-                    entity->zPriority = self->params * 4 + 0xA0;
-                    entity->posX.i.hi =
-                        self->posX.i.hi - self->ext.et_801A460C.halfWidth / 2;
-                    entity->posX.i.hi -= Random() & 0xF;
-                    entity->posY.i.hi = 0xD0;
-                    entity->rotate = Random() + 0x40;
-                }
-            } else {
-                entity = AllocEntity(&g_Entities[144], &g_Entities[256]);
-                if (entity != NULL) {
-                    CreateEntityFromCurrentEntity(E_UNK_29, entity);
-                    entity->zPriority = self->params * 4 + 0xA0;
-                    entity->posX.i.hi =
-                        self->posX.i.hi + self->ext.et_801A460C.halfWidth / 2;
-                    entity->posX.i.hi += Random() & 0xF;
-                    entity->posY.i.hi = 0xD0;
-                    left = Random();
-                    entity->rotate = -0x40 - left;
-                }
-            }
-        }
-        break;
-    }
-}
-
-#include "e_unk_29.h"

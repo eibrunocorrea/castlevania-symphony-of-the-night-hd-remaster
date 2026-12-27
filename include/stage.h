@@ -227,6 +227,34 @@ u8 UnkCollisionFunc4(u8 arg0);
 Primitive* PrimToggleVisibility(Primitive* prim, s32 count);
 Primitive* UnkRecursivePrimFunc2(
     Primitive* srcPrim, s32 iterations, Primitive* dstPrim, u8* dataPtr);
+
+// The same goes the other way for what takes a u8 or a s16: on macOS it is up
+// to the caller to clear the upper bits of the register. Without a prototype it
+// passes an int as it is, and an optimized callee uses all of its bits.
+void SetStep(u8 step);
+void SetSubStep(u8 step_s);
+void CreateEntityFromCurrentEntity(u16 entityId, Entity* entity);
+void CreateEntityFromEntity(u16 entityId, Entity* source, Entity* entity);
+void MakeEntityFromId(u16 entityId, Entity* src, Entity* dst);
+void PlaySfxPositional(s16 sfxId);
+void UnkEntityFunc0(u16 slope, s16 speed);
+void CheckFieldCollision(s16* hitSensors, s16 sensorCount);
+s32 UnkCollisionFunc(s16* hitSensors, s16 sensorCount);
+void BottomCornerText(u8* str, u8 leftAlign);
+void EntityExplosionSpawn(u16 params, u16 arg1);
+void EntityExplosionVariantsSpawner(
+    Entity* self, u8 count, u8 params, s16 x, s16 y, u8 index, s16 xGap);
+void EntityGreyPuffSpawner(
+    Entity* self, u8 count, u8 params, s16 x, s16 y, u8 index, s16 xGap);
+void SetEntityVelocityFromAngle(u8 arg0, s16 arg1);
+s32 GetSineScaled(u8 arg0, s16 arg1);
+int CheckMermanEnteringWater(s16 yOffset);
+int func_801CDC80(s16* val, s16 target, s16 step);
+#if VERSION >= VER_BETA_HD
+s32 PrimDecreaseBrightness(Primitive2* prim, u8 amount);
+#else
+s32 PrimDecreaseBrightness(Primitive* prim, u8 amount);
+#endif
 #endif
 
 void DestroyEntity(Entity*);

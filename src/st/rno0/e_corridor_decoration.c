@@ -23,12 +23,12 @@ void EntityCorridorDecorator(Entity* self) {
     // This loop creates a mottled dark green and white background
     // which is in the farthest back layer (priority 0).
     // It can be seen sporadically through the windows.
-    primIndex = g_api.AllocPrimitives(PRIM_GT4, 9);
+    primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(17, 9));
     if (primIndex != -1) {
         self->primIndex = primIndex;
         prim = &g_PrimBuf[primIndex];
         self->flags |= FLAG_HAS_PRIMS;
-        for (i = -0x10; prim != NULL; i += 0x1E) {
+        for (i = -0x10 - IF_WIDE(0x1E * 4, 0); prim != NULL; i += 0x1E) {
             prim->tpage = 0xF;
             prim->clut = 0x2A;
             prim->u0 = prim->u2 = 0xE0;
@@ -67,11 +67,11 @@ void EntityBackgroundPillar(Entity* self) {
 
     // Clever "loading seam" thing - pillars get shuffled to stay
     // on screen as they pass out of view.
-    if (self->posX.i.hi < -0x40) {
+    if (self->posX.i.hi < -0x40 - WIDE_SHIFT) {
         self->posX.i.hi += 0x180;
     }
 
-    if (self->posX.i.hi > 0x140) {
+    if (self->posX.i.hi > 0x140 - WIDE_SHIFT) {
         self->posX.i.hi -= 0x180;
     }
 }

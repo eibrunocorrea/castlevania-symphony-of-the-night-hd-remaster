@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "rbo2.h"
-#include "sfx.h"
 
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", EntityBreakable);
+#ifdef PLATFORM_PSYZ
+#define ANIMATE_ENTITY_3(anim, self, unused) AnimateEntity(anim, self)
+#else
+// the original passes an argument that AnimateEntity does not take
+#define ANIMATE_ENTITY_3(anim, self, unused) AnimateEntity(anim, self, unused)
+#endif
+#include "sfx.h"
 
 s16 _LimitAngleChange(s16 delta, s16 base, s16 target) {
     s16 diff;
@@ -32,17 +37,71 @@ s16 _LimitAngleChange(s16 delta, s16 base, s16 target) {
     return target;
 }
 
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019B430);
+void func_us_8019B430(void) {
+    Entity* entity;
+    s32 posX;
+    s32 posY;
 
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_801CDC80);
+    if (!(g_Timer & 0xF)) {
+        entity = AllocEntity(&g_Entities[160], &g_Entities[168]);
+        if (entity != NULL) {
+            CreateEntityFromCurrentEntity(E_ID(UNK_17), entity);
+            posX = rand() & 0xFF;
+            posY = (rand() & 0x3F) + 0x20;
+            entity->posX.i.hi = posX;
+            entity->posY.i.hi = posY;
+        }
+    }
+}
 
-extern u8 D_us_8018066C[];
-extern u8 D_us_8018067C[];
-extern u8 D_us_80180694[];
-extern u8 D_us_801806A8[];
-extern u8 D_us_801806B0[];
-extern u8 D_us_801806B8[];
-extern u8 D_us_801806D0[];
+#include "../../st/approach_s16.h"
+
+static u8 D_us_8018066C[] = {0x06, 0x01, 0x06, 0x02, 0x06, 0x03, 0x06,
+                             0x04, 0x06, 0x05, 0x06, 0x06, 0x00, 0x00};
+static u8 D_us_8018067C[] = {
+    0x05, 0x07, 0x04, 0x08, 0x03, 0x09, 0x05, 0x0A, 0x04, 0x0B, 0x06, 0x0C,
+    0x04, 0x0D, 0x04, 0x0E, 0x01, 0x0F, 0x04, 0x10, 0x18, 0x0F, 0xFF, 0x00};
+static u8 D_us_80180694[] = {
+    0x03, 0x0A, 0x03, 0x0B, 0x04, 0x0C, 0x04, 0x0D, 0x03,
+    0x0E, 0x01, 0x0F, 0x01, 0x10, 0x20, 0x0F, 0xFF, 0x00};
+static u8 D_us_801806A8[] = {0x02, 0x0F, 0x02, 0x11, 0x02, 0x12, 0x00, 0x00};
+#ifdef FIX_UB
+// it starts with the pose of the animation before it, past its own end, and
+// plays what the next one has there
+static u8 D_us_801806B0[] = {
+    0x10, 0x0A, 0x06, 0x08, 0x05, 0x07, 0xFF, 0x00, 0x02, 0x01, 0x06,
+    0x13, 0x07, 0x14, 0x08, 0x15, 0x09, 0x16, 0x06, 0x17, 0x06, 0x18,
+    0x07, 0x19, 0x07, 0x1A, 0x08, 0x1B, 0x04, 0x1C, 0xFF, 0x00};
+#else
+static u8 D_us_801806B0[] = {0x10, 0x0A, 0x06, 0x08, 0x05, 0x07, 0xFF, 0x00};
+#endif
+static u8 D_us_801806B8[] = {
+    0x02, 0x01, 0x06, 0x13, 0x07, 0x14, 0x08, 0x15, 0x09, 0x16, 0x06, 0x17,
+    0x06, 0x18, 0x07, 0x19, 0x07, 0x1A, 0x08, 0x1B, 0x04, 0x1C, 0xFF, 0x00};
+static u8 D_us_801806D0[] = {0x04, 0x02, 0x04, 0x4A, 0x04, 0x4B, 0x04,
+                             0x4C, 0x04, 0x4D, 0x04, 0x4E, 0xFF, 0x00};
+static u8 D_us_801806E0[] = {
+    0x09, 0x1D, 0x04, 0x1E, 0x04, 0x1F, 0x04, 0x20, 0x03, 0x21, 0x03, 0x22,
+    0x03, 0x23, 0x03, 0x24, 0x03, 0x25, 0x04, 0x26, 0x08, 0x27, 0xFF, 0x00};
+static u8 D_us_801806F8[] = {0x03, 0x25, 0x03, 0x28, 0x03, 0x29, 0x03, 0x2A,
+                             0x03, 0x1F, 0x04, 0x1E, 0x05, 0x1D, 0xFF, 0x00};
+static u8 D_us_80180708[] = {0x04, 0x2B, 0x04, 0x2C, 0x04, 0x2D, 0x04, 0x2E,
+                             0x04, 0x2F, 0x04, 0x31, 0x04, 0x30, 0xFF, 0x00};
+static u8 D_us_80180718[] = {
+    0x02, 0x30, 0x01, 0x31, 0x02, 0x32, 0x01, 0x31, 0x02,
+    0x33, 0x01, 0x31, 0x02, 0x34, 0x01, 0x31, 0x00, 0x00};
+static u8 D_us_8018072C[] = {
+    0x01, 0x33, 0x04, 0x31, 0x01, 0x34, 0x04, 0x31, 0x01, 0x30, 0x04, 0x31,
+    0x04, 0x35, 0x04, 0x36, 0x04, 0x37, 0x04, 0x38, 0x10, 0x39, 0xFF, 0x00};
+static u8 D_us_80180744[] = {
+    0x10, 0x39, 0x04, 0x38, 0x04, 0x37, 0x04, 0x36, 0x04, 0x35, 0x04, 0x31,
+    0x01, 0x30, 0x04, 0x31, 0x01, 0x34, 0x04, 0x31, 0x01, 0x33, 0xFF, 0x00};
+static u8 D_us_8018075C[] = {
+    0x04, 0x30, 0x04, 0x3A, 0x04, 0x3B, 0x04, 0x3C, 0x04, 0x3D,
+    0x04, 0x3E, 0x04, 0x3F, 0x08, 0x40, 0x08, 0x50, 0xFF, 0x00};
+static u8 D_us_80180770[] = {
+    0x05, 0x41, 0x05, 0x42, 0x05, 0x43, 0x05, 0x44, 0x05, 0x45,
+    0x05, 0x46, 0x05, 0x47, 0x05, 0x48, 0x05, 0x49, 0x00, 0x00};
 extern EInit g_EInitDeath1;
 extern s32 g_BossMgrState;
 void func_us_8019B430(void);
@@ -85,7 +144,7 @@ void func_us_8019B52C(Entity* self) {
         }
         SetStep(1);
     case 1:
-        AnimateEntity(D_us_8018066C, self, entity);
+        ANIMATE_ENTITY_3(D_us_8018066C, self, entity);
         self->facingLeft = (GetSideToPlayer() & 1) ^ 1;
         self->hitboxState = 0;
         if (g_BossMgrState & BOSS_MGR_DEATH_FIGHT_ON) {
@@ -120,7 +179,7 @@ void func_us_8019B52C(Entity* self) {
             self->ext.deathBoss.speed = FIX(1.75);
             self->step_s++;
         case 1:
-            AnimateEntity(D_us_8018066C, self, entity);
+            ANIMATE_ENTITY_3(D_us_8018066C, self, entity);
             MoveEntity();
             prim = self->ext.deathBoss.prim;
             posX = prim->x0;
@@ -533,7 +592,63 @@ void func_us_8019B52C(Entity* self) {
     }
 }
 
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019C718);
+extern EInit D_us_801804A0;
+extern u8 D_us_801806E0[];
+extern u8 D_us_801806F8[];
+
+void func_us_8019C718(Entity* self) {
+    s16 angle;
+    s32 posX;
+    s32 posY;
+    Entity* entity;
+
+    if (g_BossMgrState & 8) {
+        self->flags |= FLAG_DEAD;
+    }
+    if ((self->flags & FLAG_DEAD) && self->step != 3) {
+        PlaySfxPositional(SFX_METAL_CLANG_C);
+        self->hitboxState = 0;
+        SetStep(3);
+    }
+    switch (self->step) {
+    case 0:
+        InitializeEntity(D_us_801804A0);
+        self->facingLeft = Random() & 1;
+        self->hitboxState = 0;
+        // fallthrough
+    case 1:
+        if (!AnimateEntity(D_us_801806E0, self)) {
+            self->hitboxState = 3;
+            self->animCurFrame = 0x4F;
+            self->drawFlags = ENTITY_ROTATE;
+            SetStep(2);
+        }
+        break;
+    case 2:
+        if (!self->step_s) {
+            entity = &PLAYER;
+            posX = entity->posX.i.hi;
+            posY = entity->posY.i.hi;
+            posX += (Random() & 0x3F) - 0x20;
+            posY += (Random() & 0x3F) - 0x20;
+            posX -= self->posX.i.hi;
+            posY -= self->posY.i.hi;
+            angle = ratan2(posY, posX);
+            self->velocityX = (rcos(angle) << 16) >> 12;
+            self->velocityY = (rsin(angle) << 16) >> 12;
+            PlaySfxPositional(SFX_WEAPON_SCRAPE_ECHO);
+            self->step_s++;
+        }
+        MoveEntity();
+        self->rotate += ROT(16.875);
+        break;
+    case 3:
+        if (!AnimateEntity(D_us_801806F8, self)) {
+            DestroyEntity(self);
+        }
+        break;
+    }
+}
 
 extern EInit D_us_801804AC;
 extern u8 D_us_80180708[];
@@ -866,130 +981,167 @@ void func_us_8019C924(Entity* self) {
     }
 }
 
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019D4CC);
+extern EInit D_us_801804B8;
+extern u8 D_us_80180770[];
 
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019D950);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019DA04);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019E558);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019E920);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019ECCC);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019ED80);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", polarPlacePartsWithAngvel);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_801CDD00);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_801CDD80);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_801CDF1C);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_801CE1E8);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_801CE228);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", polarPlacePartsList);
-
-// decompiled in src/boss/bo1/e_explosion_flame.c
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019D260_from_rcen);
-
-INCLUDE_ASM("boss/rbo2/nonmatchings/unk_1B284", func_us_8019F260);
-
-extern EInit g_EInitInteractable;
-extern s32 g_BossMgrState;
-extern u32 g_CutsceneFlags;
-
-void EntityBossFightManager(Entity* self) {
+void func_us_8019D4CC(Entity* self) {
     Entity* entity;
-    u32 posX;
+    s32 posX;
+    s16 angle;
     s32 posY;
+    s32 distance;
 
+    FntPrint("skull_step %x\n", self->step);
+    if (g_BossMgrState & 8) {
+        entity = AllocEntity(&g_Entities[224], &g_Entities[256]);
+        if (entity != NULL) {
+            CreateEntityFromEntity(E_EXPLOSION, self, entity);
+            entity->params = 1;
+        }
+        DestroyEntity(self);
+        return;
+    }
     switch (self->step) {
     case 0:
-        InitializeEntity(g_EInitInteractable);
-        self->flags |= FLAG_UNK_10000;
+        InitializeEntity(D_us_801804B8);
+        self->drawFlags = ENTITY_SCALEX | ENTITY_SCALEY;
+        self->blendMode = BLEND_ADD | BLEND_TRANSP;
+        self->scaleX = self->scaleY = 0;
         // fallthrough
-
     case 1:
-        posX = PLAYER.posX.i.hi + g_Tilemap.scrollX.i.hi;
-        if ((posX - 0x41) < 0x17F) {
-            g_BossMgrState |= BOSS_MGR_ROOM_ENTERED;
+        entity = self->ext.et_8019D4CC.parent;
+        self->posX.i.hi = entity->posX.i.hi;
+        self->posY.i.hi = entity->posY.i.hi;
+        AnimateEntity(D_us_80180770, self);
+        self->scaleX += 12;
+        if (self->scaleX > 0x100) {
+            self->hitboxState = 1;
+            self->drawFlags = ENTITY_DEFAULT;
+            self->ext.et_8019D4CC.unk80 = 0x80;
+            self->ext.et_8019D4CC.unk82 = ROT(90);
             self->step++;
         }
+        self->scaleY = self->scaleX;
+        if (g_BossMgrState & 4) {
+            DestroyEntity(self);
+        }
         break;
-
     case 2:
-        if (g_CastleFlags[DEATH_FIGHT_CS] ||
-            (g_PlayableCharacter != PLAYER_ALUCARD) ||
-            (g_DemoMode != Demo_None)) {
-            posX = PLAYER.posX.i.hi + g_Tilemap.scrollX.i.hi;
-            if ((posX - 0x81) >= 0xFF) {
-                break;
+        AnimateEntity(D_us_80180770, self);
+        MoveEntity();
+        entity = &PLAYER;
+        posX = entity->posX.i.hi;
+        posY = entity->posY.i.hi;
+        posX -= self->posX.i.hi;
+        posY -= self->posY.i.hi;
+        angle = ratan2(posY, posX);
+        angle =
+            LimitAngleChange(ROT(2.8125), self->ext.et_8019D4CC.unk82, angle);
+        self->velocityX = (rcos(angle) * FIX(3)) >> 12;
+        self->velocityY = (rsin(angle) * FIX(3)) >> 12;
+        self->ext.et_8019D4CC.unk82 = angle;
+        self->ext.et_8019D4CC.unk80--;
+        posX = entity->posX.i.hi - self->posX.i.hi;
+        if (self->facingLeft) {
+            posX = -posX;
+        }
+        if (!self->ext.et_8019D4CC.unk80 || posX < 0 ||
+            (self->hitFlags & 0x80)) {
+            self->step++;
+        }
+        if (!(g_Timer & 3)) {
+            entity = AllocEntity(&g_Entities[208], &g_Entities[256]);
+            if (entity != NULL) {
+                CreateEntityFromEntity(E_ID(UNK_1A), self, entity);
+                entity->params = self->animCurFrame;
+                entity->facingLeft = self->facingLeft;
             }
-        } else if (!(g_CutsceneFlags & 2)) {
+        }
+        if (g_BossMgrState & 4) {
+            SetStep(5);
+        }
+        break;
+    case 3:
+        AnimateEntity(D_us_80180770, self);
+        MoveEntity();
+        entity = self->ext.et_8019D4CC.unkA0;
+        posX = entity->posX.i.hi;
+        posY = entity->posY.i.hi;
+        posX -= self->posX.i.hi;
+        posY -= self->posY.i.hi;
+        angle = ratan2(posY, posX);
+        distance = SquareRoot0(posX * posX + posY * posY);
+        if (distance > 32) {
+            angle = LimitAngleChange(
+                ROT(8.4375), self->ext.et_8019D4CC.unk82, angle);
+        }
+        self->velocityX = (rcos(angle) * FIX(3)) >> 12;
+        self->velocityY = (rsin(angle) * FIX(3)) >> 12;
+        self->ext.et_8019D4CC.unk82 = angle;
+        if (distance < 4) {
+            self->drawFlags = ENTITY_SCALEX | ENTITY_SCALEY;
+            self->scaleX = self->scaleY = 0x100;
+            self->hitboxState = 0;
+            self->step++;
+        }
+        if (!(g_Timer & 3)) {
+            entity = AllocEntity(&g_Entities[208], &g_Entities[256]);
+            if (entity != NULL) {
+                CreateEntityFromEntity(E_ID(UNK_1A), self, entity);
+                entity->params = self->animCurFrame;
+                entity->facingLeft = self->facingLeft;
+            }
+        }
+        if (g_BossMgrState & 4) {
+            SetStep(5);
+        }
+        break;
+    case 4:
+        AnimateEntity(D_us_80180770, self);
+        entity = self->ext.et_8019D4CC.unkA0;
+        self->posX.i.hi = entity->posX.i.hi;
+        self->posY.i.hi = entity->posY.i.hi;
+        self->scaleY = self->scaleX -= 16;
+        if (!self->scaleX) {
+            entity->ext.et_8019C924.unk8C = 1;
+            DestroyEntity(self);
             break;
         }
-        g_api.TimeAttackController(
-            TIMEATTACK_EVENT_DEATH_DEFEAT, TIMEATTACK_SET_VISITED);
-        stopMusicFlag = true;
-        currentMusicId = MU_DEATH_BALLAD;
-        g_BossMgrState |= BOSS_MGR_DEATH_FIGHT_ON;
-        self->step++;
-        break;
-
-    case 3:
-        if (g_api.func_80131F68() == false) {
-            stopMusicFlag = false;
-            g_api.PlaySfx(currentMusicId);
-            self->step++;
-        }
-        // fallthrough
-
-    case 4:
-        if (g_BossMgrState & BOSS_MGR_DEATH_DEFEAT) {
-            g_api.TimeAttackController(
-                TIMEATTACK_EVENT_DEATH_DEFEAT, TIMEATTACK_SET_RECORD);
-            g_api.PlaySfx(SET_UNK_90);
-            currentMusicId = MU_ABANDONED_PIT;
-            self->step++;
+        if (g_BossMgrState & 4) {
+            DestroyEntity(self);
         }
         break;
-
     case 5:
-        if (g_BossMgrState & BOSS_MGR_DEATH_REWARD_READY) {
-            self->step++;
-        }
-        break;
-
-    case 6:
-        posX = 0x100 - g_Tilemap.scrollX.i.hi;
-        posY = 0x80 - g_Tilemap.scrollY.i.hi;
-        entity = AllocEntity(&g_Entities[160], &g_Entities[192]);
-        if (entity != NULL) {
-            CreateEntityFromEntity(E_LIFE_UP_SPAWN, self, entity);
-            entity->posX.i.hi = posX;
-            entity->posY.i.hi = posY;
-            entity->params = 0x15;
-            stopMusicFlag = true;
-            currentMusicId = MU_ABANDONED_PIT;
-            g_BossMgrState |= BOSS_MGR_DEATH_REWARD_SPAWNED;
-            self->step++;
-        }
-        break;
-
-    case 7:
-        if (g_api.func_80131F68() == false) {
-            stopMusicFlag = false;
-            g_api.PlaySfx(currentMusicId);
-            self->step++;
-        }
+        self->flags |= FLAG_DESTROY_IF_OUT_OF_CAMERA;
+        MoveEntity();
         break;
     }
+}
 
-    FntPrint("set_step %x\n", self->step);
-    FntPrint("boss_flag %x\n", g_BossMgrState);
+extern EInit D_us_801804C4;
+
+void func_us_8019D950(Entity* self) {
+    s32 params;
+    s32 rotate;
+
+    if (g_BossMgrState & 8) {
+        DestroyEntity(self);
+        return;
+    }
+    if (!self->step) {
+        InitializeEntity(D_us_801804C4);
+        params = self->params;
+        rotate = self->rotate;
+        self->drawFlags = ENTITY_OPACITY;
+        self->blendMode = BLEND_ADD | BLEND_TRANSP;
+        self->opacity = 0x60;
+        self->animCurFrame = params;
+        if (rotate) {
+            self->drawFlags |= ENTITY_ROTATE;
+        }
+    }
+    self->opacity -= 8;
+    if (!self->opacity) {
+        DestroyEntity(self);
+    }
 }

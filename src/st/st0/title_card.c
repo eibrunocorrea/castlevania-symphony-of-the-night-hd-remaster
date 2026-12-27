@@ -16,6 +16,14 @@ extern u8* D_pspeu_09254EA4;
 
 static s32 D_80180908 = 0;
 
+#ifdef PLATFORM_PSYZ
+// Where a side of the curtain is on a wide screen. It has more to go there in
+// the same time, from the same start.
+static s32 OpenCurtain(s32 x, s32 start, s32 end, s32 more) {
+    return x + (x - start) * more / (end - start);
+}
+#endif
+
 void EntityStageTitleFadeout(Entity* self) {
     Primitive* prim;
     s32 var_s2;
@@ -164,6 +172,17 @@ void EntityStageTitleFadeout(Entity* self) {
         var_s2 += 4;
 
         prim = self->ext.stageTitleCard.prim;
+#ifdef PLATFORM_PSYZ
+        if (g_WideMargin) {
+            const s32 start = (var_s1 + var_s2) / 2;
+
+            var_s1 = OpenCurtain(var_s1, start, -0x40, -WIDE_MORE);
+            var_s2 = OpenCurtain(var_s2, start, 0x140, WIDE_MORE);
+            prim->x0 = prim->x2 = MIN(var_s1, -WIDE_MORE);
+            prim->next->next->x1 = prim->next->next->x3 =
+                MAX(var_s2, 0x100 + WIDE_MORE);
+        }
+#endif
         prim->x1 = prim->x3 = var_s1;
         prim = prim->next;
 
@@ -178,6 +197,11 @@ void EntityStageTitleFadeout(Entity* self) {
         prim->x0 = prim->x2 = var_s2 - 0x40;
         prim = prim->next;
 
+#ifdef PLATFORM_PSYZ
+        // when it ends is up to the game
+        var_s1 = self->ext.stageTitleCard.unk80 - 4;
+        var_s2 = self->ext.stageTitleCard.unk84 + 4;
+#endif
         if ((var_s1 < -0x40) && (var_s2 > 0x140)) {
 
             for (prim = self->ext.stageTitleCard.prim; prim != NULL;
@@ -301,6 +325,13 @@ void EntityStageTitleCard(Entity* self) {
         g_PauseAllowed = false;
         self->ext.stageTitleCard.unk88 = 0x10;
     case 1:
+#ifdef PLATFORM_PSYZ
+        // out of the 256 columns, but not of a wide screen
+        prim = self->ext.stageTitleCard.prim;
+        prim->next->drawMode = prim->next->next->drawMode =
+            g_WideMargin && self->ext.stageTitleCard.unk88 > 1 ? DRAW_HIDE
+                                                               : DRAW_DEFAULT;
+#endif
         if (!--self->ext.stageTitleCard.unk88) {
             self->step++;
         }

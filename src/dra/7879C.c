@@ -2156,6 +2156,12 @@ void func_8011B530(Entity* self) {
     }
 }
 
+#ifdef FIX_UB
+#include "../smoke_puff_data.h"
+#define D_800AD54C smokePuffData.offsetX
+#define D_800AD558 smokePuffData.velocityY
+#define D_800AD570 smokePuffData.scale
+#else
 static s16 D_800AD54C[] = {
     0, -4, -8, -12, -16, -20,
 };
@@ -2167,6 +2173,7 @@ static s32 D_800AD558[] = {
 static s16 D_800AD570[] = {
     0x30, 0x40, 0x50, 0x60, 0x70, 0x80,
 };
+#endif
 
 AnimationFrame D_800AD57C[] = {
     {0x0001, 0x0001}, {0x0001, 0x0002}, {0x0001, 0x0003}, {0x0001, 0x0004},
@@ -2198,7 +2205,7 @@ void EntitySmokePuff(Entity* self) {
     switch (self->step) {
     case 0:
         if (g_Player.status & PLAYER_STATUS_UNK20000) {
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(FIX_UB)
             // Looks like US forgot to initialize this variable.
             paramsHi = self->params >> 8;
 #endif

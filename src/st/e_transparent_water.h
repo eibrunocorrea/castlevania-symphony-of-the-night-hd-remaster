@@ -36,7 +36,7 @@ void EntityTransparentWater(Entity* self) {
     case 0:
         InitializeEntity(g_EInitInteractable);
         self->ext.transparentWater.unk80 = 4;
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 16);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(24, 16));
         if (primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -89,7 +89,9 @@ void EntityTransparentWater(Entity* self) {
 
     prim_xPos = -1 * g_Tilemap.scrollX.i.hi % TILE_WIDTH;
 #if !defined(INVERTED_STAGE)
-    prim_xPos += 0x130;
+    prim_xPos += 0x130 + IF_WIDE(TILE_WIDTH * 3, 0);
+#else
+    prim_xPos -= IF_WIDE(TILE_WIDTH * 3, 0);
 #endif
     if (self->params) {
         prim_xPos = 0x60 + PARAM_OFFSET;
@@ -102,9 +104,9 @@ void EntityTransparentWater(Entity* self) {
     selfY = self->posY.i.hi;
     prim = self->ext.transparentWater.prim;
 #ifdef INVERTED_STAGE
-    while (prim_xPos < 0x100) {
+    while (prim_xPos < 0x100 + WIDE_MORE) {
 #else
-    while (prim_xPos > 0) {
+    while (prim_xPos > -WIDE_MORE) {
 #endif
         prim->u0 = prim->u2 = uCoord;
         prim->u1 = prim->u3 = uCoord + TILE_WIDTH;

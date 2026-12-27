@@ -7,6 +7,50 @@ extern s16 g_WaterXTbl[];
 
 static s16 g_splashAspects[] = {0, 1, 2, 4, -1, -2, -4, 0};
 
+#ifdef FIX_UB
+// Same 188-byte image as water_effects.h. Definitions below are in this
+// order on the disc even though the functions sit between them.
+static s16 unused[];
+static s32 g_SplashYMovement[];
+static s16 g_SurfacingYTbl[];
+static s32 g_SideWaterSpeeds[];
+static s16 g_SideWaterAngles[];
+static s32 g_SmallWaterDropVel[];
+
+static s16 SplashAspect(s32 index) {
+    s32 v;
+
+    if ((u32)index < 8) {
+        return g_splashAspects[index];
+    }
+    if (index < 16) {
+        return unused[index - 8];
+    }
+    if (index < 32) {
+        v = g_SplashYMovement[(index - 16) / 2];
+        return ((index - 16) & 1) ? (s16)(v >> 16) : (s16)v;
+    }
+    if (index < 38) {
+        return g_SurfacingYTbl[index - 32];
+    }
+    if (index < 70) {
+        v = g_SideWaterSpeeds[(index - 38) / 2];
+        return ((index - 38) & 1) ? (s16)(v >> 16) : (s16)v;
+    }
+    if (index < 78) {
+        return g_SideWaterAngles[index - 70];
+    }
+    if (index < 94) {
+        v = g_SmallWaterDropVel[(index - 78) / 2];
+        return ((index - 78) & 1) ? (s16)(v >> 16) : (s16)v;
+    }
+    return g_splashAspects[index];
+}
+#define SPLASH_ASPECT(i) SplashAspect(i)
+#else
+#define SPLASH_ASPECT(i) (g_splashAspects[i])
+#endif
+
 static u16 func_pspeu_0924B480(s16 arg0, s16 arg1, s16 arg2, s16* arg3) {
     s16 temp_s2;
     s16 temp;
@@ -28,7 +72,7 @@ static u16 func_pspeu_0924B480(s16 arg0, s16 arg1, s16 arg2, s16* arg3) {
     temp_s2 = temp;
     *arg3 = temp;
 
-    temp = g_splashAspects[*ptr++];
+    temp = SPLASH_ASPECT(*ptr++);
     if (temp) {
         temp = temp_s2 / temp;
     } else {
@@ -555,7 +599,7 @@ void EntitySurfacingWater(Entity* self) {
             prim->x2 = prim->x0 = x - 9;
             prim->x3 = prim->x1 = x + 9;
             if (params) {
-                temp_s3 = g_splashAspects[params];
+                temp_s3 = SPLASH_ASPECT(params);
                 prim->y2 += 9 / temp_s3;
                 prim->y3 -= 9 / temp_s3;
             }

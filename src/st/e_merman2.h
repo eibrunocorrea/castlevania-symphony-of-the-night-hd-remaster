@@ -538,6 +538,13 @@ void EntityMerman2(Entity* self) {
                 }
                 prim->next->y0 = self->posY.i.hi + 2;
             }
+#ifdef FIX_UB
+            // with the pool full, prim is unset here and in the next step
+            if (primIndex == -1) {
+                self->step_s = 2;
+                break;
+            }
+#endif
             UnkPrimHelper(prim);
             break;
 

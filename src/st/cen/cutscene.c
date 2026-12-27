@@ -231,7 +231,14 @@ void EntityCutscene(Entity* self) {
     DisableAutoPowerOff();
 #endif
 
+#ifdef FIX_UB
+    // Start on the frame after END_CUTSCENE would resume past the end of the
+    // script and run whatever follows it. In this one that ends in a jump to
+    // 0x801FFFE8, which is stack on the PS1 and nothing at all here
+    if (self->step && self->step != DIALOGUE_END) {
+#else
     if (self->step) {
+#endif
         if (g_IsCutsceneDone && !g_SkipCutscene &&
             ((g_Settings.D_8003CB04 & 0x800) || g_GameClearFlag)) {
             if (g_pads[0].tapped & PAD_START) {

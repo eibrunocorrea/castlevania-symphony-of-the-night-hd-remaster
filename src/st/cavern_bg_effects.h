@@ -54,7 +54,7 @@ void func_us_801C12B0(Entity* self) {
         InitializeEntity(g_EInitInteractable);
         self->animSet = 0;
         self->ext.et_801C12B0.unk80 = 4;
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 16);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(32, 16));
         if (primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -82,9 +82,9 @@ void func_us_801C12B0(Entity* self) {
     AnimateEntity(D_us_80181144, self);
     i = (self->params >> 8) & 0xFF;
     ptr = &water_surface_lines[(self->params & 0xFF) * 5];
-    scrollX = g_Tilemap.scrollX.i.hi - 0x10;
+    scrollX = g_Tilemap.scrollX.i.hi - 0x10 - WIDE_MORE;
     scrollY = g_Tilemap.scrollY.i.hi;
-    xOffset = scrollX + 0x120;
+    xOffset = scrollX + 0x120 + WIDE_MORE * 2;
     var_s5 = &D_us_8018112C[self->animCurFrame * 4];
     var_s8 = var_s5[1];
 
@@ -120,7 +120,7 @@ void func_us_801C12B0(Entity* self) {
                 var_s4 = (u32)var_s3 % 126;
             }
             var_s2 -= var_s3;
-            var_s3 -= scrollX + 0x10;
+            var_s3 -= scrollX + 0x10 + WIDE_MORE;
             var_s4 += var_s5[0];
             do {
                 prim->u0 = prim->u2 = var_s4;
@@ -185,7 +185,7 @@ void func_us_801C15F8(Entity* self) {
         InitializeEntity(g_EInitInteractable);
         self->animSet = 0;
         self->ext.et_801C12B0.unk80 = 4;
-        primIndex = g_api.AllocPrimitives(PRIM_TILE, 16);
+        primIndex = g_api.AllocPrimitives(PRIM_TILE, IF_WIDE(32, 16));
         if (primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -211,9 +211,9 @@ void func_us_801C15F8(Entity* self) {
     prim = self->ext.et_801C12B0.prim;
     ptr = &water_tile_rects[(self->params & 0xFF) * 4];
     i = (self->params >> 8) & 0xFF;
-    scrollX = g_Tilemap.scrollX.i.hi - 0x10;
+    scrollX = g_Tilemap.scrollX.i.hi - 0x10 - WIDE_MORE;
     scrollY = g_Tilemap.scrollY.i.hi - 0x10;
-    xOffset = scrollX + 0x120;
+    xOffset = scrollX + 0x120 + WIDE_MORE * 2;
     yOffset = scrollY + 0x100;
 
     for (; i > 0; i--) {
@@ -235,7 +235,7 @@ void func_us_801C15F8(Entity* self) {
             }
 
             var_s2 -= var_s3;
-            var_s3 -= scrollX + 0x10;
+            var_s3 -= scrollX + 0x10 + WIDE_MORE;
 
             if (var_s5 < scrollY) {
                 var_s5 = scrollY;
@@ -320,7 +320,7 @@ void func_us_801C1844(Entity* self) {
         InitializeEntity(g_EInitInteractable);
         self->animSet = 0;
         self->ext.et_801C12B0.unk80 = 4;
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x10);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(32, 0x10));
         if (primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -348,9 +348,9 @@ void func_us_801C1844(Entity* self) {
     prim = self->ext.et_801C12B0.prim;
     sp38 = (self->params >> 8) & 0xFF;
     ptr = &D_us_8018133C[(self->params & 0xFF) * 4];
-    scrollX = g_Tilemap.scrollX.i.hi - 0x10;
+    scrollX = g_Tilemap.scrollX.i.hi - 0x10 - WIDE_MORE;
     scrollY = g_Tilemap.scrollY.i.hi;
-    xOffset = scrollX + 0x120;
+    xOffset = scrollX + 0x120 + WIDE_MORE * 2;
     yOffset = scrollY + 0xE0;
     var_s5 = &D_us_8018112C[20];
     var_s4 = var_s5[1];
@@ -378,8 +378,9 @@ void func_us_801C1844(Entity* self) {
                 var_s2 = xOffset;
             }
             var_s2 -= var_s3;
-            var_s3 -= scrollX + 0x10;
-            var_s6 = ((scrollX / 4) + var_s3) % 0x7E;
+            var_s3 -= scrollX + 0x10 + WIDE_MORE;
+            var_s6 =
+                ((scrollX + WIDE_MORE) / 4 + var_s3 + IF_WIDE(0x7E, 0)) % 0x7E;
             if (var_s7 < scrollY) {
                 var_s7 = scrollY;
             }
@@ -474,7 +475,7 @@ void EntityBgColumnsParallax(Entity* self) {
     if (!self->step) {
         InitializeEntity(g_EInitInteractable);
         self->animSet = 0;
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 10);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(20, 10));
         if (primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -504,7 +505,12 @@ void EntityBgColumnsParallax(Entity* self) {
     scrollY = g_Tilemap.scrollY.i.hi;
     if (scrollY < 0xB0) {
         scrollY /= 2;
-#ifdef FIX_UB
+#ifdef PLATFORM_PSYZ
+        // the columns repeat every 256 pixels, four to go
+        for (int i = IF_WIDE(-4, 0);
+             i < LEN(bg_columns_parallax_props) + IF_WIDE(4, 0); i++) {
+            ptr = bg_columns_parallax_props[(i + 4) % 4];
+#elif defined(FIX_UB)
         // the original while loop does not prevent the function to read
         // outside the array boundaries
         for (int i = 0; i < LEN(bg_columns_parallax_props); i++) {
@@ -514,13 +520,16 @@ void EntityBgColumnsParallax(Entity* self) {
             posX = *ptr++;
             posY = *ptr++;
             flipXY = *ptr++;
+#ifdef PLATFORM_PSYZ
+            posX += ((i + 4) / 4 - 1) * STAGE_WIDTH;
+#endif
             posX -= scrollX;
             posY -= scrollY;
             posYBottom = posY + 0x7E;
-            if (posX < -20) {
+            if (posX < -20 - WIDE_MORE) {
                 continue;
             }
-            if (posX >= STAGE_WIDTH) {
+            if (posX >= STAGE_WIDTH + WIDE_MORE) {
                 break;
             }
             if (posYBottom >= 0 && posY < 0xE0) {
@@ -571,7 +580,7 @@ void func_us_801C1EE4(Entity* self) {
     if (!self->step) {
         InitializeEntity(g_EInitInteractable);
         self->animSet = 0;
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 16);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(32, 16));
         if (primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -625,14 +634,20 @@ void func_us_801C1EE4(Entity* self) {
         var_s2 += yOffset;
         clut = self->ext.et_801C12B0.clut + 0x90;
 
+#ifdef PLATFORM_PSYZ
+        // the waterfalls repeat every 256 pixels, five to go
+        for (int i = IF_WIDE(-5, 0);; i++) {
+            var_s1 = ptr[(i + 5) % 5] + ((i + 5) / 5 - 1) * STAGE_WIDTH;
+#else
         while (true) {
             var_s1 = *ptr++;
+#endif
             var_s1 -= scrollX;
-            if (var_s1 < -2) {
+            if (var_s1 < -2 - WIDE_MORE) {
                 continue;
             }
 
-            if (var_s1 >= 0x100) {
+            if (var_s1 >= 0x100 + WIDE_MORE) {
                 break;
             }
 
@@ -1568,7 +1583,7 @@ void func_us_801C37C8(Entity* self) {
 
     if (scrollX < 0x288) {
         xOffset = 0x218 - scrollX;
-        if (xOffset < 0x100) {
+        if (xOffset < 0x100 + WIDE_MORE) {
             prim->u0 = prim->u2 = 0x11;
             prim->u1 = prim->u3 = 0x80;
         } else {
@@ -1577,7 +1592,7 @@ void func_us_801C37C8(Entity* self) {
         }
     } else if (scrollX < 0x4D8) {
         xOffset = 0x468 - scrollX;
-        if (xOffset < 0x100) {
+        if (xOffset < 0x100 + WIDE_MORE) {
             prim->u0 = prim->u2 = 0x80;
             prim->u1 = prim->u3 = 0x11;
         } else {
@@ -1797,7 +1812,7 @@ void func_us_801C3FB0(Entity* self) {
     if (!self->step) {
         InitializeEntity(g_EInitInteractable);
         self->animSet = 0;
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x10);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(32, 0x10));
         if (primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -1838,11 +1853,11 @@ void func_us_801C3FB0(Entity* self) {
     while (prim != NULL) {
         var_s3 = *ptr++;
         var_s3 -= scrollX;
-        if (var_s3 < -0x1B) {
+        if (var_s3 < -0x1B - WIDE_MORE) {
             continue;
         }
 
-        if (var_s3 >= 0x100) {
+        if (var_s3 >= 0x100 + WIDE_MORE) {
             break;
         }
 
@@ -1927,7 +1942,7 @@ void func_us_801C4228(Entity* self) {
     }
     yOffset = 0x550 - scrollY;
     yMax = yOffset + 0x80;
-    if (yMax > 0 && xOffset < 0x110) {
+    if (yMax > 0 && xOffset < 0x110 + WIDE_MORE) {
         // Prim 1
         prim->x0 = prim->x2 = xOffset;
         prim->x1 = prim->x3 = xOffset + 0x30;
@@ -1986,9 +2001,9 @@ void func_us_801C4228(Entity* self) {
         prim = prim->next;
 
         // Prim 4
-        if (xOffset < 0x110) {
+        if (xOffset < 0x110 + WIDE_MORE) {
             prim->x0 = prim->x2 = xOffset;
-            prim->x1 = prim->x3 = 0x110;
+            prim->x1 = prim->x3 = 0x110 + WIDE_MORE;
             prim->y0 = prim->y1 = yOffset;
             prim->y2 = prim->y3 = yMax;
             prim->drawMode = DRAW_UNK02;

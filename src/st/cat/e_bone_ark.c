@@ -1260,6 +1260,15 @@ void EntityBoneArk(Entity* self) {
 // nb. This must be defined after pad2_anim_debug.h to align PSP data
 static s16 skeleton_yOffsets[] = {
     10, -20, -21, -22, -8, -20, -19, -8, -6, 0, 4, 8, 10, 0, 0, 0};
+#ifdef FIX_UB
+// The flee anim draws frames 0x27 to 0x29. The PS1 reads past the table into
+// the e_discus_lord .data: CAT.BIN 0x2302 holds 0x407, 0x508 and 0.
+static s16 flee_yOffsets[] = {0x407, 0x508, 0};
+#define Y_OFFSET(f)                                                            \
+    ((f) < 0x27 ? skeleton_yOffsets[f] : flee_yOffsets[(f) - 0x27])
+#else
+#define Y_OFFSET(f) (skeleton_yOffsets[f])
+#endif
 
 void EntityBoneArkSkeleton(Entity* self) {
     Entity* otherSkeletonEntity;
@@ -1461,6 +1470,6 @@ void EntityBoneArkSkeleton(Entity* self) {
 
     self->ext.boneArk.skeletonPosX = self->posX.i.hi;
     self->ext.boneArk.skeletonPosY =
-        (self->posY.i.hi + skeleton_yOffsets[self->animCurFrame]) -
+        (self->posY.i.hi + Y_OFFSET(self->animCurFrame)) -
         self->ext.boneArk.unk8C.i.hi;
 }

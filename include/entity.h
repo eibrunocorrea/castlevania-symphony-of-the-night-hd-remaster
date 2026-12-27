@@ -17,6 +17,12 @@ typedef union {
     s32 s32[0xF];
 } ET_Placeholder;
 
+// bo6 func_us_801BE79C: square around Richter that grows 2px a frame
+typedef struct {
+    /* 0x7C */ s16 halfWidth;
+    /* 0x7E */ s16 halfHeight;
+} ET_RicGrowingSquare;
+
 typedef struct {
     /* 0x7C */ u16 timer;
     /* 0x7E */ s16 : 16;
@@ -183,8 +189,22 @@ typedef struct {
     /* 0x84 */ s16 unk84;
     /* 0x86 */ s16 unk86;
     /* 0x88 */ s32 unk88;
+#ifdef PLATFORM_64BIT
+    s32 _align_parent[2];
+#endif
     /* 0x8C */ struct Entity* parent;
     /* 0x90 */ s32 unk90;
+#ifdef PLATFORM_64BIT
+    // what ET_Weapon keeps up to unk9A is in use at the same time
+    s32 _align_unk9C[2];
+    s32 unk9C;
+    struct Entity* other;
+    s32 unkA0;
+    u8 anim;
+    u8 unkAD;
+    s16 unkA4;
+    s16 unkA6;
+#else
     /* 0x94 */ struct Entity* other;
     /* 0x98 */ s32 unk98;
     /* 0x9C */ s32 unk9C;
@@ -194,6 +214,7 @@ typedef struct {
     /* 0xA8 */ s32 unkA8;
     /* 0xAC */ u8 anim;
     /* 0xAD */ u8 unkAD;
+#endif
 } ET_WeaponUnk030;
 
 typedef struct {
@@ -391,6 +412,9 @@ typedef struct {
     /* 0x86 */ s16 unk86;
     /* 0x88 */ s16 childPalette;
     /* 0x8A */ s16 unk8A;
+#ifdef PLATFORM_64BIT
+    s32 _align_parent[2];
+#endif
     /* 0x8C */ struct Entity* parent;
     /* 0x90 */ s16 unk90;
     /* 0x92 */ s16 unk92;
@@ -402,9 +426,6 @@ typedef struct {
     /* 0x9E */ s16 unk9E;
     /* 0xA0 */ s16 unkA0;
     /* 0xA4 */ byte pad[10];
-#ifdef PLATFORM_64BIT
-    s32 _align_anim[2];
-#endif
     /* 0xAC */ u8 anim;
     /* 0xAD */ u8 padAD;
     /* 0xAE */ s16 equipId;
@@ -446,6 +467,9 @@ typedef struct {
     /* 0x86 */ s16 unk86;
     /* 0x88 */ s16 childPalette;
     /* 0x8A */ s16 unk8A;
+#ifdef PLATFORM_64BIT
+    s32 _align_parent[2];
+#endif
     /* 0x8C */ struct Entity* parent;
     /* 0x90 */ struct Entity* target;
     /* 0x94 */ s16 unk94;
@@ -457,9 +481,8 @@ typedef struct {
     /* 0xA2 */ s16 unkA2;
     /* 0xA4 */ s16 unkA4;
     /* 0xA6 */ u16 : 16;
+#ifndef PLATFORM_64BIT
     /* 0xA8 */ u32 : 32;
-#ifdef PLATFORM_64BIT
-    s32 _align_anim[1];
 #endif
     /* 0xAC */ u8 anim;
     /* 0xAD */ u8 unkAD;
@@ -475,6 +498,9 @@ typedef struct {
     /* 0x86 */ s16 unk86;
     /* 0x88 */ s16 childPalette;
     /* 0x8A */ s16 unk8A;
+#ifdef PLATFORM_64BIT
+    s32 _align_parent[2];
+#endif
     /* 0x8C */ struct Entity* parent;
     /* 0x90 */ s16 unk90;
     /* 0x92 */ s16 unk92;
@@ -487,9 +513,6 @@ typedef struct {
     /* 0xA0 */ u32 : 32;
     /* 0xA4 */ u32 : 32;
     /* 0xA8 */ u32 : 32;
-#ifdef PLATFORM_64BIT
-    s32 _align_anim[2];
-#endif
     /* 0xAC */ u8 anim;
 } ET_ShamanShieldStar;
 
@@ -503,6 +526,9 @@ typedef struct {
     /* 0x86 */ s16 unk86;
     /* 0x88 */ s16 childPalette;
     /* 0x8A */ s16 unk8A;
+#ifdef PLATFORM_64BIT
+    s32 _align_parent[2];
+#endif
     /* 0x8C */ struct Entity* parent;
     /* 0x90 */ s16 unk90;
     /* 0x92 */ s16 unk92;
@@ -512,9 +538,6 @@ typedef struct {
     /* 0x9A */ s16 unk9A;
     /* 0x9C */ u8 unk9C;
     /* 0x9D */ u8 pad[15];
-#ifdef PLATFORM_64BIT
-    s32 _align_anim[2];
-#endif
     /* 0xAC */ u8 anim;
     /* 0xAD */ u8 padAD;
     /* 0xAE */ s16 equipId;
@@ -525,7 +548,10 @@ typedef struct {
     s16 unk7E;
     s32 unk80;
     s16 pad[21];
-    s16 foodId;
+#ifdef PLATFORM_64BIT
+    s16 _align_foodId[6];
+#endif
+    s16 foodId; // same as ET_Weapon.equipId
 } ET_Food;
 
 typedef struct {
@@ -565,6 +591,11 @@ typedef struct {
     /* 0x88 */ s32 : 32;
     /* 0x8C */ u16 palette;
     /* 0x8E */ char pad_8E[0x12];
+#ifdef PLATFORM_64BIT
+    // CheckMermanEnteringWater is used by both kinds of merman, and the other
+    // one starts with a pointer
+    s32 : 32;
+#endif
     /* 0xA0 */ u8 isUnderwater;
     /* 0xA1 */ u8 ignoreCol;
 } ET_Merman;
@@ -815,7 +846,28 @@ typedef struct {
     /* 0x89 */ u8 speed;
     /* 0x8A */ u16 : 16;
     /* 0x8C */ s32 unk8C;
+    /* 0x90 */ s32 accelY;
 } ET_ExplosionPuffOpaque;
+
+// RBO1
+typedef struct {
+    /* 0x7C */ s32 : 32;
+    /* 0x80 */ s16 timer;
+    /* 0x82 */ s16 angle;
+    /* 0x84 */ s32 prevHitPoints;
+    /* 0x88 */ char pad_88[0x18];
+    /* 0xA0 */ struct Entity* parent;
+    /* 0xA4 */ s16 : 16;
+    /* 0xA6 */ s16 rotVel;
+} ET_Beelzebub;
+
+typedef struct {
+    /* 0x7C */ struct Primitive* prim;
+    /* 0x80 */ s32 : 32;
+    /* 0x84 */ s16 lengths[7];
+    /* 0x92 */ char pad_92[0xE];
+    /* 0xA0 */ struct Entity* parent;
+} ET_BeelzebubChains;
 
 typedef struct ET_CastleDoor {
     /* 0x7C */ struct Primitive* prim;
@@ -852,6 +904,9 @@ typedef struct {
 
 typedef struct {
     /* 0x7C */ char pad_0[0xC];
+#ifdef PLATFORM_64BIT
+    s32 _align_unk88[1];
+#endif
     /* 0x88 */ u16 unk88;
 } ET_801D0B78;
 
@@ -876,7 +931,9 @@ typedef struct {
     /* 0x8D */ u8 unk8D;
     /* 0x8E */ u8 unk8E;
     /* 0x8F */ u8 : 8;
-    /* 0x90 */ s32 : 32;
+    /* 0x90 */ u8 unk90;
+    /* 0x91 */ u8 : 8;
+    /* 0x92 */ s16 : 16;
     /* 0x94 */ s32 : 32;
     /* 0x98 */ s32 : 32;
     /* 0x9C */ s16 rotate;
@@ -887,7 +944,8 @@ typedef struct {
     /* 0xA8 */ u8 unkA8;
     /* 0xA9 */ u8 : 8;
     /* 0xAA */ u16 : 16;
-    /* 0xAC */ s32 : 32;
+    /* 0xAC */ s16 unkAC;
+    /* 0xAE */ s16 : 16;
     /* 0xB0 */ u16 unkB0[2];
     /* 0xB4 */ u16 unkB4[2];
 } ET_GurkhaHammer;
@@ -923,6 +981,73 @@ typedef struct {
     /* 0xB0 */ u16 unkB0[2];
     /* 0xB4 */ u16 unkB4[2];
 } ET_Galamoth;
+
+// func_us_801983EC and func_us_8019C7B8_from_rcen (rbo8) lightning
+typedef struct {
+    /* 0x7C */ struct Primitive* prim;
+    /* 0x80 */ struct Primitive* primTwo;
+    /* 0x84 */ s16 boltAngle;
+    /* 0x86 */ s16 angleStep;
+    /* 0x88 */ u8 unk88;
+    /* 0x89 */ u8 : 8;
+    /* 0x8A */ u16 : 16;
+    /* 0x8C */ s16 segmentsBeforeAim;
+    /* 0x8E */ s16 reach;
+    /* 0x90 */ u32 : 32;
+    /* 0x94 */ u32 : 32;
+    /* 0x98 */ u32 : 32;
+    /* 0x9C */ u32 : 32;
+    /* 0xA0 */ struct Entity* sourceOrb;
+} ET_GalamothLightning;
+
+typedef struct {
+    /* 0x7C */ s32 : 32;
+#ifdef PLATFORM_64BIT
+    s32 : 32; // like the pointer of ET_DeathBoss, which reads these too
+#endif
+    /* 0x80 */ s16 unk80;
+    /* 0x82 */ s16 unk82;
+    /* 0x84 */ s32 : 32;
+    /* 0x88 */ s32 : 32;
+    /* 0x8C */ s32 : 32;
+    /* 0x90 */ s32 : 32;
+    /* 0x94 */ s32 : 32;
+    /* 0x98 */ s32 : 32;
+    /* 0x9C */ struct Entity* parent;
+    /* 0xA0 */ struct Entity* unkA0;
+} ET_8019D4CC;
+
+typedef struct {
+    /* 0x7C */ s32 : 32;
+    /* 0x80 */ s16 unk80;
+    /* 0x82 */ s16 unk82;
+    /* 0x84 */ s32 : 32;
+    /* 0x88 */ s32 : 32;
+    /* 0x8C */ s32 unk8C;
+    /* 0x90 */ s32 : 32;
+    /* 0x94 */ s32 : 32;
+    /* 0x98 */ s32 : 32;
+    /* 0x9C */ struct Entity* parent;
+} ET_8019E920;
+
+typedef struct {
+    /* 0x7C */ s32 : 32;
+#ifdef PLATFORM_64BIT
+    s32 : 32; // like the pointer of ET_DeathBoss, which reads these too
+#endif
+    /* 0x80 */ s16 unk80;
+    /* 0x82 */ s16 unk82;
+    /* 0x84 */ s32 unk84;
+    /* 0x88 */ s16 : 16;
+    /* 0x8A */ u8 unk8A;
+    /* 0x8B */ u8 : 8;
+    /* 0x8C */ u8 unk8C;
+    /* 0x8D */ s32 : 24;
+    /* 0x90 */ s32 : 32;
+    /* 0x94 */ s32 : 32;
+    /* 0x98 */ s32 : 32;
+    /* 0x9C */ struct Entity* parent;
+} ET_8019C924;
 
 typedef struct {
     /* 0x7C */ struct Primitive* prim;
@@ -991,6 +1116,9 @@ typedef struct {
 
 typedef struct {
     /* 0x7C */ s32 : 32;
+#ifdef PLATFORM_64BIT
+    s32 : 32; // like the pointer of ET_DeathBoss, which reads these too
+#endif
     /* 0x80 */ s16 timer;
     /* 0x82 */ s16 angle;
     /* 0x84 */ s32 speed;
@@ -1016,11 +1144,15 @@ typedef struct {
 
 typedef struct {
     /* 0x7C */ Primitive* prim;
+#ifdef PLATFORM_64BIT
+    char pad[0x20];
+#else
     /* 0x80 */ char pad[0x24];
+#endif
     /* 0xA4 */ s16 unkA4;
     /* 0xA6 */ s16 unkA6;
 #ifdef PLATFORM_64BIT
-    s32 _pad_unkA8[1];
+    s32 _pad_unkA8[2];
     u8 unkA8[8];
 #else
     /* 0xA8 */ void* unkA8;
@@ -1036,7 +1168,11 @@ typedef struct {
 } ET_AfterImage;
 
 typedef struct {
+#ifdef PLATFORM_64BIT
+    char pad[0x3E]; // where the factory and the weapons have it
+#else
     char pad[0x32];
+#endif
     s16 unkAE;
 } ET_EntitySlot16;
 
@@ -1451,9 +1587,6 @@ typedef struct {
     /* 0xB2 */ s16 unkB2;
 } ET_Subweapon;
 typedef struct {
-#ifdef PLATFORM_64BIT
-    s32 _align_parent[2];
-#endif
     s16 timer;
     s16 angle;
     s16 unk80;
@@ -1461,6 +1594,9 @@ typedef struct {
     s16 hitboxState;
     /* 0x86 */ s16 : 16;
     /* 0x88 */ s32 : 32;
+#ifdef PLATFORM_64BIT
+    s32 _align_parent[2];
+#endif
     /* 0x8C */ struct Entity* parent;
     /* 0x90 */ s32 : 32;
     /* 0x94 */ s32 : 32;
@@ -1631,6 +1767,14 @@ typedef struct {
 } ET_8016D9C4;
 
 typedef struct {
+    /* 0x7C */ u8 unk7C[8];
+    /* 0x84 */ s16 unk84;
+    /* 0x86 */ s16 unk86;
+    /* 0x88 */ u8 unk88;
+    /* 0x89 */ u8 unk89;
+} ET_8019D330;
+
+typedef struct {
     struct Primitive* prim1;
     struct Primitive* prim2;
     struct Primitive* prim3;
@@ -1701,6 +1845,9 @@ typedef struct {
 
 typedef struct {
     u32 unk24[10];
+#ifdef PLATFORM_64BIT
+    s32 _align_unk28[2]; // past the end of ET_PlayerBlink
+#endif
     u8 unk28;
     u8 unk29;
 } ET_80123B40;
@@ -1975,6 +2122,16 @@ typedef struct {
     /* 0x7C */ Primitive* prim;
     /* 0x80 */ s16 timer;
 } ET_DebugCerberusGate;
+
+// BO7 Cerberus
+typedef struct {
+    /* 0x7C */ char pad_7C[0x4];
+    /* 0x80 */ s16 timer;
+    /* 0x82 */ char pad_82[0x2];
+    /* 0x84 */ u8 retreat;
+    /* 0x85 */ u8 flameCount;
+    /* 0x86 */ u8 howlCount;
+} ET_Cerberos;
 
 // CHI Room3, Middle, Falling Stairs
 typedef struct {
@@ -2522,8 +2679,12 @@ typedef struct {
 typedef struct {
     /* 0x7C */ struct Entity* next;
     /* 0x80 */ s16 timer;
-    /* 0x82 */ s16 : 16;
+    /* 0x82 */ s16 angle;
     /* 0x84 */ s16 offsets[26];
+#ifdef PLATFORM_64BIT
+    // in 32 bits this is the space of Entity.unkB8, which follows
+    s16 lastOffset[2];
+#endif
 } ET_MedusaUnk1A;
 
 typedef struct {
@@ -2853,6 +3014,9 @@ typedef struct {
 typedef struct {
     /* 0x7C */ struct Primitive* unk7C;
     /* 0x80 */ s32 unk80;
+#ifdef PLATFORM_64BIT
+    s32 _align_unk84[1];
+#endif
     /* 0x84 */ u8 unk84;
     /* 0x85 */ u8 : 8;
     /* 0x86 */ u8 : 8;
@@ -3202,6 +3366,9 @@ typedef struct {
 typedef struct {
     /* 0x7C */ u32 : 32;
     /* 0x80 */ u32 : 32;
+#ifdef PLATFORM_64BIT
+    s32 _align_unk84[2];
+#endif
     /* 0x84 */ u8 unk84;
     /* 0x85 */ u32 : 24;
     /* 0x88 */ u32 : 32;
@@ -3223,18 +3390,22 @@ typedef struct {
     /* 0x86 */ u16 unk86;
     /* 0x88 */ u16 unk88;
     /* 0x8A */ u16 unk8A;
-    /* 0x8C */ u32 unk8C;
+    /* 0x8C */ f32 unk8C;
     /* 0x90 */ struct Primitive* unk90;
     /* 0x94 */ struct Primitive* unk94;
     /* 0x98 */ s16 unk98;
     /* 0x9A */ s16 : 16;
     /* 0x9C */ u16 unk9C;
     /* 0x9E */ u16 unk9E;
+#if VERSION < VER_BETA_HD
+    /* 0xA0 */ u8 unkA8[8];
+#else
     /* 0xA0 */ s16 unkA0;
     /* 0xA2 */ s16 unkA2;
     /* 0xA4 */ s16 unkA4;
     /* 0xA6 */ s16 : 16;
     /* 0xA8 */ u8 unkA8[8];
+#endif
 } ET_FrozenShade;
 
 typedef struct {
@@ -3441,6 +3612,7 @@ typedef struct {
     /* 0xA4 */ s32 pad[2];
     /* 0xAC */ struct Entity* poltergeist;
     /* 0xB0 */ u8 unkB0;
+    /* 0xB1 */ u8 unkB1;
 } ET_SpectralSword;
 
 typedef struct {
@@ -3757,6 +3929,22 @@ typedef struct {
 } ET_Harpy;
 
 typedef struct {
+    /* 0x7C */ Primitive* prim1;
+    /* 0x80 */ Primitive* unk80;
+    /* 0x84 */ s16 unk84[4];
+    /* 0x8C */ s32 : 32;
+    /* 0x90 */ s32 : 32;
+    /* 0x94 */ s32 : 32;
+    /* 0x98 */ s32 : 32;
+    /* 0x9C */ s32 : 32;
+    /* 0xA0 */ s16 unkA0;
+    /* 0xA2 */ s16 : 16;
+    /* 0xA4 */ s16 unkA4;
+    /* 0xA6 */ s16 unkA6;
+    /* 0xA8 */ s32 unkA8;
+} ET_801B1738;
+
+typedef struct {
     /* 0x7C */ Primitive* prim;
     /* 0x80 */ s16 timer;
     /* 0x82 */ s16 : 16;
@@ -3854,7 +4042,8 @@ typedef struct {
     /* 0x7E */ u16 : 16;
     /* 0x80 */ u8 walkDirection;
     /* 0x81 */ u8 : 8;
-    /* 0x82 */ u16 : 16;
+    /* 0x82 */ u8 : 8;
+    /* 0x83 */ u8 deathPartFallDurationAlt;
     /* 0x84 */ u8 attackCount;
     /* 0x85 */ u8 : 8;
     /* 0x86 */ u16 : 16;
@@ -4157,6 +4346,17 @@ typedef struct {
 } ET_FireDemon;
 
 typedef struct {
+    /* 0x7C */ u8 angle;
+    /* 0x80 */ f32 x;
+    /* 0x84 */ f32 y;
+    /* 0x88 */ f32 prevX;
+    /* 0x8C */ f32 prevY;
+    /* 0x90 */ s32 : 32;
+    /* 0x94 */ u8 timer;
+    /* 0x95 */ u8 spawnTimer;
+} ET_FireDemonBat;
+
+typedef struct {
     s32 : 32;
     s16 deathTimer;
     s16 angle;
@@ -4436,7 +4636,7 @@ typedef struct {
     /* 0x84 */ s32 : 32;
     /* 0x88 */ Primitive* prim2;
     /* 0x8C */ s32 unk8C;
-    /* 0x90 */ s32 : 32;
+    /* 0x90 */ Primitive* firePrim;
     /* 0x94 */ struct Entity* unk94;
 } ET_Hippogryph;
 
@@ -4839,6 +5039,142 @@ typedef struct {
 } ET_Scarecrow;
 
 typedef struct {
+    /* 0x7C */ Primitive* prim;
+    /* 0x80 */ OlroxPrim* unk80;
+    /* 0x84 */ OlroxPrim* unk84;
+    /* 0x88 */ u8 unk88;
+    /* 0x89 */ u8 unk89;
+    /* 0x8A */ u8 unk8A;
+    /* 0x8B */ u8 : 8;
+    /* 0x8C */ u32 : 32;
+    /* 0x90 */ s16 unk90;
+    /* 0x92 */ s16 unk92;
+    /* 0x94 */ s16 unk94;
+    /* 0x96 */ u16 : 16;
+    /* 0x98 */ u8 unk98;
+    /* 0x99 */ u8 unk99;
+    /* 0x9A */ u8 : 8;
+    /* 0x9B */ u8 unk9B;
+    /* 0x9C */ Primitive* unk9C;
+    /* 0xA0 */ u32 : 32;
+    /* 0xA4 */ u32 : 32;
+    /* 0xA8 */ u8 unkA8;
+    /* 0xA9 */ u8 unkA9;
+    /* 0xAA */ u8 unkAA;
+    /* 0xAB */ u8 : 8;
+    /* 0xAC */ u8 unkAC;
+    /* 0xAD */ u8 unkAD;
+} ET_801B365C;
+
+typedef struct {
+    /* 0x7C */ Primitive* prim;
+    /* 0x80 */ s16 unk80;
+    /* 0x82 */ s16 unk82;
+    /* 0x84 */ s16 unk84;
+    /* 0x86 */ s16 unk86;
+    /* 0x88 */ s16 unk88;
+    /* 0x8A */ s16 unk8A;
+    /* 0x8C */ s16 unk8C;
+    /* 0x8E */ s16 unk8E;
+    /* 0x90 */ s16 unk90;
+    /* 0x92 */ s16 unk92;
+    /* 0x94 */ s16 unk94;
+    /* 0x96 */ s16 unk96;
+    /* 0x98 */ s16 unk98;
+    /* 0x9A */ s16 unk9A;
+    /* 0x9C */ s16 unk9C;
+    /* 0x9E */ s16 unk9E;
+    /* 0xA0 */ s16 unkA0;
+    /* 0xA2 */ s16 unkA2;
+    /* 0xA4 */ s16 unkA4;
+    /* 0xA6 */ s16 unkA6;
+    /* 0xA8 */ s16 unkA8;
+} ET_801B619C;
+
+typedef struct {
+    /* 0x7C */ u32 : 32;
+    /* 0x80 */ u32 : 32;
+    /* 0x84 */ u32 : 32;
+    /* 0x88 */ u32 : 32;
+    /* 0x8C */ OlroxPrim* unk8C;
+} ET_801B5470;
+
+typedef struct {
+    /* 0x7C */ Primitive* prim;
+    /* 0x80 */ s16 unk80;
+    /* 0x82 */ u16 : 16;
+    /* 0x84 */ u8 unk84;
+    /* 0x85 */ u8 : 8;
+    /* 0x86 */ u16 : 16;
+    /* 0x88 */ s16 unk88;
+    /* 0x8A */ u16 : 16;
+    /* 0x8C */ u32 : 32;
+    /* 0x90 */ u32 : 32;
+    /* 0x94 */ s16 unk94;
+    /* 0x96 */ u16 : 16;
+    /* 0x98 */ u32 : 32;
+    /* 0x9C */ u32 : 32;
+    /* 0xA0 */ u32 : 32;
+    /* 0xA4 */ u32 : 32;
+#ifdef PLATFORM_64BIT
+    s32 _align_unkA9[6]; // the laser writes it as olroxLaser.unkA9
+#endif
+    /* 0xA8 */ u8 unkA8;
+    /* 0xA9 */ u8 unkA9;
+    /* 0xAA */ u16 : 16;
+    /* 0xAC */ u8 : 8;
+    /* 0xAD */ u8 unkAD;
+} ET_801B551C;
+
+typedef struct {
+    /* 0x7C */ Primitive* prim;
+    /* 0x80 */ s16 unk80;
+    /* 0x82 */ s16 unk82;
+    /* 0x84 */ s16 unk84;
+    /* 0x86 */ s16 unk86;
+    /* 0x88 */ s16 unk88;
+    /* 0x8A */ s16 unk8A;
+    /* 0x8C */ s16 unk8C;
+    /* 0x8E */ s16 unk8E;
+    /* 0x90 */ u8 unk90;
+    /* 0x91 */ u8 unk91;
+    /* 0x92 */ u8 unk92;
+    /* 0x93 */ u8 unk93;
+    /* 0x94 */ u8 unk94;
+    /* 0x95 */ u8 : 8;
+    /* 0x96 */ u16 : 16;
+    /* 0x98 */ u16 : 16;
+    /* 0x9A */ u8 unk9A;
+} ET_801B6CA4;
+
+typedef struct {
+    /* 0x7C */ Primitive* prim;
+    /* 0x80 */ u32 : 32;
+    /* 0x84 */ u32 : 32;
+    /* 0x88 */ u32 : 32;
+    /* 0x8C */ u32 : 32;
+    /* 0x90 */ u32 : 32;
+    /* 0x94 */ s16 timer;
+} ET_801B76E4;
+
+typedef struct {
+    /* 0x7C */ Primitive* prim;
+    /* 0x80 */ Primitive* unk80;
+    /* 0x84 */ s16 unk84;
+    /* 0x86 */ u16 : 16;
+    /* 0x88 */ s16 unk88;
+    /* 0x8A */ u16 : 16;
+    /* 0x8C */ u32 : 32;
+    /* 0x90 */ u32 : 32;
+    /* 0x94 */ s16 unk94;
+    /* 0x96 */ u16 : 16;
+    /* 0x98 */ u32 : 32;
+    /* 0x9C */ Primitive* unk9C;
+    /* 0xA0 */ u32 : 32;
+    /* 0xA4 */ struct Entity* unkA4;
+} ET_801B7CC8;
+
+typedef struct {
     /* 0x7C */ struct Primitive* prim;
     /* 0x80 */ s16 timer;
     /* 0x82 */ s16 timer2;
@@ -4895,6 +5231,9 @@ typedef struct {
     /* 0x84 */ s32 : 32;
     /* 0x88 */ s32 : 32;
     /* 0x8C */ s32 : 32;
+#ifdef PLATFORM_64BIT
+    s32 _align_unk90[1];
+#endif
     /* 0x90 */ u8 unk90;
 } ET_CaveTrollUnk;
 
@@ -4941,6 +5280,7 @@ typedef struct {
 typedef union { // offset=0x7C
     struct Primitive* prim;
     ET_Placeholder ILLEGAL;
+    ET_RicGrowingSquare ricGrowingSquare;
     ET_RdaiArcher rdaiArcher;
     ET_TimerOnly timer;
     ET_UTimerOnly utimer;
@@ -4952,6 +5292,7 @@ typedef union { // offset=0x7C
     ET_801CC9B4 et_801CC9B4;
     ET_HellfireHandler hellfireHandler;
     ET_8016D9C4 et_8016D9C4;
+    ET_8019D330 et_8019D330;
     ET_ReboundStoneCrashExplosion reboundStoneCrashExplosion;
     ET_CrossBoomerang crossBoomerang;
     ET_Subweapon subweapon;
@@ -5035,6 +5376,8 @@ typedef union { // offset=0x7C
     ET_RoomTransition2 roomTransition2;
     ET_80192998 e_80192998;
     ET_ExplosionPuffOpaque opaquePuff;
+    ET_Beelzebub beelzebub;
+    ET_BeelzebubChains beelzebubChains;
     ET_FireWarg fireWarg;
     ET_FireWargHelper fireWargHelper;
     ET_ShuttingWindow shuttingWindow;
@@ -5045,7 +5388,11 @@ typedef union { // offset=0x7C
     ET_801D0B78 et_801D0B78;
     ET_WaterEffects waterEffects;
     ET_GurkhaHammer GH_Props;
+    ET_8019D4CC et_8019D4CC;
+    ET_8019E920 et_8019E920;
+    ET_8019C924 et_8019C924;
     ET_Galamoth galamoth;
+    ET_GalamothLightning galamothLightning;
     ET_TransparentWater transparentWater;
     ET_HeartRoomGoldDoor heartRoomGoldDoor;
     ET_CastleDoorTransition castleDoorTransition;
@@ -5110,6 +5457,7 @@ typedef union { // offset=0x7C
 
     ET_DemonSwitchWall demonSwitchWall;
     ET_DebugCerberusGate debugCerberusGate;
+    ET_Cerberos cerberos;
     ET_FallingStairs fallingStairs;
     ET_SalemWitch salemWitch;
     ET_SalemWitchTribolt salemWitchTribolt;
@@ -5254,6 +5602,7 @@ typedef union { // offset=0x7C
     ET_ShaftOrb shaftOrb;
     ET_BoneArk boneArk;
     ET_Harpy harpy;
+    ET_801B1738 et_801B1738;
     ET_CloakedKnight cloakedKnight;
     ET_CloakedKnightAura cloakedKnightAura;
     ET_CloakedKnightSword cloakedKnightSword;
@@ -5286,6 +5635,7 @@ typedef union { // offset=0x7C
     ET_Salome salome;
     ET_FloorTrap floorTrap;
     ET_FireDemon fireDemon;
+    ET_FireDemonBat fireDemonBat;
     ET_Bitterfly bitterfly;
     ET_Imp imp;
     ET_801806B0 et_801806B0;
@@ -5343,6 +5693,13 @@ typedef union { // offset=0x7C
     ET_SniperOfGothArrow sniperOfGothArrow;
     ET_TinMan tinman;
     ET_Scarecrow scarecrow;
+    ET_801B365C et_801B365C;
+    ET_801B619C et_801B619C;
+    ET_801B5470 et_801B5470;
+    ET_801B551C et_801B551C;
+    ET_801B6CA4 et_801B6CA4;
+    ET_801B76E4 et_801B76E4;
+    ET_801B7CC8 et_801B7CC8;
     ET_SpectralSwordRdai spectralSwordRdai;
     ET_BlackPanther blackPanther;
     ET_CaveTroll et_caveTroll;

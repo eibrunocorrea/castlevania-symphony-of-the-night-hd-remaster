@@ -463,6 +463,12 @@ static AnimationFrame D_us_801828CC[] = {
 static AnimationFrame D_us_801828EC[] = {
     POSE(4, 0xCB, 3), POSE(6, 0xCC, 3), POSE(5, 0xCD, 3),
     POSE(5, 0xCE, 3), POSE(5, 0xCF, 3), POSE(0x40, 0xF, 3),
+#ifdef FIX_UB
+    // Without its end, it goes on with the animation that comes next in memory
+    POSE(1, 0xC7, 3), POSE(1, 0xC7, 3), POSE(1, 0xC7, 3),
+    POSE(2, 0xC7, 3), POSE(4, 0xC8, 3), POSE(4, 0xC9, 3),
+    POSE(4, 0xCA, 3), POSE(4, 0xCB, 3), POSE_END,
+#endif
 };
 
 static AnimationFrame D_us_80182904[] = {

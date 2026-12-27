@@ -2,6 +2,12 @@
 #include "dra.h"
 #include "dra_bss.h"
 #include <scratchpad.h>
+#ifdef PLATFORM_PSYZ
+#include "../pc/scene.h"
+#include "../pc/roomart.h"
+#include "../pc/spriteart.h"
+#include "../pc/effectart.h"
+#endif
 
 void func_800EB758(
     s16 pivotX, s16 pivotY, Entity* e, u8 flags, POLY_GT4* p, u8 flipX) {
@@ -137,6 +143,13 @@ typedef struct {
     POLY_GT4* poly;
 } EntitiesRenderer;
 
+#ifdef USE_PLAYER_MARIA
+int MariaPose(int animSet, int pose);
+#endif
+#ifdef PLATFORM_PSYZ
+void KeepPlayerPose(void);
+#endif
+
 void RenderEntities(void) {
     s16 polyX;
     s16 polyY;
@@ -156,11 +169,16 @@ void RenderEntities(void) {
     POLY_GT4* poly;
     EntitiesRenderer* r;
 #ifdef PLATFORM_PSYZ
+    s32 drop;
+    s32 art;
+    POLY_GT4* first;
     POLY_GT4 _poly;
     poly = &_poly;
     setPolyGT4(poly);
     EntitiesRenderer _r;
     r = &_r;
+    KeepPlayerPose();
+    SpriteArt_Observe(D_800A3B70[1]);
 #else
     poly = (POLY_GT4*)SPAD(0);
     setPolyGT4(poly);
@@ -171,6 +189,10 @@ void RenderEntities(void) {
     r->ot = g_CurrentBuffer->ot;
     for (r->index = 0, entity = g_Entities; r->index < TOTAL_ENTITY_COUNT;
          r->index++, entity++) {
+#ifdef PLATFORM_PSYZ
+        Scene_Owner(SCENE_OWNER_ENTITY, r->index);
+        drop = RoomArt_NextActor(r->index);
+#endif
         if ((r->animSet = entity->animSet) == 0 |
             (r->animCurFrame = entity->animCurFrame) == 0) {
             continue;
@@ -182,6 +204,9 @@ void RenderEntities(void) {
         r->flipX = entity->facingLeft << 1;
         r->x = entity->posX.i.hi + g_cameraOffsetX;
         r->y = entity->posY.i.hi + g_cameraOffsetY;
+#ifdef PLATFORM_PSYZ
+        r->y += drop;
+#endif
         if (r->x < -512 || r->x > 512 || r->y < -512 || r->y > 512) {
             continue;
         }
@@ -195,6 +220,9 @@ void RenderEntities(void) {
             spriteBank = (s16**)g_api.o.spriteBanks;
             spriteBank = &spriteBank[r->animSet & 0x7FFF];
             spriteBank = (s16**)spriteBank[0];
+#ifdef USE_PLAYER_MARIA
+            pose = MariaPose(r->animSet, pose);
+#endif
             animFrame = spriteBank[pose];
         }
         r->spriteSheetIdx = *animFrame++;
@@ -332,10 +360,27 @@ void RenderEntities(void) {
                 }
             }
             *r->poly = *poly;
+#ifdef PLATFORM_PSYZ
+            if (!SpriteArt_Add(&r->ot[entity->zPriority], r->poly, r->index,
+                               r->spriteSheetIdx,
+                               palette & PAL_UNK_FLAG ? palette & 0x7FFF
+                                                      : animFrame[2] + palette,
+                               r->w, r->h, r->flipX != 0) &&
+                !SpriteArt_AddWhole(
+                    &r->ot[entity->zPriority], r->poly, r->index, r->xPivot,
+                    r->yPivot, r->w, r->h, r->flipX != 0)) {
+                addPrim(&r->ot[entity->zPriority], r->poly);
+            }
+#else
             addPrim(&r->ot[entity->zPriority], r->poly);
+#endif
             r->poly++;
             g_GpuUsage.gt4++;
         } else {
+#ifdef PLATFORM_PSYZ
+            first = r->poly;
+            art = SpriteArt_Find(r->index, animFrame, r->spriteSheetIdx);
+#endif
             for (r->index2 = 0; r->index2 < r->spriteSheetIdx; r->index2++,
                 animFrame += 11) {
                 if (g_GpuUsage.gt4 >= MAX_POLY_GT4_COUNT) {
@@ -504,7 +549,15 @@ void RenderEntities(void) {
                 if (animFrameFlags & 0x100) {
                     polyX += 4;
                 }
-                addPrim(&r->ot[polyX], r->poly);
+#ifdef PLATFORM_PSYZ
+                if (!(art & (animFrameFlags & 0x100 ? 2 : 1)) &&
+                    !EffectArt_Add(
+                        &r->ot[polyX], r->poly,
+                        palette & PAL_UNK_FLAG ? palette & 0x7FFF
+                                               : animFrame[5] + palette,
+                        EFFECTART_ENTITY))
+#endif
+                    addPrim(&r->ot[polyX], r->poly);
                 r->poly++;
                 g_GpuUsage.gt4++;
                 if (r->animSet == 0xF) {
@@ -517,6 +570,10 @@ void RenderEntities(void) {
                         polyX = 0x2C - PLAYER.posX.i.hi;
                     }
                     polyY = 0x18 - PLAYER.posY.i.hi;
+#ifdef PLATFORM_PSYZ
+                    // whatever takes it from there is lowered by itself
+                    polyY -= drop;
+#endif
                     poly->x0 += polyX;
                     poly->x1 += polyX;
                     poly->x2 += polyX;
@@ -540,8 +597,20 @@ void RenderEntities(void) {
                     g_GpuUsage.gt4++;
                 }
             }
+#ifdef PLATFORM_PSYZ
+            if (art) {
+                SpriteArt_AddLayers(r->ot, r->index, art, r->x, r->y, first);
+            }
+            if (r->animSet == 0xF) {
+                SpriteArt_KeepWolf(r->index, animFrame - r->index2 * 11,
+                                   r->index2, r->x, r->y - drop, first);
+            }
+#endif
         }
     }
+#ifdef PLATFORM_PSYZ
+    RoomArt_NextActor(TOTAL_ENTITY_COUNT);
+#endif
 }
 
 #define PL_SPRT(x, y, flipx) (x), ((y) & 0x1FF) | ((flipx) << 9)

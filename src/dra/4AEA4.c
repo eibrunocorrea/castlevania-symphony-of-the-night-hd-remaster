@@ -2,6 +2,9 @@
 //! PSPO=4,p
 #include "dra.h"
 #include "dra_bss.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/effectart.h"
+#endif
 
 extern u8 g_GfxEquipIcon[];
 extern u16 g_PalEquipIcon[];
@@ -350,6 +353,9 @@ void LoadEquipIcon(s32 equipIcon, s32 palette, s32 index) {
     }
     D_801374F8[index] = equipIcon;
     D_80137538[index] = palette;
+#ifdef PLATFORM_PSYZ
+    EffectArt_SetIcon(index, equipIcon, palette);
+#endif
 }
 
 void func_800EB6B4(void) {

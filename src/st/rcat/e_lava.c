@@ -8,7 +8,13 @@
 extern EInit g_EInitInteractable;
 
 static u8 lava_priorities[] = {0, 1, 0, 0, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0};
-static s16 lava_tpages[] = {2, 8, -4, 0, -3, -10, 4, 12, 0, 7, 1, -8};
+static s16 lava_tpages[] = {
+    2, 8, -4, 0, -3, -10, 4, 12, 0, 7, 1, -8,
+// Loop iterator can index off the end of this array
+#ifdef FIX_UB
+    0,
+#endif
+};
 static SVECTOR lava_vec = {.vx = 0, .vy = 0, .vz = -512, .pad = 0};
 static SVECTOR unused = {.vx = 0, .vy = 0, .vz = -512, .pad = 0};
 
@@ -150,7 +156,7 @@ void EntityLava(Entity* self) {
             self->ext.lava.unk84--;
         }
 
-        if (primArr[0]->next->x1 < -0x50) {
+        if (primArr[0]->next->x1 < -0x50 - WIDE_SHIFT) {
             primArr[0]->next->x1 = primArr[12]->next->x1 + 0x20;
             primArr[13] = primArr[0];
             primArr[13]->drawMode &= ~DRAW_HIDE;
@@ -162,7 +168,7 @@ void EntityLava(Entity* self) {
             primArr[0]->drawMode |= DRAW_HIDE;
         }
 
-        if (primArr[12]->next->x1 > 0x150) {
+        if (primArr[12]->next->x1 > 0x150 - WIDE_SHIFT) {
             primArr[12]->next->x1 = primArr[0]->next->x1 - 0x20;
             for (j = 13; j > 0; j--) {
                 primArr[j] = primArr[j - 1];
@@ -334,7 +340,8 @@ void EntitySnowflakes(Entity* self) {
         if (!(g_Timer % 7)) {
             prim = self->ext.lava.prim;
             prim = FindFirstUnkPrim(prim);
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(FIX_UB)
+            // Non-PSX versions fix a null pointer here
             if (prim != NULL) {
 #else
             if (1) {
@@ -351,6 +358,14 @@ void EntitySnowflakes(Entity* self) {
                 prim->u2 = (Random() & 0x1F) + 0x10;
                 prim->u3 = (Random() & 3) + 2;
             }
+#ifdef PLATFORM_PSYZ
+            else {
+                // the PS1 draws the numbers anyway and writes to the address 0
+                Random();
+                Random();
+                Random();
+            }
+#endif
         }
 
         // Snowflakes rise up and change colour and eventually melt to nothing

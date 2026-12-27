@@ -43,7 +43,7 @@ u8 g_ESoulStealOrbAnim[] = {
 u8 g_ESoulStealOrbAnim[] = {4, 2, 3, 3, 3, 4, 3, 5, 3, 6, 3, 3, 0, 0};
 #endif
 
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)
 #include "e_particles_maria.h"
 #endif
 
@@ -57,7 +57,7 @@ void EntitySoulStealOrb(Entity* self) {
     u16 direction;
     Entity* player;
 
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)
     if (g_PlayableCharacter == PLAYER_MARIA) {
         g_Player.unk28 = &func_psp_0923B2F0;
         func_psp_0923AD68(self);

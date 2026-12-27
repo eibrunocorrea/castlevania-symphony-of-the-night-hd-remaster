@@ -9,6 +9,7 @@ g_EInitParticle = 0x80180440;
 g_EInitInteractable = 0x80180458;
 g_EInitBeezelbub = 0x80180494;
 g_EInitBeezelbub801804A0 = 0x801804A0;
+g_EInitBossDoor = 0x801804DC;
 BackgroundBlockInit = 0x801804F8;
 rooms = 0x8018150C;
 EntityBreakable = 0x80192274;

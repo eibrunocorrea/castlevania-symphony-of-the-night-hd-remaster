@@ -13,10 +13,10 @@ void EntityDeepBackgroundArch(Entity* self) {
     s32 i;
 
     if (self->params) {
-        xOffset = 0;
+        xOffset = IF_WIDE(-0x80, 0);
         yOffset = -0x80;
     } else {
-        xOffset = 0;
+        xOffset = IF_WIDE(-0x80, 0);
         yOffset = 0x30;
     }
 

@@ -19,6 +19,9 @@ static AnimParam D_us_80180EF8[] = {
 static s16 D_us_80180F28[] = {4, 5, 6, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2};
 STATIC_PAD_DATA(1);
 
+// the wide screen needs one more column of clouds, on the left
+#define CLOUDS_MORE IF_WIDE(13, 0)
+
 // bss
 static s16 D_us_801D6328[6];
 static s16 D_us_801D6334[6];
@@ -75,6 +78,14 @@ void func_us_801B6490(Entity* self) {
     } else {
         xMin = x0;
     }
+#ifdef PLATFORM_PSYZ
+    if (g_WideMargin) {
+        // the wide screen sees past where this assumes that the walls are, and
+        // they cover it anyway
+        xMin = 0;
+        xMax = 0xFF;
+    }
+#endif
     animParams = &D_us_80180EF8[D_us_80180EEC];
     if (self->step == 0) {
         InitializeEntity(g_EInitSpawner);
@@ -86,14 +97,15 @@ void func_us_801B6490(Entity* self) {
         for (i = 0; i < LEN(D_us_801D6340); i++) {
             D_us_801D6340[i] = (i << 0xC) / 7;
         }
-        self->primIndex = g_api.AllocPrimitives(PRIM_GT4, animParams->count);
+        self->primIndex =
+            g_api.AllocPrimitives(PRIM_GT4, animParams->count + CLOUDS_MORE);
         if (self->primIndex == -1) {
             DestroyEntity(self);
             return;
         }
         self->flags |= FLAG_HAS_PRIMS;
         prim = &g_PrimBuf[self->primIndex];
-        for (i = 0, j = 0; i < animParams->count; i++) {
+        for (i = 0, j = 0; i < animParams->count + CLOUDS_MORE; i++) {
             switch (i) {
             case 0:
                 if (D_us_80180EEC == 1) {
@@ -173,7 +185,7 @@ void func_us_801B6490(Entity* self) {
     g_api.UpdateAnim(NULL, NULL);
 
     prim = &g_PrimBuf[self->primIndex];
-    for (i = 0; i < animParams->count; i++) {
+    for (i = 0; i < animParams->count + CLOUDS_MORE; i++) {
         if (i == 2 || i == 3) {
             prim->clut = self->animCurFrame & 0xFF;
         }
@@ -274,13 +286,23 @@ void func_us_801B6490(Entity* self) {
             x0 *= D_us_80180F28[i];
             D_us_801D635C[i] = x0 >> 3;
         }
-        for (i = 0; i < 0x27; i++) {
+#ifdef PLATFORM_PSYZ
+        if (g_WideMargin) {
+            xMin = -0x200; // do not clip
+        }
+#endif
+        for (i = 0; i < 0x27 + CLOUDS_MORE; i++) {
             if (i < 13) {
                 xOffset = -0x10;
             } else if (i < 0x1A) {
                 xOffset = 0x6F;
             } else {
                 xOffset = 0xEE;
+#ifdef PLATFORM_PSYZ
+                if (i >= 0x27) {
+                    xOffset = -0x10 - 0x7F;
+                }
+#endif
             }
             prim->u0 = prim->u2 = 0x80;
             prim->u1 = prim->u3 = 0xFF;
@@ -380,6 +402,19 @@ void func_us_801B6490(Entity* self) {
             prim = prim->next;
         }
     }
+#ifdef PLATFORM_PSYZ
+    if (g_WideMargin) {
+        // the horizon goes on past the edges of the PS1 picture
+        prim = &g_PrimBuf[self->primIndex];
+        prim->x0 = prim->x2 = -WIDE_MORE;
+        prim->x1 = prim->x3 = 0xFF + WIDE_MORE;
+        prim = prim->next->next;
+        prim->drawMode |= DRAW_WIDE_LEFT | DRAW_WIDE_RIGHT;
+        prim = prim->next;
+        prim->x1 = prim->x3 = 0x100;
+        prim->drawMode |= DRAW_WIDE_LEFT | DRAW_WIDE_RIGHT;
+    }
+#endif
     g_GpuBuffers[0].draw.r0 = animParams->color.r;
     g_GpuBuffers[0].draw.g0 = animParams->color.g;
     g_GpuBuffers[0].draw.b0 = animParams->color.b;
@@ -389,6 +424,17 @@ void func_us_801B6490(Entity* self) {
 }
 
 #define PrimLine(x) ((PrimLineG2*)(x))
+
+// columns of the fog pattern
+#ifdef PLATFORM_PSYZ
+#define FOG_COLUMNS IF_WIDE(5, 4)
+#define FOG_X(i) ((i) % FOG_COLUMNS)
+#define FOG_Y(i) ((i) / FOG_COLUMNS)
+#else
+#define FOG_COLUMNS 4
+#define FOG_X(i) ((i) & 3)
+#define FOG_Y(i) ((i) >> 2)
+#endif
 
 void func_us_801B7188(Entity* self) {
     s32 blink;
@@ -444,6 +490,12 @@ void func_us_801B7188(Entity* self) {
         } else {
             xMin = x0;
         }
+#ifdef PLATFORM_PSYZ
+        if (g_WideMargin) {
+            xMin = 0;
+            xMax = 0xFF;
+        }
+#endif
         t = rsin((s16)g_Status.timerMinutes * 0x42) >> 10;
         t += 4;
         angle = D_us_80180E8C[t];
@@ -496,7 +548,8 @@ void func_us_801B7188(Entity* self) {
                 }
             }
             if (D_us_80180EEC == 2) {
-                self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x24);
+                self->primIndex =
+                    g_api.AllocPrimitives(PRIM_GT4, 9 * FOG_COLUMNS);
                 if (self->primIndex == -1) {
                     DestroyEntity(self);
                     return;
@@ -507,8 +560,8 @@ void func_us_801B7188(Entity* self) {
                 D_us_801D6334[1] = D_us_801D6328[3] = 0x666;
                 D_us_801D6334[2] = D_us_801D6328[4] = 0x333;
                 i = 0;
-                posX = -(g_Tilemap.scrollX.i.hi * 5) / 4;
-                while (posX < -0x90) {
+                posX = -(g_Tilemap.scrollX.i.hi * 5) / 4 - IF_WIDE(0x120, 0);
+                while (posX < -0x90 - IF_WIDE(0x90, 0)) {
                     posX += 0x90;
                 }
 
@@ -520,20 +573,20 @@ void func_us_801B7188(Entity* self) {
                 prim = &g_PrimBuf[self->primIndex];
 
                 while (prim != NULL) {
-                    x0 = (rsin(D_us_801D6328[((i >> 2) + 0) % 5]) >> 9) - 8 +
+                    x0 = (rsin(D_us_801D6328[(FOG_Y(i) + 0) % 5]) >> 9) - 8 +
                          posX;
-                    x1 = (rsin(D_us_801D6328[((i >> 2) + 1) % 5]) >> 9) - 8 +
+                    x1 = (rsin(D_us_801D6328[(FOG_Y(i) + 1) % 5]) >> 9) - 8 +
                          posX;
-                    y0 = (rcos(D_us_801D6334[((i >> 2) + 0) % 5]) >> 10) - 8 +
+                    y0 = (rcos(D_us_801D6334[(FOG_Y(i) + 0) % 5]) >> 10) - 8 +
                          posY;
-                    y1 = (rcos(D_us_801D6334[((i >> 2) + 1) % 5]) >> 10) - 8 +
+                    y1 = (rcos(D_us_801D6334[(FOG_Y(i) + 1) % 5]) >> 10) - 8 +
                          posY;
-                    prim->x0 = ((i & 3) * 0x90) + x0;
-                    prim->x2 = ((i & 3) * 0x90) + x1;
+                    prim->x0 = (FOG_X(i) * 0x90) + x0;
+                    prim->x2 = (FOG_X(i) * 0x90) + x1;
                     prim->x1 = prim->x0 + 0x90;
                     prim->x3 = prim->x2 + 0x90;
-                    prim->y1 = prim->y0 = ((i >> 2) * 0x42) + y0;
-                    prim->y3 = prim->y2 = ((i >> 2) * 0x42 + 0x42) + y1;
+                    prim->y1 = prim->y0 = (FOG_Y(i) * 0x42) + y0;
+                    prim->y3 = prim->y2 = (FOG_Y(i) * 0x42 + 0x42) + y1;
                     prim->u0 = prim->u2 = 2;
                     prim->v0 = prim->v1 = 0x39;
                     prim->u1 = prim->u3 = 0x7E;
@@ -591,6 +644,16 @@ void func_us_801B7188(Entity* self) {
                         PrimLine(prim)->xLength + PrimLine(prim)->x0;
                     PrimLine(prim)->preciseY.i.hi = PrimLine(prim)->y1 =
                         PrimLine(prim)->yLength + PrimLine(prim)->y0;
+#ifdef PLATFORM_PSYZ
+                    if (PrimLine(prim)->drawMode != DRAW_HIDE) {
+                        if (xMin == 0) {
+                            PrimLine(prim)->drawMode |= DRAW_WIDE_LEFT;
+                        }
+                        if (xMax == 0xFF) {
+                            PrimLine(prim)->drawMode |= DRAW_WIDE_RIGHT;
+                        }
+                    }
+#endif
                 }
                 i++;
                 prim = (Primitive*)PrimLine(prim)->next;
@@ -604,8 +667,8 @@ void func_us_801B7188(Entity* self) {
                 D_us_801D6328[i] += 16;
                 D_us_801D6334[i] += 16;
             }
-            posX = -(g_Tilemap.scrollX.i.hi * 5) / 4;
-            while (posX < -0x90) {
+            posX = -(g_Tilemap.scrollX.i.hi * 5) / 4 - IF_WIDE(0x120, 0);
+            while (posX < -0x90 - IF_WIDE(0x90, 0)) {
                 posX += 0x90;
             }
             posY = -(g_Tilemap.scrollY.i.hi * 5) / 4;
@@ -615,18 +678,18 @@ void func_us_801B7188(Entity* self) {
             i = 0;
             prim = &g_PrimBuf[self->primIndex];
             while (prim != NULL) {
-                angle = ((i >> 2) + 0) % 5;
+                angle = (FOG_Y(i) + 0) % 5;
                 x0 = (rsin(D_us_801D6328[angle]) >> 9) - 8 + posX;
                 y0 = (rcos(D_us_801D6334[angle]) >> 10) - 8 + posY;
-                angle = ((i >> 2) + 1) % 5;
+                angle = (FOG_Y(i) + 1) % 5;
                 x1 = (rsin(D_us_801D6328[angle]) >> 9) - 8 + posX;
                 y1 = (rcos(D_us_801D6334[angle]) >> 10) - 8 + posY;
-                prim->x0 = ((i & 3) * 0x90) + x0;
-                prim->x2 = ((i & 3) * 0x90) + x1;
+                prim->x0 = (FOG_X(i) * 0x90) + x0;
+                prim->x2 = (FOG_X(i) * 0x90) + x1;
                 prim->x1 = prim->x0 + 0x90;
                 prim->x3 = prim->x2 + 0x90;
-                prim->y1 = prim->y0 = ((i >> 2) * 0x42) + y0;
-                prim->y3 = prim->y2 = ((i >> 2) * 0x42 + 0x42) + y1;
+                prim->y1 = prim->y0 = (FOG_Y(i) * 0x42) + y0;
+                prim->y3 = prim->y2 = (FOG_Y(i) * 0x42 + 0x42) + y1;
                 i++;
                 prim = prim->next;
             }

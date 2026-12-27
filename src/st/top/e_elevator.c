@@ -247,6 +247,10 @@ void func_us_801AABA4(Entity* self) {
         prim->priority = 0x6D;
         prim->drawMode = DRAW_TPAGE | DRAW_UNK02 | DRAW_TRANSP;
         prim = prim->next;
+#ifdef FIX_UB
+        // on the PS1 it is what the caller left in the register, and not zero
+        collision = 1;
+#endif
         break;
 
     case 1:

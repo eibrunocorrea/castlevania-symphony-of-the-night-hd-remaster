@@ -96,7 +96,13 @@ u8 SetCutsceneScript(u8* script) {
         prim->r0 = prim->g0 = prim->b0 = 0x10;
         prim->x0 = 3;
         prim->y0 = 0x2F;
+#ifdef PLATFORM_PSYZ
+        // the PS1 allocates one primitive less and writes this one to the
+        // address 0, so the shade it adds to the box is never seen
+        prim->v0 = 0;
+#else
         prim->v0 = 0x4A;
+#endif
         prim->priority = 0x1FC;
         prim->drawMode = DRAW_HIDE;
         return 1;

@@ -8,7 +8,11 @@
 #define g_Animset2 w_017_2
 #include "sfx.h"
 
+#ifdef FIX_UB
+static u16 D_7B000_8017A040[N_ARRAY_PAL * COLORS_PER_PAL] = {
+#else
 static u16 D_7B000_8017A040[] = {
+#endif
     COLOR16(0, 0, 0, 0),    COLOR16(27, 10, 0, 0),  COLOR16(27, 12, 2, 0),
     COLOR16(28, 15, 5, 0),  COLOR16(28, 18, 8, 0),  COLOR16(29, 20, 11, 0),
     COLOR16(29, 23, 14, 0), COLOR16(30, 26, 17, 0), COLOR16(2, 2, 1, 0),
@@ -135,8 +139,13 @@ static Point16 unused_8017A380[] = {
 static u16* g_WeaponCluts[] = {D_7B000_8017A040, D_7B000_8017A040};
 #include "shared.h"
 
+#ifdef PLATFORM_PSYZ
+static SVECTOR D_7B000_8017B0F4[LEN(D_7B000_8017A260)][4];
+static PrimWeapon017 D_7B000_8017B3F4[LEN(D_7B000_8017A260)];
+#else
 extern SVECTOR D_7B000_8017B0F4[LEN(D_7B000_8017A260)][4];
 extern PrimWeapon017 D_7B000_8017B3F4[LEN(D_7B000_8017A260)];
+#endif
 
 void EntityWeaponAttack(Entity* self) {
     PrimWeapon017* dest;

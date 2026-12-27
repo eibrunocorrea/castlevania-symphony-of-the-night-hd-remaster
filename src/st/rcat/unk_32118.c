@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "rcat.h"
 
+// the wall behind the spikes is this many bricks wide
+#ifdef PLATFORM_PSYZ
+#define WALL_COLUMNS IF_WIDE(10, 8)
+#define WALL_X(i) ((i) % WALL_COLUMNS)
+#define WALL_Y(i) ((i) / WALL_COLUMNS)
+#else
+#define WALL_COLUMNS 8
+#define WALL_X(i) ((i) & 7)
+#define WALL_Y(i) ((i) >> 3)
+#endif
+
 void func_us_801B87E8(Entity* self) {
     Primitive* prim;
     u32 primIndex;
@@ -10,13 +21,14 @@ void func_us_801B87E8(Entity* self) {
 
     for (base_x = -g_Tilemap.scrollX.i.hi; base_x < -0x3E; base_x += 0x3E)
         ;
+    base_x -= IF_WIDE(0x3E * 2, 0);
 
     _unused = 0xDC;
     g_CastleFlags[RCAT_SPIKE_ROOM_LIT] = true;
 
     if (!self->step) {
         self->step++;
-        self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 0x10);
+        self->primIndex = g_api.AllocPrimitives(PRIM_GT4, 2 * WALL_COLUMNS);
         if (self->primIndex == -1) {
             DestroyEntity(self);
             return;
@@ -25,9 +37,9 @@ void func_us_801B87E8(Entity* self) {
 
         for (prim = &g_PrimBuf[self->primIndex], i = 0; prim != NULL; i++,
             prim = prim->next) {
-            prim->x0 = prim->x2 = base_x + ((i & 0x7) * 0x3E);
+            prim->x0 = prim->x2 = base_x + (WALL_X(i) * 0x3E);
             prim->x1 = prim->x3 = prim->x0 + 0x3E;
-            prim->y1 = prim->y0 = 0xDC - ((i >> 3) * 0x5F);
+            prim->y1 = prim->y0 = 0xDC - (WALL_Y(i) * 0x5F);
             prim->y3 = prim->y2 = prim->y0 - 0x5F;
             prim->u0 = 1;
             prim->v0 = 0x81;
@@ -66,7 +78,7 @@ void func_us_801B87E8(Entity* self) {
                     LOWU(prim->r3) = LOWU(prim->r0);
                 }
             }
-            prim->x0 = prim->x2 = base_x + (2 * ((i & 7) * 31));
+            prim->x0 = prim->x2 = base_x + (2 * (WALL_X(i) * 31));
             prim->x1 = prim->x3 = prim->x0 + 0x3E;
         }
 

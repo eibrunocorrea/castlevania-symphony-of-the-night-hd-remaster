@@ -37,7 +37,7 @@ void EntityCavernBackgroundLossoth(Entity* self) {
     case 1:
         // nb. this is unnecessary, needed for PSP match though
         i = 0;
-        primIndex = g_api.func_800EDB58(PRIM_GT4, 0x15);
+        primIndex = g_api.func_800EDB58(PRIM_GT4, IF_WIDE(33, 0x15));
         if (primIndex != -1) {
             self->flags |= FLAG_HAS_PRIMS;
             self->primIndex = primIndex;
@@ -57,7 +57,8 @@ void EntityCavernBackgroundLossoth(Entity* self) {
                 prim = prim->next;
             }
 
-            for (prim = self->ext.prim, i = 0; i < 7; prim = prim->next, i++) {
+            for (prim = self->ext.prim, i = 0; i < IF_WIDE(11, 7);
+                 prim = prim->next, i++) {
                 prim->v0 = 0xC0;
                 prim->v1 = prim->v0;
                 prim->v2 = 0xFF;
@@ -99,9 +100,9 @@ void EntityCavernBackgroundLossoth(Entity* self) {
         while (posX < 0) {
             posX += 0x40;
         }
-        posX -= 0x80;
+        posX -= 0x80 + IF_WIDE(0x80, 0);
 
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < IF_WIDE(12, 8); i++) {
             r = 0x2AA;
             RotMatrix(&D_us_80182204, &matrix);
             RotMatrixX(r, &matrix);
@@ -127,7 +128,8 @@ void EntityCavernBackgroundLossoth(Entity* self) {
             RotTransPers(&D_us_801821FC, (long*)&SPAD(3)[i * 4], &p, &flag);
         }
 
-        for (prim = self->ext.prim, i = 0; i < 7; prim = prim->next, i++) {
+        for (prim = self->ext.prim, i = 0; i < IF_WIDE(11, 7);
+             prim = prim->next, i++) {
             LOW(prim->x0) = SPAD(0)[i * 4];
             LOW(prim->x1) = SPAD(4)[i * 4];
             LOW(prim->x2) = SPAD(1)[i * 4];
@@ -194,7 +196,7 @@ void EntityCavernBackgroundDiscusLord(Entity* self) {
     case 1:
         // nb. this is unnecessary, needed for PSP match though
         i = 0;
-        primIndex = g_api.func_800EDB58(PRIM_GT4, 0x15);
+        primIndex = g_api.func_800EDB58(PRIM_GT4, IF_WIDE(33, 0x15));
         if (primIndex != -1) {
             self->flags |= FLAG_HAS_PRIMS;
             self->primIndex = primIndex;
@@ -214,7 +216,8 @@ void EntityCavernBackgroundDiscusLord(Entity* self) {
                 prim = prim->next;
             }
 
-            for (prim = self->ext.prim, i = 0; i < 7; prim = prim->next, i++) {
+            for (prim = self->ext.prim, i = 0; i < IF_WIDE(11, 7);
+                 prim = prim->next, i++) {
                 prim->v0 = 0xC0;
                 prim->v1 = prim->v0;
                 prim->v2 = 0xFF;
@@ -256,9 +259,9 @@ void EntityCavernBackgroundDiscusLord(Entity* self) {
         while (posX < 0) {
             posX += 0x40;
         }
-        posX -= 0x80;
+        posX -= 0x80 + IF_WIDE(0x80, 0);
 
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < IF_WIDE(12, 8); i++) {
             r = 0x2AA;
             RotMatrix(&D_us_8018222C, &matrix);
             RotMatrixX(r, &matrix);
@@ -284,7 +287,8 @@ void EntityCavernBackgroundDiscusLord(Entity* self) {
             RotTransPers(&D_us_80182224, (long*)&SPAD(3)[i * 4], &p, &flag);
         }
 
-        for (prim = self->ext.prim, i = 0; i < 7; prim = prim->next, i++) {
+        for (prim = self->ext.prim, i = 0; i < IF_WIDE(11, 7);
+             prim = prim->next, i++) {
             LOW(prim->x0) = SPAD(0)[i * 4];
             LOW(prim->x1) = SPAD(4)[i * 4];
             LOW(prim->x2) = SPAD(1)[i * 4];

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ric.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/effectart.h"
+#endif
 
 static SVECTOR D_80155EFC = {-8, -72, -4, 0};
 static SVECTOR D_80155F04 = {8, -72, -4, 0};
@@ -302,4 +305,7 @@ void RicEntityCrashCrossBeam(Entity* self) {
         }
         gte_stsxy((long*)&prim->x3);
     }
+#ifdef PLATFORM_PSYZ
+    EffectArt_KeepCross(self, D_8015607C[0]);
+#endif
 }

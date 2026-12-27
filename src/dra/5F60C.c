@@ -104,6 +104,9 @@ char* g_AxeArmorCode = "axearmor";
 #if TARGET == TARGET_PSP
 extern s32 D_psp_091CDC80;
 extern s32 D_psp_091CDC88;
+#elif defined(USE_PLAYER_MARIA)
+static s32 D_psp_091CDC80;
+static s32 D_psp_091CDC88;
 #endif
 
 // original name: status_work_init
@@ -255,7 +258,7 @@ void InitStatsAndGear(bool isDeathTakingItems) {
         g_Status.statsBase[STAT_INT] = 10;
         g_Status.statsBase[STAT_LCK] = 10;
         g_Status.gold = 0;
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)
         g_Status.D_80097C40 = 0;
 #endif
         g_Status.equipment[LEFT_HAND_SLOT] = ITEM_EMPTY_HAND;
@@ -622,6 +625,8 @@ static PlayerHud g_PlayerHud;
 
 #if TARGET == TARGET_PSP
 #define RIC_HUD_NUM_SPRITES 10
+#elif defined(USE_PLAYER_MARIA)
+#define RIC_HUD_NUM_SPRITES (g_PlayableCharacter == PLAYER_MARIA ? 10 : 9)
 #else
 #define RIC_HUD_NUM_SPRITES 9
 #endif
@@ -703,14 +708,19 @@ void DrawRichterHud(void) {
     prim->drawMode = DRAW_ABSPOS;
     prim = prim->next;
 
-    // Extra HUD sprite on PSP! Should identify what this is.
-#if TARGET == TARGET_PSP
-    SetTexturedPrimRect(prim, 18, 38, 8, 8, 0, 0);
-    prim->tpage = 0x1B;
-    prim->clut = 0x102;
-    prim->priority = 0x1F0;
-    prim->drawMode = DRAW_ABSPOS;
-    prim = prim->next;
+    // Extra HUD sprite on PSP! It is Maria's second subweapon.
+#if TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)
+#ifdef USE_PLAYER_MARIA
+    if (g_PlayableCharacter == PLAYER_MARIA)
+#endif
+    {
+        SetTexturedPrimRect(prim, 18, 38, 8, 8, 0, 0);
+        prim->tpage = 0x1B;
+        prim->clut = 0x102;
+        prim->priority = 0x1F0;
+        prim->drawMode = DRAW_ABSPOS;
+        prim = prim->next;
+    }
 #endif
 
     SetTexturedPrimRect(prim, 33, 20, 64, 24, 64, 40);
@@ -744,7 +754,7 @@ RicSubwpnIconParams g_ricSubwpnIcons[] = {
     {0x008, 0x00D, 0x018, 0x010, 0x0A8, 0x0D0, 0x01E, 0x17F},
     {0x008, 0x006, 0x018, 0x018, 0x080, 0x0D8, 0x01E, 0x17F}};
 
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(USE_PLAYER_MARIA)
 
 RicSubwpnIconParams D_psp_09147418[] = {
     {0x00C, 0x009, 0x010, 0x017, 0x098, 0x0D8, 0x01E, 0x17F},
@@ -757,7 +767,11 @@ RicSubwpnIconParams D_psp_09147418[] = {
 // But that's much harder to read. This macro takes the pointer
 // and index, and treats it as if it was S32 for the sake of indexing.
 // For pointer p and index i, returns &p[i]
+#ifndef PLATFORM_64BIT
 #define PTR_CVT(p, i) &(((s32*)p)[(i) * (sizeof(*p) / sizeof(s32*))])
+#else
+#define PTR_CVT(p, i) &(p)[i]
+#endif
 
 Primitive* func_psp_090E4828(Primitive* prim) {
     RicSubwpnIconParams* ptr;
@@ -1112,6 +1126,12 @@ void DrawRichterHudSubweapon(void) {
     }
 
 #else
+#ifdef USE_PLAYER_MARIA
+    if (g_PlayableCharacter == PLAYER_MARIA) {
+        prim = func_psp_090E4CD0(prim);
+        goto subweapon_done;
+    }
+#endif
     // With no Maria, notice that this is just like func_psp_090E4828
     temp_subWeapon = g_Status.subWeapon;
     if (temp_subWeapon == 0) {
@@ -1129,6 +1149,9 @@ void DrawRichterHudSubweapon(void) {
             prim->drawMode |= (DRAW_TPAGE | DRAW_TRANSP);
         }
     }
+#ifdef USE_PLAYER_MARIA
+subweapon_done:
+#endif
 
 #endif
 

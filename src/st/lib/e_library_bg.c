@@ -18,7 +18,7 @@ void EntityBackgroundBookcase(Entity* self) {
     switch (self->step) {
     case 0:
         InitializeEntity(g_EInitInteractable);
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(7, 4));
         if (primIndex != -1) {
             self->flags |= FLAG_HAS_PRIMS;
             self->primIndex = primIndex;
@@ -60,11 +60,11 @@ void EntityBackgroundBookcase(Entity* self) {
 
         x = sxy & 0xFFFF;
         if (x > 0) {
-            while (x > -64) {
+            while (x > -64 - WIDE_MORE) {
                 x -= 124;
             }
         } else {
-            while (x < -128) {
+            while (x < -128 - WIDE_MORE) {
                 x += 124;
             }
         }
@@ -79,7 +79,7 @@ void EntityBackgroundBookcase(Entity* self) {
             prim->drawMode = DRAW_UNK02;
 
             prim = prim->next;
-            if (x > 256) {
+            if (x > 256 + WIDE_MORE) {
                 break;
             }
         }
@@ -109,7 +109,7 @@ void EntityBackgroundFurniture(Entity* self) {
     switch (self->step) {
     case 0:
         InitializeEntity(g_EInitInteractable);
-        primIndex = g_api.AllocPrimitives(PRIM_GT4, 4);
+        primIndex = g_api.AllocPrimitives(PRIM_GT4, IF_WIDE(7, 4));
         if (primIndex != -1) {
             self->flags |= FLAG_HAS_PRIMS;
             self->primIndex = primIndex;
@@ -145,11 +145,11 @@ void EntityBackgroundFurniture(Entity* self) {
 
         x = sxy & 0xFFFF;
         if (x > 0) {
-            while (x > -64) {
+            while (x > -64 - WIDE_MORE) {
                 x -= 120;
             }
         } else {
-            while (x < -128) {
+            while (x < -128 - WIDE_MORE) {
                 x += 120;
             }
         }
@@ -164,7 +164,7 @@ void EntityBackgroundFurniture(Entity* self) {
             prim->drawMode = DRAW_UNK02;
 
             prim = prim->next;
-            if (x > 256) {
+            if (x > 256 + WIDE_MORE) {
                 break;
             }
         }
@@ -194,7 +194,7 @@ void EntityBackgroundShadow(Entity* self) {
     switch (self->step) {
     case 0:
         InitializeEntity(g_EInitInteractable);
-        primIndex = g_api.func_800EDB58(PRIM_TILE_ALT, 10);
+        primIndex = g_api.func_800EDB58(PRIM_TILE_ALT, IF_WIDE(13, 10));
         if (primIndex != -1) {
             self->flags |= FLAG_HAS_PRIMS;
             self->primIndex = primIndex;
@@ -237,11 +237,11 @@ void EntityBackgroundShadow(Entity* self) {
 
         x = sxy & 0xFFFF;
         if (x > 0) {
-            while (x > -64) {
+            while (x > -64 - WIDE_MORE) {
                 x -= 56;
             }
         } else {
-            while (x < -128) {
+            while (x < -128 - WIDE_MORE) {
                 x += 56;
             }
         }
@@ -254,7 +254,7 @@ void EntityBackgroundShadow(Entity* self) {
             prim->drawMode = DRAW_TPAGE | DRAW_UNK02 | DRAW_TRANSP;
 
             prim = prim->next;
-            if (x > 256) {
+            if (x > 256 + WIDE_MORE) {
                 break;
             }
         }
@@ -380,11 +380,11 @@ void EntityDistantBookshelves(Entity* self) {
             for (j = 0; j < 4; j++) {
                 prim->drawMode = DRAW_DITHERING | DRAW_COLORS;
                 prim->x0 = prim->x2 = posX + (j * 0x78) - 0xF0;
-                if (prim->x0 > 0x100) {
+                if (prim->x0 > 0x100 + WIDE_MORE) {
                     prim->drawMode = DRAW_HIDE;
                 }
                 prim->x1 = prim->x3 = posX + (j * 0x78) - 0x78;
-                if (prim->x1 < 0) {
+                if (prim->x1 < -WIDE_MORE) {
                     prim->drawMode = DRAW_HIDE;
                 }
                 prim->y0 = prim->y1 = posY + (i * 0x80) - 0x100;

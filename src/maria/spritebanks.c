@@ -2,3 +2,6 @@
 #include "maria.h"
 
 #include "gen/maria_spr.h"
+#ifdef USE_PLAYER_MARIA
+const int maria_spr_count = LEN(maria_spr);
+#endif

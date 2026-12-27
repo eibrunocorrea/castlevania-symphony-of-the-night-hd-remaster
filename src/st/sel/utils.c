@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "sel.h"
+#ifdef PLATFORM_PSYZ
+#include "../../pc/screenart.h"
+
+extern char g_InputSaveName[12];
+#endif
 
 extern RECT D_801825A4;
 extern RECT D_80182584;
@@ -208,6 +213,9 @@ void func_801B1F4C(s32 arg0) {
     s32 i;
     u8* pix;
 
+#ifdef PLATFORM_PSYZ
+    ScreenArt_KeepText(arg0, NULL);
+#endif
     D_801BC398[arg0] = NULL;
     arg0 = func_801B1EF4(arg0);
     pix = D_801BAFD0;
@@ -227,6 +235,9 @@ void func_801B1FD8(char* str, s32 y) {
     s32 x;
     u8* chPix;
 
+#ifdef PLATFORM_PSYZ
+    ScreenArt_KeepText(y, str);
+#endif
     y = func_801B1EF4(y);
     x = 0;
     while (*str) {
@@ -269,6 +280,9 @@ void func_801B2108(const char* str, s32 arg1) {
     s32 j;
     u8* dest_addr;
 
+#ifdef PLATFORM_PSYZ
+    ScreenArt_KeepText(arg1, str);
+#endif
     var_s4 = 0x90;
     for (i = 0; i < var_s4 * FontHeight; i++) {
         D_801BAFD0[i] = 0;
@@ -448,6 +462,11 @@ void DrawGlyph(s32 x, s32 y, s32 w, s32 h, s32 u, s32 v, s32 clut, s32 tpage,
     sprite->g0 = c;
     sprite->b0 = c;
     sprite->clut = g_ClutIds[clut];
+#ifdef PLATFORM_PSYZ
+    if (ScreenArt_AddSprite(&ot[otIdx], sprite, tpage, clut)) {
+        return;
+    }
+#endif
     AddPrim(&ot[otIdx], sprite);
     g_GpuUsage.sp++;
     func_801B2700(tpage, otIdx);
@@ -485,6 +504,11 @@ void DrawString16x16(char* str, s32 x, s32 y, s32 tge) {
     char ch;
     s32 uvIndex;
 
+#ifdef PLATFORM_PSYZ
+    if (str != g_InputSaveName && ScreenArt_AddWord(str, x, y)) {
+        return;
+    }
+#endif
     while (true) {
         ch = *str++;
         if (!ch) {
@@ -505,6 +529,11 @@ void DrawGlyph8x8(s32 ch, s32 x, s32 y, s32 tge) {
 }
 
 void DrawString8x8(u8* str, s32 x, s32 y, s32 tge) {
+#ifdef PLATFORM_PSYZ
+    if (ScreenArt_AddStr(str, x, y)) {
+        return;
+    }
+#endif
     while (true) {
         if (*str == 0xFF)
             break;
@@ -526,6 +555,11 @@ void DrawDigit8x8(s32 icon, s32 x, s32 y, s32 tge) {
 }
 
 void DrawNumber8x8(s32 num, s32 x, s32 y, s32 tge) {
+#ifdef PLATFORM_PSYZ
+    if (ScreenArt_AddNumber(num, false, x, y)) {
+        return;
+    }
+#endif
     do {
         s32 digit = num % 10;
         DrawDigit8x8(digit, x, y, tge);
@@ -536,6 +570,11 @@ void DrawNumber8x8(s32 num, s32 x, s32 y, s32 tge) {
 
 void DrawTwoDigitsNumber8x8(s32 num, s32 x, s32 y, s32 tge) {
     s32 digit = num % 10;
+#ifdef PLATFORM_PSYZ
+    if (ScreenArt_AddNumber(num, true, x, y)) {
+        return;
+    }
+#endif
     DrawDigit8x8(digit, x, y, tge);
     x -= 8;
     num /= 10;

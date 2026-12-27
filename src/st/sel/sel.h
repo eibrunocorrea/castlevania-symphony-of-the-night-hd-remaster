@@ -185,3 +185,11 @@ extern StreamEnv g_StreamEnv;
 extern s32 g_MemcardBlockRead;
 extern s32 g_MemcardStep;
 extern s32 D_801D6B24;
+
+#ifdef FIX_UB
+// see the prototypes at the end of dra.h
+void SetPrimGrey(Primitive* prim, u8 colorIntensity);
+s32 func_801B2984(char ch);
+s32 MemcardWriteFile(s32 nPort, s32 nCard, const char* name, void* data,
+                     s32 flags, bool create);
+#endif

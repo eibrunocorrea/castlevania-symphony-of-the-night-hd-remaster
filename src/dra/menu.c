@@ -3,6 +3,10 @@
 #include "dra_bss.h"
 #include "menu.h"
 #include "servant.h" // for InitializeMode enum
+#ifdef PLATFORM_PSYZ
+#include "../pc/effectart.h"
+#include "../pc/menuart.h"
+#endif
 
 #if REGION != REGION_JP
 #define ShowText(str, y) func_800F99B8(str, y, false);
@@ -10,7 +14,11 @@
 #define ShowText(str, y) func_800F98AC(str, y);
 #endif
 
+#ifdef FIX_UB
+u16* func_80106A28(u16 ch, u16 kind);
+#else
 u16* func_80106A28(u32 arg0, u16 kind);
+#endif
 
 // BSS
 static s32 D_801375CC;
@@ -40,6 +48,12 @@ static s32 g_NewAttackRightHand;
 static s32 g_NewAttackLeftHand;
 static s32 g_NewDefenseEquip;
 static s32 g_NewPlayerStatsTotal[4];
+#ifdef PLATFORM_PSYZ
+// the loadout of the port goes past the three digits that fit in the menu
+#define SHOWN_STAT(x) MIN(x, 999)
+#else
+#define SHOWN_STAT(x) (x)
+#endif
 static s32 D_80137948;
 static s8* D_8013794C; // Pointer to texture pattern
 static s32 D_80137950;
@@ -575,6 +589,12 @@ void MenuDrawImg(MenuContext* ctx, s32 x, s32 y, s32 w, u32 h, s32 u, s32 v,
     SPRT* sp;
     OT_TYPE* ot;
 
+#ifdef PLATFORM_PSYZ
+    if (ctx && clut == 0x1A1 && (tpage == 6 || tpage == 7) && h == 16 &&
+        w != 12 && MenuArt_AddText(tpage * 64 + u / 4, v, x, y, ctx, 0)) {
+        return;
+    }
+#endif
     ot = g_CurrentBuffer->ot;
     sp = &g_CurrentBuffer->sprite[g_GpuUsage.sp];
 #if IS_VER_INTL
@@ -609,6 +629,11 @@ void MenuDrawImg(MenuContext* ctx, s32 x, s32 y, s32 w, u32 h, s32 u, s32 v,
         sp->g0 = c;
         sp->b0 = c;
         sp->clut = g_ClutIds[clut];
+#ifdef PLATFORM_PSYZ
+        if (EffectArt_AddSprite(&ot[otIdx], sp, tpage, clut)) {
+            return;
+        }
+#endif
         AddPrim(&ot[otIdx], sp);
         g_GpuUsage.sp++;
         func_800F53D4(tpage, otIdx);
@@ -622,6 +647,11 @@ void func_800F5A90(void) {
 void func_800F5AE4(MenuContext* ctx) {
     s32 i, x;
 
+#ifdef PLATFORM_PSYZ
+    if (MenuArt_AddText(0x180, func_800F548C(2), 72, 201, ctx, 0)) {
+        return;
+    }
+#endif
     for (i = 0, x = 72; i < 3; i++, x += 128)
         MenuDrawImg(ctx, x, 201, 128, 16, (i & 1) << 7, func_800F548C(2), 0x1A1,
                     (i / 2) + 6, 1, 0);
@@ -636,6 +666,12 @@ void MenuDrawSprite(
     u32 polyColorIntensity;
     s32 temp;
 
+#ifdef PLATFORM_PSYZ
+    if (clut == 0x1A1 && (tpage == 6 || tpage == 7) &&
+        MenuArt_AddText(tpage * 64 + u / 4, v, x, y, ctx, 0)) {
+        return;
+    }
+#endif
     if (ctx == &g_Menus[MENU_DG_BG]) {
         otIdx--;
     }
@@ -658,6 +694,11 @@ void MenuDrawSprite(
             poly->x0 = poly->x2 = poly->x1;
             poly->x1 = poly->x3 = temp;
         }
+#ifdef PLATFORM_PSYZ
+        if (EffectArt_AddMenu(&ot[otIdx], poly, clut)) {
+            return;
+        }
+#endif
         AddPrim(&ot[otIdx], poly);
         g_GpuUsage.gt4++;
         func_800F53D4(tpage, otIdx);
@@ -877,6 +918,11 @@ void func_800F66BC(
     u8 ch;
     s32 unk;
     u16 temp;
+#ifdef PLATFORM_PSYZ
+    if (MenuArt_AddTitle(str, x, y, ctx, disableTexShade)) {
+        return;
+    }
+#endif
     while (true) {
         ch = *str++;
 
@@ -894,6 +940,12 @@ void func_800F66BC(
 }
 
 void MenuDrawChar(char ch, s32 x, s32 y, MenuContext* ctx) {
+#ifdef PLATFORM_PSYZ
+    // MenuDrawStr clears it: all of the string is drawn there or none of it
+    if (D_80137614 && MenuArt_AddChar((u8)ch, x, y, ctx, D_8013784C)) {
+        return;
+    }
+#endif
     MenuDrawImg(
         ctx, x, y, 8, 8, (ch & 0xF) * 8, (ch & 0xF0) >> 1, 0x196, 0x1E, 1, 0);
 }
@@ -910,6 +962,12 @@ void MenuDrawStr(const char* str, s32 x, s32 y, MenuContext* ctx) {
     temp = D_8013784C;
 #endif
 
+#ifdef PLATFORM_PSYZ
+    if (MenuArt_AddStr(str, x, y, ctx, D_8013784C,
+                       ctx == &g_Menus[MENU_DG_MAIN])) {
+        return;
+    }
+#endif
     D_80137614 = 0;
     while (true) {
         xcopy = x;
@@ -944,6 +1002,11 @@ void MenuDrawStr(const char* str, s32 x, s32 y, MenuContext* ctx) {
 
 void MenuDrawInt(s32 number, s32 x, s32 y, MenuContext* ctx) {
     const s32 ChWidth = 8;
+#ifdef PLATFORM_PSYZ
+    if (MenuArt_AddNumber(number, 0, x, y, ctx, D_8013784C)) {
+        return;
+    }
+#endif
     do {
         MenuDrawChar((number % 10) + CH('0'), x, y, ctx);
         number /= 10;
@@ -954,6 +1017,11 @@ void MenuDrawInt(s32 number, s32 x, s32 y, MenuContext* ctx) {
 // Draw a number with a limit of N digits
 void MenuDrawTime(s32 number, s32 x, s32 y, MenuContext* ctx, s32 digits) {
     const s32 ChWidth = 8;
+#ifdef PLATFORM_PSYZ
+    if (MenuArt_AddNumber(number, digits, x, y, ctx, D_8013784C)) {
+        return;
+    }
+#endif
     do {
         MenuDrawChar((number % 10) + CH('0'), x, y, ctx);
         number /= 10;
@@ -1270,15 +1338,17 @@ void MenuStatChangesDraw(void) {
             // Name of the stat
             MenuDrawStr(g_MenuStr[i + 1], xcoord, ycoord, ctx);
             // Current value for the stat
-            MenuDrawInt(g_Status.statsBase[i] + g_Status.statsEquip[i],
-                        xcoord + 0x2C, ycoord, ctx);
+            MenuDrawInt(
+                SHOWN_STAT(g_Status.statsBase[i] + g_Status.statsEquip[i]),
+                xcoord + 0x2C, ycoord, ctx);
             // Indication of change
             arrow =
                 StatChangeArrow(g_Status.statsBase[i] + g_Status.statsEquip[i],
                                 g_NewPlayerStatsTotal[i]);
             MenuDrawChar(arrow, xcoord + 0x34, ycoord, ctx);
             // Final value for the stat
-            MenuDrawInt(g_NewPlayerStatsTotal[i], xcoord + 0x4C, ycoord, ctx);
+            MenuDrawInt(SHOWN_STAT(g_NewPlayerStatsTotal[i]), xcoord + 0x4C,
+                        ycoord, ctx);
         }
     }
 }
@@ -2110,10 +2180,16 @@ void MenuDraw(void) {
         prim->drawMode = DRAW_DITHERING | DRAW_MENU;
 
         // draw the white window border
+#ifdef PLATFORM_PSYZ
+        if (!MenuArt_AddFrame(cx, cy, cw, ch, menu->otIdx + 4)) {
+#endif
         MenuDrawLine(cx, cy, cx, cy + ch - 1, i + 1);
         MenuDrawLine(cx, cy, cx + cw - 1, cy, i + 1);
         MenuDrawLine(cx + cw - 1, cy, cx + cw - 1, cy + ch - 1, i + 1);
         MenuDrawLine(cx, cy + ch - 1, cx + cw - 1, cy + ch - 1, i + 1);
+#ifdef PLATFORM_PSYZ
+        }
+#endif
 
         switch (i) {
         case MENU_DG_MAIN:
@@ -2252,6 +2328,16 @@ void func_800F96F4(void) {
     } else {
         prim->drawMode = DRAW_HIDE;
     }
+#ifdef PLATFORM_PSYZ
+    prim = &g_PrimBuf[D_801377FC[NUM_MENU + 1]];
+    for (temp_a2 = 0; temp_a2 < 2; temp_a2++, prim = prim->next) {
+        if (prim->drawMode == DRAW_MENU &&
+            MenuArt_AddPageButton(temp_a2, prim->clut == 0x181, prim->x0,
+                                  prim->y0)) {
+            prim->drawMode = DRAW_HIDE;
+        }
+    }
+#endif
 }
 
 static void func_800F97DC(void) {
@@ -2325,6 +2411,9 @@ void func_800F99B8(const char* str, u32 y, bool arg2) {
     s32 x;
     s32 i, j;
     u8* dest_addr;
+#ifdef PLATFORM_PSYZ
+    const char* start = str;
+#endif
 
     if (arg2 == 0) {
         var_s4 = 0x90;
@@ -2427,6 +2516,9 @@ void func_800F99B8(const char* str, u32 y, bool arg2) {
 
     LoadTPage((u_long*)D_8013794C, 0, 0, D_80137950 + x, D_80137954 + y,
               var_s4 * 2, 0x10);
+#ifdef PLATFORM_PSYZ
+    MenuArt_KeepText(start, D_80137950 + x, D_80137954 + y, var_s4 / 2);
+#endif
     D_8013794C += var_s4 * FontHeight;
 }
 #endif
@@ -2463,6 +2555,13 @@ void func_800F9DD0(const char* src, char* dst) {
         if (*src == 0)
             break;
         *dst++ = *src++;
+#ifdef FIX_UB
+        // BUG! an odd string ends here, and what comes after it was read too
+        if (*src == 0) {
+            *dst++ = 0;
+            break;
+        }
+#endif
         *dst++ = *src++;
     }
 }
@@ -2737,6 +2836,15 @@ void func_800FA3C4(s32 cursorIndex, s32 arg1, s32 arg2) {
         g_MenuNavigation.scrollEquipType[EQUIP_HEAD + D_801375D4] = menu->unk16;
     }
     if (arg2) {
+#ifdef PLATFORM_PSYZ
+        if (!arg1 &&
+            MenuArt_AddSelection(
+                x0, y0, 0x71, 0xC, 0x80,
+                0x80 + 4 * (g_Timer & 0x20 ? g_Timer & 0x1F
+                                           : 0x1F - (g_Timer & 0x1F)))) {
+            return;
+        }
+#endif
         if (!arg1) {
             MenuDrawLine(x0, y0, x0 + 0x70, y0, 0);
             MenuDrawLine(x0, y0, x0, y0 + 0xB, 0);
@@ -4256,6 +4364,9 @@ block_4:
     if (g_MenuStep >= MENU_STEP_OPENED || g_MenuStep == MENU_STEP_EXIT_BEGIN ||
         g_MenuStep == MENU_STEP_EXIT_4) {
         MenuDraw();
+#ifdef PLATFORM_PSYZ
+        MenuArt_End();
+#endif
         func_800F9690();
         func_800F96F4();
     }
@@ -4438,5 +4549,8 @@ void DrawHudSubweapon2(void) {
         break;
     }
     MenuDraw();
+#ifdef PLATFORM_PSYZ
+    MenuArt_End();
+#endif
 }
 #endif

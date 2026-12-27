@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ric.h"
 #include "sfx.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/spriteart.h"
+#endif
 
 static void func_80158B04(u16 arg0) {
     s16 xMod = 3;
@@ -453,7 +456,7 @@ static void func_80159C04(void) {
     s16 var_s1;
 
     entity = PLAYER.unkB8;
-#if TARGET == TARGET_PSP
+#if TARGET == TARGET_PSP || defined(FIX_UB)
     if (!entity) {
         return;
     }
@@ -1014,6 +1017,9 @@ void RicStepDead(
             D_80174F6C &= 0xFF;
         }
         LoadImage(&D_801545A0, (u_long*)imgPtr);
+#ifdef PLATFORM_PSYZ
+        SpriteArt_KeepErased(SPRITEART_BODY, imgPtr);
+#endif
         if (--D_80174F68 == 0) {
             PLAYER.velocityY = 0;
             playerDraw->enableColorBlend = 0;
