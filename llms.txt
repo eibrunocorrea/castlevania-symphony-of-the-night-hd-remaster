@@ -6,11 +6,11 @@ Unofficial fan project, free and not for profit. Castlevania, Symphony of the Ni
 
 ## Facts
 
-- Version: 0.2.0 (2026-12-27)
+- Version: 0.3.0 (2026-12-28)
 - Systems: macOS on Apple Silicon, Linux x86-64 (beta). No Windows version.
 - Needs the player's own disc: PlayStation, United States version, SLUS-00067. No game files are included.
 - The new art was generated with an AI image tool, then corrected and fitted to the game frame by frame. It was not painted by hand.
-- Most of the rooms, and nearly all of the inverted castle. Version 0.2.0 has the prologue, the whole castle entrance, the whole Alchemy Laboratory and the save rooms of the normal castle. The enemies of the Marble Gallery, the Outer Wall, the Long Library and the Royal Chapel are new too, and so are many of the bosses, the map and the familiars. After the Laboratory, the rooms look as they did in 1997. The full list and the roadmap are on GitHub.
+- Most of the rooms, and nearly all of the inverted castle. Version 0.3.0 has the prologue, the whole castle entrance, the whole Alchemy Laboratory and the save rooms of the normal castle. The enemies of the Marble Gallery, the Outer Wall, the Long Library and the Royal Chapel are new too, and so are many of the bosses, the map and the familiars. After the Laboratory, the rooms look as they did in 1997. The full list and the roadmap are on GitHub.
 - License of the code: AGPL-3.0. Based on sotn-decomp and psyz, which are separate projects and do not endorse this one.
 
 ## Questions
