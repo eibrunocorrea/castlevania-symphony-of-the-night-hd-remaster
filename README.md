@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/badge/version-0.2.0-8b1e2d" alt="Version 0.2.0"></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/version-0.3.0-8b1e2d" alt="Version 0.3.0"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/changelog-what%20is%20new-3b3552" alt="Changelog"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-AGPL--3.0-3b3552" alt="Code under the AGPL-3.0"></a>
 </p>
@@ -198,9 +198,9 @@ The paintings start from the original sprites and from the official art of the g
 
 ## What is still missing
 
-Most of the rooms, and nearly all of the inverted castle. This is version 0.2.0, and it is better that you know before you build it.
+Most of the rooms, and nearly all of the inverted castle. This is version 0.3.0, and it is better that you know before you build it.
 
-| | New art in 0.2.0 |
+| | New art in 0.3.0 |
 |---|---|
 | Alucard, with his wolf, bat, mist and Axe Armor | yes |
 | Richter, with the whip and the cross | yes |
@@ -209,11 +209,11 @@ Most of the rooms, and nearly all of the inverted castle. This is version 0.2.0,
 | The five familiars | yes |
 | Dracula in the prologue | yes, as a man and as the demon |
 | Rooms | the prologue, the whole castle entrance, the whole Alchemy Laboratory (23 rooms) and the save rooms of the normal castle. In the entrance, a few walls still show a 1997 block after you break them |
-| Other bosses | Death, Slogra and Gaibon, the Doppelganger, the Hippogryph, the Werewolf and the Minotaur, Cerberus and Granfaloon. Scylla, except the woman. Olrox and his true form, except the skeleton at the end. Shaft, without his orb |
+| Other bosses | Death, Slogra and Gaibon, the Succubus (with partial nudity), the Doppelganger, the Hippogryph, the Werewolf and the Minotaur, Cerberus and Granfaloon. Scylla, except the woman. Olrox and his true form, except the skeleton at the end. Shaft, without his orb |
 | Enemies, area by area | the castle entrance, the Alchemy Laboratory, the Marble Gallery, the Outer Wall, the Long Library and the Royal Chapel, with an exception here and there, such as the Hunting Girl, who only has a new sword |
 | Olrox's Quarters and the Colosseum | a part of the enemies, such as the Blade Master, the Valhalla Knight and the Hammer |
 | Inverted castle | six enemies of its own, such as the Jack O'Bones and the Cave Troll, and the ones that also live in the areas above. Not the rooms, not the bosses |
-| Talking characters | the eleven portraits. In the rooms, also the Librarian and the Ferryman. Not the Succubus, who fights as in 1997 |
+| Talking characters | the eleven portraits. In the rooms, also the Librarian, the Ferryman and the Succubus |
 | Weapons, items and magic | a part: the shields and their Shield Rod spells, the two-handed swords, the maces and rods, the weapons you throw, the 41 foods, and all the 272 inventory icons |
 | Life bars, dialogue box, menus and map | yes, with the title, save, name and Game Over screens |
 | All the rest | no, it looks as it did in 1997 |

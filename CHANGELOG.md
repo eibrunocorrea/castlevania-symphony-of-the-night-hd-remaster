@@ -6,6 +6,28 @@ What changes in each version. The format is the one of
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+The Succubus, and the books of the Long Library.
+
+### Added
+
+**The new art**
+
+- The Succubus, in the whole fight. She is a demon of the game of 1997, and the new
+  art shows her with partial nudity. F10 goes back to the characters of 1997.
+- The books that attack in the Long Library: the Magic Tome and the Spellbook.
+
+### Known problems
+
+- Still as in 1997: most of the rooms, nearly all of the inverted castle with its
+  bosses, the woman of Scylla, the skeleton that Olrox leaves, the orb of Shaft, the
+  Hunting Girl except her sword, and many other enemies.
+- In the entrance, some walls still show a block of 1997 after they are broken.
+- On Linux it was only tried without a graphics card and without anybody at the
+  controller.
+- There is no version for Windows.
+
 ## [0.2.0] - 2026-12-27
 
 The Alchemy Laboratory with new rooms, eight more bosses, the enemies of four more
@@ -104,6 +126,7 @@ and F10):
   controller.
 - There is no version for Windows.
 
-[Unreleased]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/releases/tag/v0.1.0
