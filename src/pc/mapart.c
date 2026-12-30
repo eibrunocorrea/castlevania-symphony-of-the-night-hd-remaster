@@ -34,6 +34,7 @@
 #define REACH 3  // points around that are looked at for a wall
 #define LINE_HALF 0.26f
 #define DISC_SIZE 64
+#define OLD_FRAMES 3 // that can still show the picture before this one
 
 typedef u8 Sheet[SHEET_SIZE][SHEET_SIZE];
 
@@ -57,6 +58,8 @@ static SDL_AtomicInt isDone;
 static Sheet sheet;           // of the worker while there is one
 static enum Kind kinds[16];   // of each color of the sheet
 static SDL_GPUTexture *picture, *fresh, *disc, *mark;
+static SDL_GPUTexture* old; // the picture before this one
+static int oldTime;         // frames until it goes
 
 // ---- the picture
 
@@ -220,7 +223,8 @@ static void Finish(void) {
         worker = NULL;
     }
     if (fresh) {
-        SDL_ReleaseGPUTexture(device, picture);
+        old = picture;
+        oldTime = OLD_FRAMES;
         picture = fresh;
         fresh = NULL;
     }
@@ -285,10 +289,11 @@ void MapArt_Read(SDL_GPUDevice* gpu, const Json* value) {
 
 void MapArt_Free(void) {
     Finish();
+    SDL_ReleaseGPUTexture(device, old);
     SDL_ReleaseGPUTexture(device, picture);
     SDL_ReleaseGPUTexture(device, disc);
     SDL_ReleaseGPUTexture(device, mark);
-    picture = disc = mark = NULL;
+    old = picture = disc = mark = NULL;
     isOn = false;
 }
 
@@ -304,10 +309,14 @@ void MapArt_OnFrame(void) {
     if (!isOn || !EffectArt_IsReady()) {
         return;
     }
+    if (old && !--oldTime) {
+        SDL_ReleaseGPUTexture(device, old);
+        old = NULL;
+    }
     if (worker && SDL_GetAtomicInt(&isDone)) {
         Finish();
     }
-    if (isStale && !worker) {
+    if (isStale && !worker && !old) {
         Start();
     }
 }
