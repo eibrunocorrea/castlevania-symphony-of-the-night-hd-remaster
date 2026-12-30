@@ -33,7 +33,7 @@ set release=2026-12-16
 set file=msys2-base-x86_64-20261216.sfx.exe
 set sum=a05733f07e50a41649316ed7d850f50ecaf1750b2a1bfba3fd31f9d9dfe41024
 echo First, the tools that build the game. It is a download of 0.5 GB, and they
-echo take 2.5 GB in %SOTN_MSYS2%
+echo take 3 GB in %SOTN_MSYS2%
 echo.
 if exist "%SOTN_MSYS2%\msys64\sotn-base.txt" goto packages
 if not exist "%SOTN_MSYS2%\" mkdir "%SOTN_MSYS2%"

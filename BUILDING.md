@@ -14,7 +14,7 @@ it is `play.bat` instead of `./play.sh`, and [it needs nothing before](#windows)
 | macOS (Apple Silicon) | played daily |
 | Linux x86-64 | beta: runs on Ubuntu 24.04 and Fedora 43, tested without a graphics card. [Tell us how it goes](../../issues/new/choose) |
 | Steam Deck, WSL | should work, not tested |
-| Windows 10 and 11, x86-64 | beta: runs under Wine, where it draws the same pictures as on Linux. Not tested yet on a real Windows. [Tell us how it goes](../../issues/new/choose) |
+| Windows 10 and 11, x86-64 | beta: runs on Windows 11 with a GeForce RTX 3080, tested by scripts, without a window and without anybody at the controller. [Tell us how it goes](../../issues/new/choose) |
 
 ## What you need
 
@@ -34,7 +34,7 @@ it is `play.bat` instead of `./play.sh`, and [it needs nothing before](#windows)
 * **Memory**: the game takes up to about 3 GB with the new art at the default
   resolution. `--scale 3` takes less.
 * **Space**: about 5.5 GB when everything is ready, and 8 GB while it gets there.
-  On Windows, 2.5 GB more for the tools.
+  On Windows, 3 GB more for the tools.
 
 ## What play.sh does
 
@@ -46,7 +46,8 @@ it is `play.bat` instead of `./play.sh`, and [it needs nothing before](#windows)
 5. Makes the light of the blades out of your disc.
 6. Opens the game.
 
-On a Mac mini M4 that was two minutes, plus the download of the art. If it stops, it
+On a Mac mini M4 that was two minutes, plus the download of the art. On Windows,
+with 8 threads of a Core i9-10900K, it was 11 minutes with the tools and the art. If it stops, it
 says why; run it again and it goes on from there. The whole log is in
 `build/play/log.txt`.
 

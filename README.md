@@ -36,7 +36,7 @@ cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh "/path/to/your/game.cue"
 ```
 
-**On Windows 10 or 11** there is nothing to install before: [download the ZIP file](../../archive/refs/heads/main.zip), unpack it in a folder with a short name, such as `C:\sotn`, and open `play.bat` with two clicks. It gets the tools, asks for your `.cue` file and does the rest. The tools stay in `C:\sotn-msys2`, 2.5 GB: to take them away, delete that folder. Where this page says `./play.sh`, write `play.bat`. [More about Windows](BUILDING.md#windows).
+**On Windows 10 or 11** there is nothing to install before: [download the ZIP file](../../archive/refs/heads/main.zip), unpack it in a folder with a short name, such as `C:\sotn`, and open `play.bat` with two clicks. It gets the tools, asks for your `.cue` file and does the rest. The tools stay in `C:\sotn-msys2`, 3 GB: to take them away, delete that folder. Where this page says `./play.sh`, write `play.bat`. [More about Windows](BUILDING.md#windows).
 
 **The new art is a separate pack** (about 2.4 GB, in two files), and the script downloads it by itself, from the [release](../../releases). The game is the part that you must have.
 
@@ -51,7 +51,7 @@ To play as Alucard, start a New Game with any name. The name `RICHTER` plays as 
 | macOS on Apple Silicon | the main system, where it is made |
 | Linux x86-64 | beta, tested without a graphics card. Tell us how it goes |
 | Steam Deck, WSL | should work, not tested |
-| Windows 10 and 11, x86-64 | beta, tested under Wine and not yet on a real Windows. It needs a graphics card with Vulkan. [Tell us how it goes](../../issues/new/choose) |
+| Windows 10 and 11, x86-64 | beta, tested on Windows 11 with a GeForce RTX 3080, by scripts and without anybody at the controller. It needs a graphics card with Vulkan. [Tell us how it goes](../../issues/new/choose) |
 
 **On this page:** [the heroes](#three-heroes-alucard-richter-and-maria) · [the castle](#the-castle) · [the bosses](#the-bosses) · [the gallery](#the-gallery) · [how the art is made](#from-sprite-to-painting) · [what is missing](#what-is-still-missing) · [roadmap](#roadmap) · [credits](#credits-and-rights)
 
