@@ -748,6 +748,31 @@ fn preprocess_args(args: &[String]) -> Vec<String> {
     out
 }
 
+/// The preprocessor writes a letter that is not ASCII, in the path of a line
+/// marker, as octal escapes: `# 1 "/home/Jos\303\251/a.c"`. New versions of
+/// clang do not take them back. The path is only for the messages of errors.
+fn clean_line_marker(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(at) = rest.find('\\') {
+        out.push_str(&rest[..at]);
+        let escape = rest.as_bytes().get(at + 1..at + 4);
+        if escape.is_some_and(|e| e.iter().all(|c| (b'0'..=b'7').contains(c))) {
+            out.push('_');
+            rest = &rest[at + 4..];
+        } else {
+            // two bytes, or what is left of the line
+            let end = (at + 2..=rest.len())
+                .find(|&i| rest.is_char_boundary(i))
+                .unwrap_or(rest.len());
+            out.push_str(&rest[at..end]);
+            rest = &rest[end..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn cc_fail(msg: &str) -> ! {
     eprintln!("sotn_str cc: {}", msg);
     std::process::exit(1);
@@ -787,7 +812,11 @@ fn cc(cc_args: &[String]) -> io::Result<i32> {
     let text = String::from_utf8_lossy(&pp_output.stdout);
     let mut encoded = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
-        encoded.push_str(&do_sub(line, false));
+        if line.starts_with("# ") {
+            encoded.push_str(&clean_line_marker(line));
+        } else {
+            encoded.push_str(&do_sub(line, false));
+        }
     }
 
     let tmp = encoded_source_path(output);
@@ -902,6 +931,19 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_clean_line_marker() {
+        assert_eq!(
+            clean_line_marker("# 1 \"C:/Jos\\303\\251 da Silva/a.c\" 2\n"),
+            "# 1 \"C:/Jos__ da Silva/a.c\" 2\n"
+        );
+        assert_eq!(
+            clean_line_marker("# 3 \"C:\\\\101\\\\a.c\"\n"),
+            "# 3 \"C:\\\\101\\\\a.c\"\n"
+        );
+        assert_eq!(clean_line_marker("# 1 \"a.c\""), "# 1 \"a.c\"");
+    }
 
     #[test]
     fn test_dakuten() {
