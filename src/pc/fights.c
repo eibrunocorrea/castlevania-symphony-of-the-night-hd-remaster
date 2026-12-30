@@ -43,6 +43,22 @@
 //   SOTN_FIGHT_SHOTS=dir        where the pictures go
 //   SOTN_FIGHT_BLIND=1          draw only what the pictures need: with other
 //                                games on the same GPU it is far quicker
+//   SOTN_FIGHT=/dev/stdin with SOTN_FIGHT_LIVE=1   the same commands, one at a
+//                               time, from whoever is playing. The game stands
+//                               still and prints where everything is, and then
+//                               "READY", before waiting for each one. Also:
+//     look [all]                 the player, the enemies, what is to be taken,
+//                                the ways out of the room; or every entity
+//     layout                     the rooms of this stage, in map cells
+//     view                       the walls of the room, with who is in it
+//     keys RX 20 . 5 S 4         hold those buttons for so many frames, one
+//                                group after the other: U D L R, S square,
+//                                C circle, X cross, T triangle, 1 L1, 2 R1,
+//                                3 L2, 4 R2, s start, e select, . nothing
+//     save <name>, load <name>   save states, in the folder quicksave
+//     equip <slot> <id>          as "wear", but only what is in the inventory
+//     exit
+//                                "until moved" is for another room
 //   SOTN_FIGHT_TRACK=18         every half a second, where the entities with
 //                                that id (hex) are, and their step
 // Whatever happens along the way is logged by itself: rooms, music, records,
@@ -64,7 +80,7 @@ void make_all(void); // recalculates the stats
 static FILE* script;
 static char line[256], until[64], verb[16];
 static int now, since, left, every, lineNumber, buttons, flyY, rate = 8, foe;
-static bool immortal = true, running;
+static bool immortal = true, running, live;
 
 static bool quiet = true; // until the game is set up as the script wants
 #define LOG(...)                                                               \
@@ -93,7 +109,7 @@ static const char* Name(const char* s) {
 }
 
 // The picture is of a few frames later, for them to be drawn
-#define SHOT_DELAY 3
+#define SHOT_DELAY 8
 static int blind = -1;
 static char shotName[64];
 static int shotAt;
@@ -109,9 +125,39 @@ extern bool Psyz_VideoBlind; // the runtime presents nothing
 static bool Psyz_VideoBlind;
 #endif
 
+// The game puts some pictures together out of the screens, to draw them from
+// there later, and may do it only once: the chain of the elevator in NO1, at
+// (0,256) of the VRAM. If that frame is skipped, what somebody else left there
+// shows instead. Others are made in every frame, such as the trail of Alucard,
+// and only the first ones count
+#define MAKING_FRAMES 4
+static bool IsMakingPicture(void) {
+    static u8 ages[MAX_PRIM_COUNT];
+    bool isMaking = false;
+    int i;
+
+    for (i = 0; i < MAX_PRIM_COUNT; i++) {
+        const Primitive* prim = &g_PrimBuf[i];
+        const DR_ENV* env = prim->type == PRIM_ENV &&
+                                    !(prim->drawMode & DRAW_HIDE)
+                                ? *(DR_ENV**)&prim->r1
+                                : NULL;
+
+        // its first word is the corner of the area, and the screens end at 240
+        if (!env || ((env->code[0] >> 10) & 0x3FF) < 0x100) {
+            ages[i] = 0;
+        } else if (ages[i] < MAKING_FRAMES) {
+            ages[i]++;
+            isMaking = true;
+        }
+    }
+    return isMaking;
+}
+
 static void TakeShots(void) {
     static bool cleared;
     const char* dir = getenv("SOTN_FIGHT_SHOTS");
+    const bool isMaking = IsMakingPicture();
     char path[512];
 
     if (every && now % every == every - SHOT_DELAY && shotAt <= now) {
@@ -126,7 +172,7 @@ static void TakeShots(void) {
     }
     // from time to time it has to hand over what it uploaded so far
     Psyz_VideoBlind = blind && shotAt <= now && now % 1024;
-    if (blind && shotAt <= now) {
+    if (blind && shotAt <= now && !isMaking) {
         ClearOTag(g_CurrentBuffer->ot, OTSIZE);
         if (g_CurrentBuffer->draw.isbg) {
             g_CurrentBuffer->draw.isbg = 0;
@@ -322,6 +368,10 @@ static void WatchGame(void) {
     }
 }
 
+static int loadedAt; // when to start looking for it, after a load
+static int startStage, startLeft, startTop; // where the command began
+extern s32 g_QuickSaveLoads;
+static s32 loads;
 static bool HasControl(void) {
     return g_GameState == Game_Play && g_GameStep == Play_Default &&
            g_GameEngineStep == Engine_Normal && !g_CutsceneHasControl &&
@@ -344,6 +394,11 @@ static bool Reached(const char* what) {
     int a = 0, b = 0;
 
     sscanf(what, "%15s", kind);
+    if (!strcmp(kind, "moved")) { // to another room or stage
+        return (g_StageId != startStage || g_Tilemap.left != startLeft ||
+                g_Tilemap.top != startTop) &&
+               HasControl();
+    }
     if (!strcmp(kind, "stage")) {
         sscanf(what, "%*s %x", &a);
         return g_StageId == a && g_GameStep == Play_Default;
@@ -364,6 +419,9 @@ static bool Reached(const char* what) {
             abs(PLAYER.posY.i.hi + g_Tilemap.scrollY.i.hi - b) < 5) ||
            (!strcmp(kind, "relic") && *Exclusivos_GetRelic(a)) ||
            (!strcmp(kind, "control") && HasControl()) ||
+           (!strcmp(kind, "loaded") && now >= loadedAt &&
+            loads != g_QuickSaveLoads && HasControl()) ||
+           (!strcmp(kind, "saved") && !QuickSave_IsWaiting()) ||
            (!strcmp(kind, "scene") && g_CutsceneHasControl) ||
            (!strcmp(kind, "clear") && !AnythingToFight()) ||
            (!strcmp(kind, "dead") && g_Player.status & PLAYER_STATUS_DEAD);
@@ -415,7 +473,7 @@ static u16 WalkOrFly(u16 keys) {
 }
 
 // Distance from every 16x16 square of the room to the one to fly to
-#define GRID 128
+#define GRID 320 // the widest room has 288 and the tallest 176
 static u16 s_Steps[GRID][GRID];
 
 static bool IsFree(int x, int y) {
@@ -672,7 +730,188 @@ static u16 Collect(void) {
     return GoOver(keys);
 }
 
-static void PrintRoom(void);
+// what a player sees at a glance, for whoever plays without looking
+static void Look(bool all) {
+    int i, x, y, from, w = g_Tilemap.hSize * 16, h = g_Tilemap.vSize * 16;
+    Entity* e;
+
+    for (i = STAGE_ENTITY_START; i < TOTAL_ENTITY_COUNT; i++) {
+        e = &g_Entities[i];
+        x = e->posX.i.hi + g_Tilemap.scrollX.i.hi;
+        y = e->posY.i.hi + g_Tilemap.scrollY.i.hi;
+        if (!e->entityId) {
+            continue;
+        }
+        if (e->entityId == 0xA || e->entityId == 0xB || e->entityId == 3) {
+            printf("  %s %d at %d,%d\n",
+                   e->entityId == 0xA   ? "item"
+                   : e->entityId == 0xB ? "relic"
+                                        : "prize",
+                   e->params, x, y);
+        } else if (e->enemyId && e->hitPoints != 0x7FFF) {
+            printf("  enemy %s (%X) [%d] %d HP%s at %d,%d\n",
+                   Name(g_api.enemyDefs[e->enemyId].name), e->enemyId, i,
+                   e->hitPoints, IsAlive(e) ? "" : " dead", x, y);
+        } else if (all) {
+            printf("  entity %X params %X room index %d step %d box %d at "
+                   "%d,%d\n",
+                   e->entityId, e->params, e->entityRoomIndex, e->step,
+                   e->hitboxState, x, y);
+        }
+    }
+    for (i = 0; i < 2; i++) {
+        for (from = -1, y = 0; y <= h; y++) {
+            bool open = y < h && IsFree(i ? w - 1 : 0, y);
+            if (open && from < 0) {
+                from = y;
+            } else if (!open && from >= 0) {
+                printf("  way out %s y %d to %d, to map cell %d,%d\n",
+                       i ? "right" : "left", from * 16, y * 16 - 1,
+                       i ? g_Tilemap.left + g_Tilemap.hSize : g_Tilemap.left - 1,
+                       g_Tilemap.top + (from + y - 1) / 32);
+                from = -1;
+            }
+        }
+        for (from = -1, x = 0; x <= w; x++) {
+            bool open = x < w && IsFree(x, i ? h - 1 : 0);
+            if (open && from < 0) {
+                from = x;
+            } else if (!open && from >= 0) {
+                printf("  way out %s x %d to %d, to map cell %d,%d\n",
+                       i ? "down" : "up", from * 16, x * 16 - 1,
+                       g_Tilemap.left + (from + x - 1) / 32,
+                       i ? g_Tilemap.top + g_Tilemap.vSize : g_Tilemap.top - 1);
+                from = -1;
+            }
+        }
+    }
+}
+
+// PrintRoom, a line of text for each row of 16 pixels, with who is there
+static void ViewRoom(void) {
+    int x, y, i, w = MIN(g_Tilemap.hSize * 16, GRID);
+    int h = MIN(g_Tilemap.vSize * 16, GRID);
+    static char rows[GRID][GRID + 1];
+    Collider col;
+    Entity* e;
+
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            g_api.CheckCollision(x * 16 + 8 - g_Tilemap.scrollX.i.hi,
+                                 y * 16 + 8 - g_Tilemap.scrollY.i.hi, &col, 0);
+            rows[y][x] = col.effects & EFFECT_SOLID   ? '#'
+                         : col.effects & EFFECT_WATER ? '~'
+                         : col.effects                ? '/'
+                                                      : '.';
+        }
+        rows[y][w] = 0;
+    }
+    for (i = TOTAL_ENTITY_COUNT - 1; i >= 0; i--) {
+        e = &g_Entities[i];
+        x = (e->posX.i.hi + g_Tilemap.scrollX.i.hi) >> 4;
+        y = (e->posY.i.hi + g_Tilemap.scrollY.i.hi) >> 4;
+        if (x < 0 || y < 0 || x >= w || y >= h ||
+            i && (i < STAGE_ENTITY_START || !e->entityId)) {
+            continue;
+        }
+        if (!i) {
+            rows[y][x] = '@';
+        } else if (IsAlive(e)) {
+            rows[y][x] = 'E';
+        } else if (e->entityId == 0xA || e->entityId == 0xB ||
+                   e->entityId == 3) {
+            rows[y][x] = '$';
+        }
+    }
+    for (y = 0; y < h; y++) {
+        printf("%4d %s\n", y * 16, rows[y]);
+    }
+}
+
+static char saveName[64];
+static bool CopySave(const char* from, const char* to) {
+    static char data[0x4000];
+    char path[128];
+    size_t len;
+    FILE* f;
+
+    snprintf(path, sizeof(path), "quicksave/%s.bin", from);
+    if (!(f = fopen(path, "rb"))) {
+        return false;
+    }
+    len = fread(data, 1, sizeof(data), f);
+    fclose(f);
+    snprintf(path, sizeof(path), "quicksave/%s.bin", to);
+    if (!(f = fopen(path, "wb"))) {
+        return false;
+    }
+    len = fwrite(data, 1, len, f);
+    return !fclose(f) && len;
+}
+
+static struct {
+    u16 keys;
+    int frames;
+} moves[24];
+static int moveCount, move;
+
+static bool ReadKeys(const char* s) {
+    static const char NAMES[] = "UDLRSCXT1234se.";
+    static const u16 KEYS[] = {
+        PAD_UP,       PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SQUARE,
+        PAD_CIRCLE,   PAD_CROSS, PAD_TRIANGLE, PAD_L1, PAD_R1,
+        PAD_L2,       PAD_R2,   PAD_START, PAD_SELECT, 0};
+    char group[16];
+    const char *c, *k;
+    int len, frames;
+
+    left = moveCount = move = 0;
+    while (moveCount < LEN(moves) &&
+           sscanf(s, "%15s %d%n", group, &frames, &len) == 2) {
+        moves[moveCount].keys = 0;
+        for (c = group; *c; c++) {
+            if (!(k = strchr(NAMES, *c))) {
+                return false;
+            }
+            moves[moveCount].keys |= KEYS[k - NAMES];
+        }
+        moves[moveCount++].frames = frames;
+        left += frames;
+        s += len;
+    }
+    return moveCount > 0;
+}
+
+static u16 NextKeys(void) {
+    while (move < moveCount && moves[move].frames <= 0) {
+        move++;
+    }
+    if (move >= moveCount) {
+        return 0;
+    }
+    moves[move].frames--;
+    return moves[move].keys;
+}
+
+static void Status(void) {
+    if (saveName[0]) {
+        LOG("save '%s' %s", saveName,
+            CopySave("quicksave", saveName) ? "done" : "FAILED");
+        saveName[0] = 0;
+    }
+    printf("STATUS frame %d stage %02X room %d,%d size %dx%d at %d,%d hp %d/%d "
+           "mp %d/%d hearts %d/%d level %d exp %d gold %d kills %d rooms %d "
+           "state %d.%d form %X sub %d time %d:%02d%s%s\n",
+           now, g_StageId, g_Tilemap.left, g_Tilemap.top, g_Tilemap.hSize * 256,
+           g_Tilemap.vSize * 256, PLAYER.posX.i.hi + g_Tilemap.scrollX.i.hi,
+           PLAYER.posY.i.hi + g_Tilemap.scrollY.i.hi, g_Status.hp,
+           g_Status.hpMax, g_Status.mp, g_Status.mpMax, g_Status.hearts,
+           g_Status.heartsMax, g_Status.level, g_Status.exp, g_Status.gold,
+           g_Status.killCount, g_RoomCount, g_GameState, g_GameStep,
+           g_Player.status, g_Status.subWeapon, g_Status.timerHours,
+           g_Status.timerMinutes, HasControl() ? "" : " NO CONTROL",
+           g_CutsceneHasControl ? " CUTSCENE" : "");
+}
 
 // one line of the script; false when it takes time
 static bool Instant(void) {
@@ -700,6 +939,23 @@ static bool Instant(void) {
     } else if (sscanf(line, "item %63s %d %d", name, &a, &b) == 3) {
         (name[0] == 'h' ? g_Status.equipHandCount
                         : g_Status.equipBodyCount)[a] = b;
+    } else if (sscanf(line, "equip %d %d", &a, &b) == 2) {
+        // what the menu does: only what is in the inventory, and one for other
+        u8* bag = a < 2 ? g_Status.equipHandCount : g_Status.equipBodyCount;
+        s32* slot = a < 2 ? &g_Status.equipment[a]
+                          : &g_Status.wornEquipment[a - 2];
+        if (!bag[b]) {
+            LOG("not in the inventory: %d", b);
+            return true;
+        }
+        bag[b]--;
+        bag[*slot]++;
+        *slot = b;
+        if (a < 2) {
+            LoadWeaponPrg(a);
+            InitWeapon(a);
+        }
+        make_all();
     } else if (sscanf(line, "wear %d %d", &a, &b) == 2) {
         if (a < 2) {
             g_Status.equipment[a] = b;
@@ -749,8 +1005,46 @@ static bool Instant(void) {
             fclose(card);
         }
         LOG("card mark %u, clear flag %d", mark, g_GameClearFlag);
+    } else if (g_GameState != Game_Play &&
+               (!strcmp(verb, "map") || !strcmp(verb, "layout") ||
+                !strcmp(verb, "view") || !strcmp(verb, "look"))) {
+        LOG("there is no room to look at, only state %d", g_GameState);
     } else if (!strcmp(verb, "map")) {
         PrintRoom();
+    } else if (!strcmp(verb, "layout")) {
+        const RoomHeader* room;
+        for (room = g_api.o.rooms; room->left != 0x40; room++) {
+            printf("  room %d,%d to %d,%d%s\n", room->left, room->top,
+                   room->right, room->bottom,
+                   room->load.tilesetId == 0xFF ? " leads away" : "");
+        }
+    } else if (!strcmp(verb, "view")) {
+        ViewRoom();
+    } else if (!strcmp(verb, "look")) {
+        Look(strstr(line, "all") != NULL);
+    } else if (!strcmp(verb, "exit")) {
+        fflush(NULL);
+        _Exit(0);
+    } else if (sscanf(line, "save %63s", name) == 1) {
+        snprintf(saveName, sizeof(saveName), "%s", name);
+        remove("quicksave/quicksave.bin"); // so an old one is not taken for it
+        QuickSave_RequestSave();
+        // right after the victory over a boss it waits for the life vessel
+        strcpy(verb, "wait");
+        strcpy(until, "saved");
+        left = 3000;
+        return false;
+    } else if (sscanf(line, "load %63s", name) == 1) {
+        if (!CopySave(name, "quicksave")) {
+            LOG("there is no save '%s'", name);
+            return true;
+        }
+        QuickSave_RequestLoad();
+        loads = g_QuickSaveLoads;
+        strcpy(until, "loaded");
+        loadedAt = now + 30;
+        left = 3000;
+        return false;
     } else if (!strcmp(verb, "shot")) {
         sscanf(line, "%*s %63s", name);
         Shot(name);
@@ -770,7 +1064,15 @@ static bool NextCommand(void) {
     char* s;
 
     quiet = false;
-    while (fgets(line, sizeof(line), script)) {
+    while (true) {
+        if (live) {
+            Status();
+            printf("READY\n");
+            fflush(stdout);
+        }
+        if (!fgets(line, sizeof(line), script)) {
+            break;
+        }
         lineNumber++;
         since = now;
         line[strcspn(line, "#\r\n")] = 0;
@@ -781,6 +1083,9 @@ static bool NextCommand(void) {
             PLAYER.posX.i.hi + g_Tilemap.scrollX.i.hi,
             PLAYER.posY.i.hi + g_Tilemap.scrollY.i.hi);
         until[0] = 0;
+        startStage = g_StageId;
+        startLeft = g_Tilemap.left;
+        startTop = g_Tilemap.top;
         s = strstr(line, " until ");
         if (s) {
             snprintf(until, sizeof(until), "%s", s + 7);
@@ -788,7 +1093,8 @@ static bool NextCommand(void) {
         if (Instant()) {
             continue;
         }
-        if (!strcmp(verb, "wait") && !strncmp(line, "go", 2)) {
+        if (!strcmp(verb, "load") ||
+            !strcmp(verb, "wait") && strncmp(line, "wait", 4)) {
             return true;
         }
         if (!strcmp(verb, "walk")) {
@@ -812,10 +1118,17 @@ static bool NextCommand(void) {
             if (sscanf(line, "%*s %x %d", &buttons, &left) == 2) {
                 return true;
             }
+        } else if (!strcmp(verb, "keys")) {
+            if (ReadKeys(line + 5)) {
+                return true;
+            }
         } else if (sscanf(line, "%*s %d", &left) == 1) {
             return true;
         }
         LOG("line %d is not valid: %s", lineNumber, line);
+        if (live) {
+            continue;
+        }
         fflush(NULL);
         _Exit(2);
     }
@@ -839,6 +1152,7 @@ bool Fights_OnFrame(int frame) {
             _Exit(2);
         }
         running = true;
+        live = getenv("SOTN_FIGHT_LIVE") != NULL;
         strcpy(verb, "wait");
         strcpy(until, "control");
         strcpy(line, "wait for the first room");
@@ -869,6 +1183,7 @@ bool Fights_OnFrame(int frame) {
             }
         }
         if (!NextCommand()) {
+            every = 0; // or there would always be another one to wait for
             if (shotAt > now) {
                 left = SHOT_DELAY;
                 return true;
@@ -879,7 +1194,18 @@ bool Fights_OnFrame(int frame) {
             _Exit(0);
         }
     }
-    if (!strcmp(verb, "hold")) {
+    if (!strcmp(verb, "load")) {
+        // after a game over it has to get to the title first
+        if (loads == g_QuickSaveLoads && now % 60 == 0) {
+            QuickSave_RequestLoad();
+        }
+        if (g_GameState != Game_Play && loads == g_QuickSaveLoads &&
+            now % 60 > 50) {
+            keys = PAD_START;
+        }
+    } else if (!strcmp(verb, "keys")) {
+        keys = NextKeys();
+    } else if (!strcmp(verb, "hold")) {
         keys = buttons;
     } else if (!strcmp(verb, "tap")) {
         keys = left % 30 < 4 ? buttons : 0;
