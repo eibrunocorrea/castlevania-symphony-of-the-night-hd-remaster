@@ -6,13 +6,59 @@ What changes in each version. The format is the one of
 
 ## [Unreleased]
 
+Windows, in beta. Also the shop of the Long Library, the Grave Keeper, the skeleton
+of Olrox, and saves that work next to a save point and after a boss.
+
 ### Added
+
+**The game**
 
 - Windows 10 and 11, as a beta. `play.bat` gets the tools by itself, asks for your
   `.cue` file, builds the game and opens it. It draws with Vulkan, and gives the
   same pictures as Linux, frame by frame. That was tried under Wine: not yet on a
   real Windows, with a graphics card or with somebody at the controller.
 - The ZIP file of GitHub works too, without `git clone`.
+
+**The new art**
+
+- Enemies: the Grave Keeper of the Colosseum, the prisoners of Olrox's Quarters, the
+  Vandal Sword of the Clock Tower, and the skeleton that Olrox leaves.
+- The corridor of the zombies in the entrance, when you come back to it later.
+- In the entrance and in the Alchemy Laboratory, the stones, walls and floors that
+  break, also while they are breaking, and the walls around the doors that open.
+- The shop of the Long Library, what the save points ask, and what doors and relics
+  tell: all with the letters and the frames of the new menu.
+
+### Changed
+
+- Maria points with her finger in her three blows, as in 1997. Her arm was too long,
+  and her hand was open.
+- The spines of the books that attack in the Long Library look like the ones of
+  books.
+
+### Fixed
+
+- Going back (F9) to a state saved in a save room left the room without its save
+  point: it did not save nor heal until you went out and came back. The coffin of
+  the nightmare did not work either.
+- Going back to a state saved right after a boss brought the boss back, and could
+  lose its Life Max Up for good. Now the boss stays beaten and the prize is there. F5
+  waits for the prize to fall before it saves, and says so. Not tried yet with
+  Richter, the Succubus, Shaft and Dracula.
+- F5 did not work in the room of the Librarian after his shop.
+- In the talks, the number of the life was drawn over the face of who speaks.
+- The shadow that the Warg leaves when it dies was white on Linux.
+- On Linux, the game kept about 340 MB of paintings that it had already used.
+
+### Known problems
+
+- Still as in 1997: most of the rooms, nearly all of the inverted castle with its
+  bosses, the woman of Scylla, the orb of Shaft, the Hunting Girl except her sword,
+  and many other enemies.
+- In the entrance, the trapdoor and the gate of the castle still have a part of 1997
+  while they are open. In the shop, so do the pictures of the enemies.
+- On Linux it ran on an NVIDIA card, but without showing its window. Nobody has
+  played it there with a window and a controller yet.
 
 ## [0.3.0] - 2026-12-28
 
