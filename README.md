@@ -55,8 +55,6 @@ To play as Alucard, start a New Game with any name. The name `RICHTER` plays as 
 | Steam Deck, WSL | should work, not tested |
 | Windows 10 and 11, x86-64 | beta, tested on two computers with Windows 11 (GeForce RTX 3080 and RTX 4070 Ti), with the game playing by itself and nobody at the controller. It needs a graphics card with Vulkan. [Tell us how it goes](../../issues/new/choose) |
 
-**Known problem of version 0.4.0, only on Windows:** the game closes when you go into the room of Beelzebub, in the Necromancy Laboratory of the inverted castle. The next version corrects it. Until then, leave that room for later.
-
 **On this page:** [the heroes](#three-heroes-alucard-richter-and-maria) · [the castle](#the-castle) · [the bosses](#the-bosses) · [the gallery](#the-gallery) · [how the art is made](#from-sprite-to-painting) · [what is missing](#what-is-still-missing) · [roadmap](#roadmap) · [credits](#credits-and-rights)
 
 ## Before and after

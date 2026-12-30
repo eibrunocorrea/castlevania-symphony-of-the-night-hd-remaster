@@ -24,7 +24,7 @@ Beelzebub.
 
 ### Fixed
 
-- On Windows, the fight with Beelzebub closed the game as soon as it started.
+- On Windows, the game closed when you went into the room of Beelzebub.
 - The game could close by itself at the moment in which Beelzebub dies, in the
   Necromancy Laboratory. It happened in all the versions before this one.
 - F5 in the room behind the gears of the Clock Tower: going back closed its door, and
