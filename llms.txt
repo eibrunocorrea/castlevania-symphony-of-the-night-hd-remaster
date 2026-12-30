@@ -25,7 +25,7 @@ It is a native port made from a decompilation: the machine code of the disc was 
 
 ### Which computers does it run on?
 
-Macs with Apple Silicon, where it is played every day. Linux on x86-64 is a beta, tested on an NVIDIA card, by scripts and without its window. Windows 10 and 11 are a beta too. It was tested on two computers with Windows 11, a GeForce RTX 3080 and an RTX 4070 Ti, with the game playing by itself. Not tested yet: a controller, Windows 10, and cards of AMD and Intel.
+Macs with Apple Silicon, where it is played every day. Linux on x86-64 is a beta, tested on an NVIDIA card, by scripts and without its window. Windows 10 and 11 are a beta too. It was tested on two computers with Windows 11, a GeForce RTX 3080 and an RTX 4070 Ti, with the game playing by itself. Not tested yet: a controller, the sound with somebody listening, Windows 10, and cards of AMD and Intel.
 
 ### Do I need the original game?
 
