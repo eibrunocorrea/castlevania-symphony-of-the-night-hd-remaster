@@ -14,10 +14,10 @@ of Olrox, and saves that work next to a save point and after a boss.
 **The game**
 
 - Windows 10 and 11, as a beta. `play.bat` gets the tools by itself, asks for your
-  `.cue` file, builds the game and opens it. It draws with Vulkan, and gives the
-  same pictures as Linux, frame by frame. It was tried on Windows 11 with a GeForce
-  RTX 3080, by scripts: not yet with somebody at the controller.
-- The ZIP file of GitHub works too, without `git clone`.
+  `.cue` file, builds the game and opens it. It draws with Vulkan, and the game goes
+  the same as on Linux, frame by frame. It was tried on two computers with Windows
+  11, a GeForce RTX 3080 and an RTX 4070 Ti, with the game playing by itself.
+- The ZIP file of GitHub works too, without `git clone`, on Windows as well.
 
 **The new art**
 
@@ -54,6 +54,9 @@ of Olrox, and saves that work next to a save point and after a boss.
 - F5 before the talk that comes after the Hippogryph, or after the Minotaur and the
   Werewolf, lost that talk, and with it a part of what the Librarian sells. The saves
   already made get it back.
+- F5 on a boat of the Underground Caverns: going back left you in the river, and who
+  had no relic to jump out of it died over and over. Now you are on the boat again,
+  also with the saves already made there.
 - F5 did not work in the room of the Librarian after his shop.
 - In the talks, the number of the life was drawn over the face of who speaks.
 - On a 60 Hz screen, the game went twice as fast while its window was minimized, or
@@ -70,6 +73,8 @@ of Olrox, and saves that work next to a save point and after a boss.
   while they are open. In the shop, so do the pictures of the enemies.
 - On Linux it ran on an NVIDIA card, but without showing its window. Nobody has
   played it there with a window and a controller yet.
+- On Windows, nobody has played it with a controller or listened to the sound yet.
+  Windows 10, cards of AMD and Intel and screens of more than 60 Hz are not tested.
 
 ## [0.3.0] - 2026-12-28
 

@@ -14,7 +14,7 @@ it is `play.bat` instead of `./play.sh`, and [it needs nothing before](#windows)
 | macOS (Apple Silicon) | played daily |
 | Linux x86-64 | beta: runs on Ubuntu 24.04 and Fedora 43, tested without a graphics card. [Tell us how it goes](../../issues/new/choose) |
 | Steam Deck, WSL | should work, not tested |
-| Windows 10 and 11, x86-64 | beta: runs on Windows 11 with a GeForce RTX 3080, tested by scripts, without a window and without anybody at the controller. [Tell us how it goes](../../issues/new/choose) |
+| Windows 10 and 11, x86-64 | beta: runs on Windows 11, tested on two computers with [this result](#windows). [Tell us how it goes](../../issues/new/choose) |
 
 ## What you need
 
@@ -86,6 +86,20 @@ What is different there:
   Intel have it. Virtual machines and the basic driver of Microsoft do not.
 * The black window has to stay open while you play. What the game says goes to
   `build/play/game.txt`.
+
+What was tested, on two computers with Windows 11 and with the game playing by
+itself:
+
+* With a GeForce RTX 4070 Ti: the window, full screen in 4K and back, minimized,
+  and F10. It keeps 60 frames per second on a 60 Hz screen, also minimized, and the
+  sound opens without errors.
+* With a GeForce RTX 3080, without a window: everything from the ZIP file to the
+  game, the title, the prologue, the entrance, a boss, F5, F9 and F8, and saving,
+  closing and loading. The game goes the same as on Linux.
+
+Not tested: a controller, the sound with somebody listening, the window that asks
+for the `.cue` file, the warning of Windows about files of the internet, Windows 10,
+cards of AMD and Intel, screens of more than 60 Hz, and Maria.
 
 ## Playing
 

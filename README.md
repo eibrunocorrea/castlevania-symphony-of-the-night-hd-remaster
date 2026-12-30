@@ -51,7 +51,7 @@ To play as Alucard, start a New Game with any name. The name `RICHTER` plays as 
 | macOS on Apple Silicon | the main system, where it is made |
 | Linux x86-64 | beta, tested without a graphics card. Tell us how it goes |
 | Steam Deck, WSL | should work, not tested |
-| Windows 10 and 11, x86-64 | beta, tested on Windows 11 with a GeForce RTX 3080, by scripts and without anybody at the controller. It needs a graphics card with Vulkan. [Tell us how it goes](../../issues/new/choose) |
+| Windows 10 and 11, x86-64 | beta, tested on two computers with Windows 11 (GeForce RTX 3080 and RTX 4070 Ti), with the game playing by itself and nobody at the controller. It needs a graphics card with Vulkan. [Tell us how it goes](../../issues/new/choose) |
 
 **On this page:** [the heroes](#three-heroes-alucard-richter-and-maria) · [the castle](#the-castle) · [the bosses](#the-bosses) · [the gallery](#the-gallery) · [how the art is made](#from-sprite-to-painting) · [what is missing](#what-is-still-missing) · [roadmap](#roadmap) · [credits](#credits-and-rights)
 

@@ -51,7 +51,7 @@ Para jogar com o Alucard, comece um New Game com qualquer nome. O nome `RICHTER`
 | macOS em Apple Silicon | o sistema principal, onde o port é feito |
 | Linux x86-64 | beta, testado sem placa de vídeo. Conte como foi |
 | Steam Deck, WSL | deve funcionar, sem teste |
-| Windows 10 e 11, x86-64 | beta, testado no Windows 11 com uma GeForce RTX 3080, por roteiros e sem ninguém no controle. Precisa de placa de vídeo com Vulkan. [Conte como foi](../../issues/new/choose) |
+| Windows 10 e 11, x86-64 | beta, testado em dois computadores com Windows 11 (GeForce RTX 3080 e RTX 4070 Ti), com o jogo jogando sozinho e ninguém no controle. Precisa de placa de vídeo com Vulkan. [Conte como foi](../../issues/new/choose) |
 
 **Nesta página:** [os heróis](#três-heróis-alucard-richter-e-maria) · [o castelo](#o-castelo) · [os chefes](#os-chefes) · [a galeria](#a-galeria) · [como a arte é feita](#do-sprite-à-pintura) · [o que falta](#o-que-ainda-falta) · [próximos passos](#próximos-passos) · [créditos](#créditos-e-direitos)
 
