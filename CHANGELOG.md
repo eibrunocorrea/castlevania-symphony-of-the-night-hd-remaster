@@ -28,6 +28,9 @@ of Olrox, and saves that work next to a save point and after a boss.
   break, also while they are breaking, and the walls around the doors that open.
 - The shop of the Long Library, what the save points ask, and what doors and relics
   tell: all with the letters and the frames of the new menu.
+- The words that come up during the game: Level up, Life max up, Heart max up, Got an
+  item, and the ones for poison, curse, stone, guard, and what gets stronger, weaker
+  or protected.
 
 ### Changed
 
