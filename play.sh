@@ -201,17 +201,17 @@ use_disc() {
     local folder name file first='' found count=0
     if [ -d "$disc" ]; then
         for file in "$disc"/*.cue "$disc"/*.CUE; do [ -f "$file" ] && found=$file && break; done
-        [ -n "${found:-}" ] || fail "there is no .cue file in $disc"
+        [ -n "${found:-}" ] || fail "there is no .cue file in $(shown "$disc")"
         disc=$found
     fi
     case $disc in
     *.cue | *.CUE) ;;
     *.bin | *.BIN)
         for file in "${disc%.*}.cue" "${disc%/*}"/*.cue; do [ -f "$file" ] && found=$file && break; done
-        [ -n "${found:-}" ] || fail "there is no .cue file next to $disc" \
+        [ -n "${found:-}" ] || fail "there is no .cue file next to $(shown "$disc")" \
             "The .cue file says where the music of the disc is. Make the copy of your disc again, as BIN and CUE."
         disc=$found ;;
-    *) fail "this is not a .cue file: $disc" \
+    *) fail "this is not a .cue file: $(shown "$disc")" \
         "The game needs a copy of your disc as one .cue file and its .bin files. Other formats, such as .iso, .chd, .pbp or .zip, do not work." ;;
     esac
     folder=$(cd "$(dirname "$disc")" && pwd)
@@ -221,7 +221,7 @@ use_disc() {
         file=$folder/$name
         [ -f "$file" ] || file=$(find "$folder" -maxdepth 1 -iname "$name" 2>/dev/null | head -n 1)
         [ -n "$file" ] && [ -f "$file" ] || fail "a file of the disc is missing: $name" \
-            "The .cue file says that it is in $folder" \
+            "The .cue file says that it is in $(shown "$folder")" \
             "Put it there. If you gave it another name, change it back."
         case $name in *.wav | *.WAV | *.mp3 | *.MP3 | *.ogg | *.flac)
             fail "the music of this copy is in another format: $name" \
@@ -230,7 +230,7 @@ use_disc() {
         [ -n "$first" ] || first=$file
         count=$((count + 1))
     done < <(tracks "$disc")
-    [ $count -gt 0 ] || fail "this .cue file does not name any .bin file: $disc"
+    [ $count -gt 0 ] || fail "this .cue file does not name any .bin file: $(shown "$disc")"
 
     found=$(head -c 4000000 "$first" | LC_ALL=C grep -aoE 'S[CL][EUPK][SMD]_[0-9]{3}\.[0-9]{2}' | head -n 1)
     [ "$found" = "$SERIAL" ] || {
@@ -259,7 +259,7 @@ link() {
     say "Copying $(basename "$1")..."
     check_space 1
     rm -f "$2" # it may be the other name of a file of the user
-    cp "$1" "$2" || fail "it was not possible to copy $1"
+    cp "$1" "$2" || fail "it was not possible to copy $(shown "$1")"
 }
 
 ask_disc() { # who opens play.bat with two clicks has nowhere to write a path
@@ -354,7 +354,7 @@ get_art() {
         return
     fi
     if [ -n "$pack" ]; then
-        [ -f "$pack.sha256" ] || { no_art "there is no $pack.sha256" && return; }
+        [ -f "$pack.sha256" ] || { no_art "there is no $(shown "$pack.sha256")" && return; }
         list=$pack.sha256
     else
         [ $update = yes ] || [ ! -d art ] || return
@@ -376,7 +376,7 @@ get_art() {
         file=$work/$name
         if [ -n "$pack" ]; then
             [ ${#files[@]} = 0 ] && file=$pack || file=$(dirname "$pack")/$name
-            [ -f "$file" ] || { no_art "there is no $file" && return; }
+            [ -f "$file" ] || { no_art "there is no $(shown "$file")" && return; }
         elif [ ! -f "$file" ] || [ "$(sum_of "$file")" != "$sum" ]; then
             curl -fL --retry 3 -C - --progress-bar -o "$file" "$RELEASE/$name" || {
                 # 22: GitHub has nothing after what is here, so it is another file
