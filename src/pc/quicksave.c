@@ -104,6 +104,26 @@ static bool CanSave(void) {
            !FindBossTeleport(g_Tilemap.left, g_Tilemap.top);
 }
 
+// After these fights the game goes on by itself to somewhere else, or ends, and
+// for some seconds the player is still there. Whoever came back to that moment
+// would only find the fight again, so it is no time to say that it was saved.
+static bool IsFightOver(void) {
+    const u16 boss = g_StageId == STAGE_DRE    ? ENEMY_SUCCUBUS
+                     : g_StageId == STAGE_RCEN ? ENEMY_SHAFT
+                     : g_StageId == STAGE_RBO6 ? ENEMY_DRACULA_LV98
+                     : g_StageId == STAGE_BO6  ? ENEMY_RICHTER
+                                               : 0;
+    const Entity* e;
+
+    for (e = &g_Entities[STAGE_ENTITY_START];
+         boss && e < &g_Entities[TOTAL_ENTITY_COUNT]; e++) {
+        if (e->entityId && e->enemyId == boss && e->flags & FLAG_DEAD) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool CanLoad(void) {
     return IsPlaying() || g_GameState == Game_Title ||
            g_GameState == Game_MainMenu;
@@ -384,7 +404,10 @@ static void Load(void) {
 void QuickSave_OnFrame(void) {
     WaitForVessel();
     if (s_WantSave) {
-        if (CanSave()) {
+        if (g_GameState == Game_Play && IsFightOver()) {
+            s_WantSave = 0;
+            DebugMenu_Notify("Cannot save yet: wait for the scene");
+        } else if (CanSave()) {
             s_WantSave = 0;
             Save();
         } else if (s_WaitVessel) {
