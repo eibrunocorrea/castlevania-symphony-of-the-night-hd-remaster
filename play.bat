@@ -26,7 +26,7 @@ if "%~d0"=="\\" (
 fc /b "%~dp0scripts\windows-packages.txt" "%SOTN_MSYS2%\msys64\sotn-packages.txt" >nul 2>nul || call :tools || goto stopped
 
 rem in a single line, because --update may write this file again
-"%bash%" -l "%here%play.sh" %* || pause & exit /b
+"%bash%" -l "%here%play.sh" %* && exit /b 0 || (pause & exit /b 1)
 
 :tools
 set release=2026-12-16
