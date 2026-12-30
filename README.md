@@ -57,7 +57,7 @@ To play as Alucard, start a New Game with any name. The name `RICHTER` plays as 
 
 **Known problem of version 0.4.0, only on Windows:** the game closes when you go into the room of Beelzebub, in the Necromancy Laboratory of the inverted castle. The next version corrects it. Until then, leave that room for later.
 
-**Known problem of version 0.4.0:** once in a while, the game closes when you open the map right after you go into a new room or another area. We saw it on Linux, and Windows and macOS have the same code. The next version corrects it. Until then, wait two seconds before you open the map.
+**Known problem of version 0.4.0:** once in a while, the game closes when you open the map right after you go into a new room or another area. We saw it on Linux, and Windows and macOS have the same code. The next version corrects it. Until then, wait two seconds before you open the map. What you saved before it closed is safe.
 
 **On this page:** [the heroes](#three-heroes-alucard-richter-and-maria) · [the castle](#the-castle) · [the bosses](#the-bosses) · [the gallery](#the-gallery) · [how the art is made](#from-sprite-to-painting) · [what is missing](#what-is-still-missing) · [roadmap](#roadmap) · [credits](#credits-and-rights)
 
