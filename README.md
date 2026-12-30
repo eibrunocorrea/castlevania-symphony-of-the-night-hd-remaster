@@ -36,7 +36,7 @@ cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh "/path/to/your/game.cue"
 ```
 
-**On Windows 10 or 11** there is nothing to install before: [download the ZIP file](../../archive/refs/heads/main.zip), unpack it in a folder with a short name, such as `C:\sotn`, and open `play.bat` with two clicks. It gets the tools, asks for your `.cue` file and does the rest. The tools stay in `C:\sotn-msys2`, 3 GB: to take them away, delete that folder. Where this page says `./play.sh`, write `play.bat`. [More about Windows](BUILDING.md#windows).
+**On Windows 11** (or 10, where nobody has tried it yet) there is nothing to install before: [download the ZIP file](../../archive/refs/heads/main.zip), unpack it in a folder with a short name, such as `C:\sotn`, and open `play.bat` with two clicks. It gets the tools, asks for your `.cue` file and does the rest. The tools stay in `C:\sotn-msys2`, 3 GB: to take them away, delete that folder. Where this page says `./play.sh`, write `play.bat`. [More about Windows](BUILDING.md#windows).
 
 <img src="docs/media/windows.jpg" width="560" alt="The game in a window of Windows 11: Alucard strikes in the entrance corridor, with zombies coming up behind him.">
 
@@ -53,7 +53,7 @@ To play as Alucard, start a New Game with any name. The name `RICHTER` plays as 
 | macOS on Apple Silicon | the main system, where it is made |
 | Linux x86-64 | beta, tested on an NVIDIA card, by scripts and without its window. Tell us how it goes |
 | Steam Deck, WSL | should work, not tested |
-| Windows 10 and 11, x86-64 | beta, tested on two computers with Windows 11 (GeForce RTX 3080 and RTX 4070 Ti), with the game playing by itself and nobody at the controller. It needs a graphics card with Vulkan. [Tell us how it goes](../../issues/new/choose) |
+| Windows 11, x86-64 | beta. Version 0.5.0 went through 638 games played by scripts, on a GeForce RTX 3080, and with its fixes none of them closed. Not tried yet: the sound with somebody listening, a controller, a person in front of the window of this version, a long game played by hand, Windows 10, cards of AMD and Intel. It needs a graphics card with Vulkan. [Tell us how it goes](../../issues/new/choose) |
 
 **On this page:** [the heroes](#three-heroes-alucard-richter-and-maria) · [the castle](#the-castle) · [the bosses](#the-bosses) · [the gallery](#the-gallery) · [how the art is made](#from-sprite-to-painting) · [what is missing](#what-is-still-missing) · [roadmap](#roadmap) · [credits](#credits-and-rights)
 

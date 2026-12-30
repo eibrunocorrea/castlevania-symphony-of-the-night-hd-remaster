@@ -36,7 +36,7 @@ cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh "/caminho/do/seu/jogo.cue"
 ```
 
-**No Windows 10 ou 11** não há nada para instalar antes: [baixe o arquivo ZIP](../../archive/refs/heads/main.zip), descompacte em uma pasta de nome curto, como `C:\sotn`, e abra o `play.bat` com dois cliques. Ele traz as ferramentas, pergunta onde está o seu `.cue` e faz o resto. As ferramentas ficam em `C:\sotn-msys2`, 3 GB: para tirá-las, apague essa pasta. Onde esta página diz `./play.sh`, escreva `play.bat`. [Mais sobre o Windows (em inglês)](BUILDING.md#windows).
+**No Windows 11** (ou 10, em que ninguém testou ainda) não há nada para instalar antes: [baixe o arquivo ZIP](../../archive/refs/heads/main.zip), descompacte em uma pasta de nome curto, como `C:\sotn`, e abra o `play.bat` com dois cliques. Ele traz as ferramentas, pergunta onde está o seu `.cue` e faz o resto. As ferramentas ficam em `C:\sotn-msys2`, 3 GB: para tirá-las, apague essa pasta. Onde esta página diz `./play.sh`, escreva `play.bat`. [Mais sobre o Windows (em inglês)](BUILDING.md#windows).
 
 <img src="docs/media/windows.jpg" width="560" alt="O jogo em uma janela do Windows 11: Alucard golpeia no corredor da entrada, com zumbis surgindo atrás dele.">
 
@@ -53,7 +53,7 @@ Para jogar com o Alucard, comece um New Game com qualquer nome. O nome `RICHTER`
 | macOS em Apple Silicon | o sistema principal, onde o port é feito |
 | Linux x86-64 | beta, testado em uma placa NVIDIA, por roteiros e sem a janela na tela. Conte como foi |
 | Steam Deck, WSL | deve funcionar, sem teste |
-| Windows 10 e 11, x86-64 | beta, testado em dois computadores com Windows 11 (GeForce RTX 3080 e RTX 4070 Ti), com o jogo jogando sozinho e ninguém no controle. Precisa de placa de vídeo com Vulkan. [Conte como foi](../../issues/new/choose) |
+| Windows 11, x86-64 | beta. A versão 0.5.0 passou por 638 partidas jogadas por roteiro, em uma GeForce RTX 3080, e com os consertos dela nenhuma fechou. Ainda não testado: som com alguém ouvindo, controle, uma pessoa diante da janela desta versão, uma partida longa jogada à mão, Windows 10, placas AMD e Intel. Precisa de placa de vídeo com Vulkan. [Conte como foi](../../issues/new/choose) |
 
 **Nesta página:** [os heróis](#três-heróis-alucard-richter-e-maria) · [o castelo](#o-castelo) · [os chefes](#os-chefes) · [a galeria](#a-galeria) · [como a arte é feita](#do-sprite-à-pintura) · [o que falta](#o-que-ainda-falta) · [próximos passos](#próximos-passos) · [créditos](#créditos-e-direitos)
 

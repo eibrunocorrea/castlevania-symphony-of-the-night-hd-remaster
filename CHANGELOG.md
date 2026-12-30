@@ -40,6 +40,20 @@ Beelzebub.
 - F5 on the boat that needs the Merman Statue, where it arrives: going back put you at
   the dock that it had left from. Now you stay on land.
 
+### Known problems
+
+- Still as in 1997: most of the rooms, nearly all of the inverted castle with its
+  bosses, the woman of Scylla, the orb of Shaft, the Hunting Girl except her sword,
+  the scene after Dracula, and many other enemies.
+- In the entrance, the trapdoor still has a part of 1997 while it is open. In the
+  shop, so do the pictures of the enemies.
+- On Windows, with the fixes of this version, 638 games played by scripts went well on
+  a GeForce RTX 3080, without a window. Nobody has listened to the sound, used a controller, watched the window of
+  this version or played a long game by hand there. Windows 10, cards of AMD and
+  Intel, and screens of more than 60 Hz are not tested.
+- On Linux it ran on an NVIDIA card, but without showing its window. Nobody has
+  played it there with a window and a controller yet.
+
 ## [0.4.0] - 2026-12-30
 
 Windows, in beta. Also the shop of the Long Library, the Grave Keeper, the skeleton
