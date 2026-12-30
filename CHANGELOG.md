@@ -48,9 +48,9 @@ Beelzebub.
 - In the entrance, the trapdoor still has a part of 1997 while it is open. In the
   shop, so do the pictures of the enemies.
 - On Windows, with the fixes of this version, 638 games played by scripts went well on
-  a GeForce RTX 3080, without a window. Nobody has listened to the sound, used a controller, watched the window of
-  this version or played a long game by hand there. Windows 10, cards of AMD and
-  Intel, and screens of more than 60 Hz are not tested.
+  a GeForce RTX 3080, without a window. Nobody has listened to the sound, used a
+  controller, watched the window of this version or played a long game by hand there.
+  Windows 10, cards of AMD and Intel, and screens of more than 60 Hz are not tested.
 - On Linux it ran on an NVIDIA card, but without showing its window. Nobody has
   played it there with a window and a controller yet.
 
