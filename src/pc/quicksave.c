@@ -419,6 +419,26 @@ static void LeaveRiver(void) {
     }
 }
 
+// Before OpenForWhoIsInside of nz1/e_gear_puzzle.c, whoever left the secret
+// area of the Clock Tower went into the rock below the door, on either side.
+// Bring back who saved there.
+static void LeaveClockRock(void) {
+    // the ground, and where the player stands on it
+    const s32 ground = 160, onGround = 135;
+
+    if (g_StageId != STAGE_NZ1) {
+        return;
+    }
+    if (g_Tilemap.left == 49 && g_Tilemap.top == 14 && s_File.y >= ground) {
+        s_File.y = onGround;
+    }
+    // the same height in the other room, that starts three screens above
+    if (g_Tilemap.left == 50 && g_Tilemap.top == 11 && s_File.x < 16 &&
+        s_File.y >= ground + 0x300) {
+        s_File.y = onGround + 0x300;
+    }
+}
+
 // The stage of a boss only knows how to start the fight. Once it is over, go
 // back to the same room of the castle, as the game does with who returns there.
 static void LeaveBossStage(void) {
@@ -511,6 +531,7 @@ static void Load(void) {
           g_Tilemap.left, g_Tilemap.top, s_File.x, s_File.y);
     RestartShaft();
     LeaveRiver();
+    LeaveClockRock();
     LeaveBossStage();
     RestoreTalks();
     s_WaitVessel = 0;

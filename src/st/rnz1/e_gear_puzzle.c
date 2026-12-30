@@ -12,10 +12,32 @@ static s16 D_us_80180FD4[] = {
 };
 static s16 D_us_801C1680[4];
 
+#ifdef PLATFORM_PSYZ
+// The gears start over every time that the stage is loaded, which the retail
+// game never does with the player inside of the secret area. A save state does,
+// and the door is the only way out: open it for whoever is on the other side.
+static void OpenForWhoIsInside(void) {
+    const s32 x = PLAYER.posX.i.hi + g_Tilemap.scrollX.i.hi;
+    const s32 y = PLAYER.posY.i.hi + g_Tilemap.scrollY.i.hi;
+    s32 i;
+
+    if (x < 0xF0 || y >= 0x100) {
+        return;
+    }
+    for (i = 0; i < LEN(D_us_801C1680); i++) {
+        D_us_801C1680[i] = D_us_80180FD4[i];
+    }
+    D_us_80180FD0 = 0xF;
+}
+#endif
+
 void EntityWallGear(Entity* self) {
     switch (self->step) {
     case 0:
         InitializeEntity(g_EInitEnvironment);
+#ifdef PLATFORM_PSYZ
+        OpenForWhoIsInside();
+#endif
         self->zPriority = 0x6C;
         self->animCurFrame = 0xC;
         self->drawFlags = ENTITY_ROTATE;
@@ -73,6 +95,9 @@ void EntitySecretAreaDoor(Entity* self) {
     switch (self->step) {
     case 0:
         InitializeEntity(g_EInitEnvironment);
+#ifdef PLATFORM_PSYZ
+        OpenForWhoIsInside();
+#endif
         self->animCurFrame = 7;
         if (D_us_80180FD0 == 0xF) {
             self->step = 2;
