@@ -335,6 +335,9 @@ static void RestartShaft(void) {
 // The stage of a boss only knows how to start the fight. Once it is over, go
 // back to the same room of the castle, as the game does with who returns there.
 static void LeaveBossStage(void) {
+    const s32 talk = g_StageId == STAGE_BO2   ? RICHTER_CS_AFTER_M_AND_W
+                     : g_StageId == STAGE_BO5 ? MET_MARIA_AFTER_HIPPOGRYPH
+                                              : 0;
     const RoomBossTeleport* boss;
     s32 castle;
 
@@ -358,9 +361,38 @@ static void LeaveBossStage(void) {
             !g_Settings.timeAttackRecords[boss->eventId]) {
             continue;
         }
+        if (talk && !g_CastleFlags[talk] &&
+            g_PlayableCharacter == PLAYER_ALUCARD) {
+            // Saved before there was a wait for the talk that comes after the
+            // victory. It is only there, and the shop has more to sell once it
+            // is over: do that fight again.
+            g_Settings.timeAttackRecords[boss->eventId] = 0;
+            return;
+        }
         g_StageId = boss->stageId;
         s_File.data.room.count = 0; // they are of the other stage
         return;
+    }
+}
+
+// Whoever left one of those rooms without the talk has no other way to it: give
+// what it does for the shop, see the end of EntityCutscene of BO2 and BO5
+static void RestoreTalks(void) {
+    const s32* records = g_Settings.timeAttackRecords;
+
+    if (g_PlayableCharacter != PLAYER_ALUCARD) {
+        return;
+    }
+    if (records[TIMEATTACK_EVENT_MINOTAUR_WEREWOLF_DEFEAT] &&
+        g_StageId != STAGE_BO2) {
+        // it is also too late for what Maria says before that
+        g_CastleFlags[RICHTER_CS_AFTER_M_AND_W] = 1;
+        g_CastleFlags[MET_MARIA_AFTER_HIPPOGRYPH] = 1;
+        g_CastleFlags[MET_MARIA_IN_NZ0] = 1;
+    }
+    if (records[TIMEATTACK_EVENT_HYPPOGRYPH_DEFEAT] &&
+        g_StageId != STAGE_BO5) {
+        g_CastleFlags[MET_MARIA_AFTER_HIPPOGRYPH] = 1;
     }
 }
 
@@ -393,6 +425,7 @@ static void Load(void) {
           g_Tilemap.left, g_Tilemap.top, s_File.x, s_File.y);
     RestartShaft();
     LeaveBossStage();
+    RestoreTalks();
     s_WaitVessel = 0;
     s_RestoreEntities = true;
     GoTo(g_StageId, g_Tilemap.left, g_Tilemap.top, s_File.x, s_File.y,
