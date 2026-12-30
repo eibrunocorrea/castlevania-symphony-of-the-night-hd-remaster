@@ -28,6 +28,9 @@ Beelzebub.
   builds the whole game again there, so it takes a few minutes.
 - The game could close by itself at the moment in which Beelzebub dies, in the
   Necromancy Laboratory. It happened in all the versions before this one.
+- On Linux with a compiler older than clang 19, such as the one of Ubuntu 24.04, parts
+  of the game read what was left in the memory, and could behave in another way each
+  time. This update builds the whole game again there too.
 - F5 in the room behind the gears of the Clock Tower: going back closed its door, and
   there was no way out. Now you find it open, also with the saves already made there.
 - F5 below the secret elevator of the Outer Wall: going back left the elevator up, and
