@@ -15,8 +15,8 @@ of Olrox, and saves that work next to a save point and after a boss.
 
 - Windows 10 and 11, as a beta. `play.bat` gets the tools by itself, asks for your
   `.cue` file, builds the game and opens it. It draws with Vulkan, and the game goes
-  the same as on Linux, frame by frame. It was tried on two computers with Windows
-  11, a GeForce RTX 3080 and an RTX 4070 Ti, with the game playing by itself.
+  the same as on Linux, frame by frame. It was tried on two computers: Windows 11,
+  with a GeForce RTX 3080 and with an RTX 4070 Ti, with the game playing by itself.
 - The ZIP file of GitHub works too, without `git clone`, on Windows as well.
 
 **The new art**
@@ -61,6 +61,8 @@ of Olrox, and saves that work next to a save point and after a boss.
 - In the talks, the number of the life was drawn over the face of who speaks.
 - On a 60 Hz screen, the game went twice as fast while its window was minimized, or
   if the settings of the graphics driver do not let it wait for the screen.
+- The candles in front of light walls could hardly be seen. They show again, with the
+  orange holder of 1997.
 - The shadow that the Warg leaves when it dies was white on Linux.
 - On Linux, the game kept about 340 MB of paintings that it had already used.
 
@@ -69,12 +71,13 @@ of Olrox, and saves that work next to a save point and after a boss.
 - Still as in 1997: most of the rooms, nearly all of the inverted castle with its
   bosses, the woman of Scylla, the orb of Shaft, the Hunting Girl except her sword,
   and many other enemies.
-- In the entrance, the trapdoor and the gate of the castle still have a part of 1997
-  while they are open. In the shop, so do the pictures of the enemies.
+- In the entrance, the trapdoor still has a part of 1997 while it is open. In the
+  shop, so do the pictures of the enemies.
 - On Linux it ran on an NVIDIA card, but without showing its window. Nobody has
   played it there with a window and a controller yet.
 - On Windows, nobody has played it with a controller or listened to the sound yet.
-  Windows 10, cards of AMD and Intel and screens of more than 60 Hz are not tested.
+  Windows 10, cards of AMD and Intel, screens of more than 60 Hz and Maria are not
+  tested.
 
 ## [0.3.0] - 2026-12-28
 

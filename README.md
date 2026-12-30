@@ -49,7 +49,7 @@ To play as Alucard, start a New Game with any name. The name `RICHTER` plays as 
 | System | |
 |---|---|
 | macOS on Apple Silicon | the main system, where it is made |
-| Linux x86-64 | beta, tested without a graphics card. Tell us how it goes |
+| Linux x86-64 | beta, tested on an NVIDIA card, by scripts and without its window. Tell us how it goes |
 | Steam Deck, WSL | should work, not tested |
 | Windows 10 and 11, x86-64 | beta, tested on two computers with Windows 11 (GeForce RTX 3080 and RTX 4070 Ti), with the game playing by itself and nobody at the controller. It needs a graphics card with Vulkan. [Tell us how it goes](../../issues/new/choose) |
 
@@ -176,6 +176,13 @@ A few of the inventory icons. There are 272 of them.
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/icons-phone.jpg">
   <img src="docs/media/icons.jpg" alt="Twenty-four inventory icons, 1997 beside HD: swords, shields, armor, cloaks, rings, relics, potions and food.">
+</picture>
+
+### The shop of the Long Library
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/shop-phone.jpg">
+  <img src="docs/media/shop.jpg" alt="The Librarian at his desk and the list of what he sells, 1997 beside HD: the frames, the letters, the potion on the desk and the two of them.">
 </picture>
 
 ## From sprite to painting

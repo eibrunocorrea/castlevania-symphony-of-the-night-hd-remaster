@@ -12,7 +12,7 @@ it is `play.bat` instead of `./play.sh`, and [it needs nothing before](#windows)
 | System | State |
 |---|---|
 | macOS (Apple Silicon) | played daily |
-| Linux x86-64 | beta: runs on Ubuntu 24.04 and Fedora 43, tested without a graphics card. [Tell us how it goes](../../issues/new/choose) |
+| Linux x86-64 | beta: runs on Ubuntu 24.04 and Fedora 43, tested on an NVIDIA card, by scripts and without its window. [Tell us how it goes](../../issues/new/choose) |
 | Steam Deck, WSL | should work, not tested |
 | Windows 10 and 11, x86-64 | beta: runs on Windows 11, tested on two computers with [this result](#windows). [Tell us how it goes](../../issues/new/choose) |
 

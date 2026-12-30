@@ -49,7 +49,7 @@ Para jogar com o Alucard, comece um New Game com qualquer nome. O nome `RICHTER`
 | Sistema | |
 |---|---|
 | macOS em Apple Silicon | o sistema principal, onde o port é feito |
-| Linux x86-64 | beta, testado sem placa de vídeo. Conte como foi |
+| Linux x86-64 | beta, testado em uma placa NVIDIA, por roteiros e sem a janela na tela. Conte como foi |
 | Steam Deck, WSL | deve funcionar, sem teste |
 | Windows 10 e 11, x86-64 | beta, testado em dois computadores com Windows 11 (GeForce RTX 3080 e RTX 4070 Ti), com o jogo jogando sozinho e ninguém no controle. Precisa de placa de vídeo com Vulkan. [Conte como foi](../../issues/new/choose) |
 
@@ -176,6 +176,13 @@ Alguns dos ícones do inventário. São 272 no total.
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/icons-phone.jpg">
   <img src="docs/media/icons.jpg" alt="Vinte e quatro ícones do inventário, 1997 ao lado do HD: espadas, escudos, armaduras, capas, anéis, relíquias, poções e comida.">
+</picture>
+
+### A loja da Biblioteca
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/shop-phone.jpg">
+  <img src="docs/media/shop.jpg" alt="O Bibliotecário na mesa e a lista do que ele vende, 1997 ao lado do HD: as molduras, as letras, a poção na mesa e os dois personagens.">
 </picture>
 
 ## Do sprite à pintura
