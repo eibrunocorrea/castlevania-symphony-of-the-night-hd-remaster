@@ -749,17 +749,29 @@ CHARACTERS = {
         "pieces": 32,  # drops of blood
     },
     "slogra": {
-        "banks": ("np3:10", "nz0:13"),
-        "graphics": {"np3:10": (1, 0x48), "nz0:13": (16, 0x48)},
+        "banks": ("np3:10", "nz0:13", "rchi:3"),
+        "graphics": {
+            "np3:10": (1, 0x48),
+            "nz0:13": (16, 0x48),
+            "rchi:3": (1, 0x48),
+        },
         "palette": 0x2D9,
-        "palettes": (0x2D9, 0x227),
+        "palettes": (0x2D9, 0x227, 0x200),
         "poses": numbers(1, 43),
     },
     "gaibon": {
-        "banks": ("np3:11", "nz0:14"),
-        "graphics": {"np3:11": (1, 0x4C), "nz0:14": (16, 0x4C)},
+        "banks": ("np3:11", "nz0:14", "rchi:4"),
+        "graphics": {
+            "np3:11": (1, 0x4C),
+            "nz0:14": (16, 0x4C),
+            "rchi:4": (1, 0x4C),
+        },
         "palette": 0x2E2,
-        "palettes": (*numbers(0x2E2, 0x2E8), *numbers(0x22A, 0x230)),
+        "palettes": (
+            *numbers(0x2E2, 0x2E8),
+            *numbers(0x22A, 0x230),
+            *numbers(0x203, 0x209),
+        ),
         "poses": numbers(1, 40),
     },
     "blade-gurkha-hammer": {

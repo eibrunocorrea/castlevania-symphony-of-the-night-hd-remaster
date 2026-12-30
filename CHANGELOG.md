@@ -27,6 +27,8 @@ Beelzebub.
 - On Windows, the fight with Beelzebub closed the game as soon as it started.
 - The game could close by itself at the moment in which Beelzebub dies, in the
   Necromancy Laboratory. It happened in all the versions before this one.
+- F5 in the room behind the gears of the Clock Tower: going back closed its door, and
+  there was no way out. Now you find it open, also with the saves already made there.
 - F5 on the boat that needs the Merman Statue, where it arrives: going back put you at
   the dock that it had left from. Now you stay on land.
 
