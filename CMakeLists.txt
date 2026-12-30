@@ -2986,6 +2986,12 @@ target_compile_features(cimgui_backend PRIVATE cxx_std_11)
 if(NOT MSVC)
     add_compile_options(${SOTN_OPT_GAME})
 endif()
+if(MINGW)
+    # Parts of the game write a field in one struct of the extended data of an
+    # entity and read it in another, with bit fields in between. The layout of
+    # Microsoft moves what comes after them.
+    add_compile_options(-mno-ms-bitfields)
+endif()
 
 add_executable(${PROJECT_NAME}
     ${SOURCE_FILES_PC}

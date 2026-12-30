@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <psyz/module.h>
 #include <game.h>
+#include <stddef.h>
 #include <string.h>
 #include "../stages/overlay.h"
 #include "../boss/rbo1/rbo1.h"
+
+// Beelzebub writes it in one and his chains read it in the other
+STATIC_ASSERT(
+    offsetof(Entity, ext.GH_Props.parent) ==
+        offsetof(Entity, ext.beelzebubChains.parent),
+    "the bit fields of GH_Props have the layout of Microsoft");
 
 extern Overlay g_BossOverlay;
 extern PfnEntityUpdate EntityUpdates[];
