@@ -47,9 +47,10 @@ of Olrox, and saves that work next to a save point and after a boss.
 - Going back to a state saved right after a boss brought the boss back, and could
   lose its Life Max Up for good. Now the boss stays beaten and the prize is there. F5
   waits for the prize to fall before it saves, and says so.
-- F5 right after beating Richter made a save in which the fight never ended. The
-  saves already made go on to the talk that comes next. In the seconds after beating
-  him, the Succubus, Shaft or Dracula, F5 now says that it cannot save yet.
+- F5 right after freeing Richter made a save in which the fight never ended. Now it
+  goes on to the talk that comes next, also with the saves already made.
+- In the seconds after beating the Succubus, Shaft or Dracula, F5 says that it cannot
+  save yet. It said that it had saved, and going back did the fight again.
 - F5 before the talk that comes after the Hippogryph, or after the Minotaur and the
   Werewolf, lost that talk, and with it a part of what the Librarian sells. The saves
   already made get it back.
