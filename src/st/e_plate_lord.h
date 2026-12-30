@@ -1183,6 +1183,10 @@ void func_us_801D44A0(Entity* self) {
             posX -= 10;
         }
     }
+#ifdef FIX_UB
+    // only the whole pixels are set below, but all of it goes to an entity
+    sp20.x.val = sp20.y.val = 0;
+#endif
     sp20.x.i.hi = posX;
     sp20.y.i.hi = posY;
     if (self->step == 9) {
