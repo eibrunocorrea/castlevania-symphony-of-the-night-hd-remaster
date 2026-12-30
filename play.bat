@@ -37,7 +37,7 @@ echo take 2.5 GB in %SOTN_MSYS2%
 echo.
 if exist "%SOTN_MSYS2%\msys64\sotn-base.txt" goto packages
 if not exist "%SOTN_MSYS2%\" mkdir "%SOTN_MSYS2%"
-if errorlevel 1 (
+if not exist "%SOTN_MSYS2%\" (
     echo That folder cannot be made. Write another one in SOTN_MSYS2, for example
     echo set SOTN_MSYS2=D:\sotn-msys2
     exit /b 1

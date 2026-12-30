@@ -189,7 +189,7 @@ from_zip() {
     git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
     git config branch.main.remote origin
     git config branch.main.merge refs/heads/main
-    git fetch -q --depth 1 origin "$1" && git checkout -q "$1" -- scripts/commit.txt && git reset -q "$1"
+    git fetch -q --depth 1 origin "$1" && git reset -q "$1" && git checkout -q -- scripts/commit.txt
 }
 
 # ---- your disc ---------------------------------------------------------------
@@ -253,17 +253,18 @@ use_disc() {
 # Windows only lets administrators make a link like the ones of other systems.
 # This one is the same file with two names, or a copy when it is in another disk
 link() {
-    [ "$system" = Windows ] || { ln -sfn "$1" "$2" && return; }
+    [ "$system" = Windows ] || { ln -sfn "$1" "$2"; return; }
     [ ! "$1" -ef "$2" ] || return 0
     ln -f "$1" "$2" 2>/dev/null && return
     say "Copying $(basename "$1")..."
     check_space 1
+    rm -f "$2" # it may be the other name of a file of the user
     cp "$1" "$2" || fail "it was not possible to copy $1"
 }
 
 ask_disc() { # who opens play.bat with two clicks has nowhere to write a path
     MSYS2_ARG_CONV_EXCL='*' powershell.exe -NoProfile -STA -Command "
-        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding \$false
         Add-Type -AssemblyName System.Windows.Forms
         \$window = New-Object System.Windows.Forms.OpenFileDialog
         \$window.Title = 'Your copy of the disc, SLUS-00067'
