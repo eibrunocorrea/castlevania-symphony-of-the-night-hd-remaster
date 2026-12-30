@@ -2,6 +2,9 @@
 //! PSPO=4,p
 #include "dra.h"
 #include "dra_bss.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/menuart.h"
+#endif
 
 // BSS
 static s32 D_801379B8;
@@ -246,6 +249,9 @@ static s32 HandleSaveMenu(s32 arg0) {
     prim1 = &g_PrimBuf[D_80137E5C];
     prim3 = &g_PrimBuf[D_80137E60];
     temp_t0 = prim2->p1;
+#ifdef PLATFORM_PSYZ
+    MenuArt_KeepQuestion(prim2, prim1, prim3);
+#endif
 
     if (arg0 == 0) {
         if (!temp_t0) {

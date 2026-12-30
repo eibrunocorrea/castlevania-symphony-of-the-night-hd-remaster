@@ -18,6 +18,9 @@
 //
 // The game cuts everything to the size that a window has while it opens and
 // closes. So does this, except for the frames.
+//
+// What a relic, a door or the save point tells in the middle of the game has
+// the letters of "info" and the frame of a window, over the box of the disk.
 #include "menuart.h"
 #include <SDL3/SDL.h>
 #include <string.h>
@@ -41,6 +44,13 @@
 #define FRAME_LEFT 1 // where its left side fits on the screen
 #define BUTTON_PIECES 8 // enough for a button, however it is drawn
 #define MAX_BLANK 4 // in the VRAM, of 4 points each
+#define NOTICE_PAGE 0x10
+#define NOTICE_Y 0x100 // of that page
+#define NOTICE_PALETTE PAL_UNK_1A1
+#define NOTICE_LINES 2
+#define NOTICE_ROOM 5 // between the letters and the sides of the box
+#define MAX_NOTICES 2
+#define QUESTION_BOXES 3
 
 typedef struct {
     bool isHere;
@@ -64,6 +74,16 @@ static struct {
     int ch, x, y, dim;
     const MenuContext* ctx;
 } button; // an L or R that waits for its number
+typedef struct {
+    int y;     // in the VRAM
+    int width; // zero if there is none
+    RECT box;
+    char lines[NOTICE_LINES][MAX_LETTERS];
+} Notice;
+static Notice notices[MAX_NOTICES];
+static struct {
+    const Primitive *texts, *boxes, *lines; // NULL if there is none
+} question;
 
 // ---- reading
 
@@ -170,9 +190,9 @@ static float GetWidth(const ArtFont* f, const Letter* letters, int count) {
     return width;
 }
 
-static bool AddLetters(const ArtFont* f, const Letter* letters, int count,
-                       float x, float y, const MenuContext* ctx) {
-    float clip[4];
+static bool AddLettersIn(const float clip[4], OT_TYPE* ot, const ArtFont* f,
+                         const Letter* letters, int count, float x, float y,
+                         float size) {
     int first;
     bool isAdded = true;
 
@@ -185,7 +205,6 @@ static bool AddLetters(const ArtFont* f, const Letter* letters, int count,
     if (first < 0) {
         return false;
     }
-    GetClip(ctx, clip);
     for (int pass = 0; pass < 2; pass++) {
         SDL_GPUTexture* picture = pass ? f->picture : f->shadow;
         float pen = x;
@@ -193,15 +212,26 @@ static bool AddLetters(const ArtFont* f, const Letter* letters, int count,
         for (int i = 0; isAdded && i < count; i++) {
             const int dim = letters[i].dim;
             const ArtStyle style = {
-                .tint = pass && dim ? f->dim[dim - 1] : NULL, .clip = clip};
+                .tint = pass && dim ? f->dim[dim - 1] : NULL,
+                .clip = clip,
+                .size = size};
 
             isAdded = ArtText_AddLetter(
                 f, picture, letters[i].code, pen, y + f->base, &style);
-            pen += ArtText_GetAdvance(f, letters[i].code);
+            pen += ArtText_GetAdvance(f, letters[i].code) * size;
         }
     }
-    EffectArt_End(GetOrder(ctx), first, isAdded);
+    EffectArt_End(ot, first, isAdded);
     return isAdded;
+}
+
+static bool AddLetters(const ArtFont* f, const Letter* letters, int count,
+                       float x, float y, const MenuContext* ctx) {
+    float clip[4];
+
+    GetClip(ctx, clip);
+    return AddLettersIn(
+        clip, GetOrder(ctx), f, letters, count, x, y, 1);
 }
 
 static bool AddSign(int code, float x, float y, const MenuContext* ctx,
@@ -387,6 +417,14 @@ void MenuArt_OnWrite(int x, int y, int w, int h) {
             t->w = 0;
         }
     }
+    for (int i = 0; i < MAX_NOTICES; i++) {
+        Notice* n = &notices[i];
+
+        if (n->width && x < (n->width + 3) / 4 && n->y < y + h &&
+            n->y + TEXT_HEIGHT > y) {
+            n->width = 0;
+        }
+    }
 }
 
 void MenuArt_KeepText(const char* str, int x, int y, int w) {
@@ -451,8 +489,8 @@ bool MenuArt_AddText(int vramX, int vramY, int x, int y,
 
 // ---- frames and the rest
 
-static bool AddBorder(const ArtFrame* f, int x, int y, int w, int h, int order,
-                      const float* tint) {
+static bool AddBorder(const ArtFrame* f, int x, int y, int w, int h,
+                      OT_TYPE* ot, const float* tint) {
     const float inside[4] = {x, y, x + w, y + h};
     const ArtStyle style = {.tint = tint};
     int first;
@@ -462,7 +500,7 @@ static bool AddBorder(const ArtFrame* f, int x, int y, int w, int h, int order,
         return false;
     }
     isAdded = ArtText_AddFrame(f, inside, &style);
-    EffectArt_End(&g_CurrentBuffer->ot[order], first, isAdded);
+    EffectArt_End(ot, first, isAdded);
     return isAdded;
 }
 
@@ -470,13 +508,15 @@ bool MenuArt_AddFrame(int x, int y, int w, int h, int order) {
     // some windows start where the screen does, and it would be cut
     const int inset = SDL_max(FRAME_LEFT - x, 0);
 
-    return AddBorder(&frame, x + inset, y, w - inset, h, order, NULL);
+    return AddBorder(&frame, x + inset, y, w - inset, h,
+                     &g_CurrentBuffer->ot[order], NULL);
 }
 
 bool MenuArt_AddSelection(int x, int y, int w, int h, int order, int light) {
     const float tint[3] = {light / 255.0f, light / 255.0f, light / 255.0f};
 
-    return AddBorder(&selection, x, y, w, h, order, tint);
+    return AddBorder(
+        &selection, x, y, w, h, &g_CurrentBuffer->ot[order], tint);
 }
 
 bool MenuArt_AddPageButton(bool isDown, bool isPressed, int x, int y) {
@@ -497,3 +537,184 @@ bool MenuArt_AddPageButton(bool isDown, bool isPressed, int x, int y) {
 }
 
 void MenuArt_End(void) { EndButton(); }
+
+// ---- what is told in the middle of the game
+
+// Without the spaces that put it in the middle with the letters of the disk
+static int GetLine(const char* str, Letter letters[MAX_LETTERS]) {
+    int count = 0;
+
+    while (*str == ' ') {
+        str++;
+    }
+    for (; *str; str++) {
+        letters[count++] = (Letter){*str};
+        if (!ArtText_Has(&info, *str)) {
+            return 0;
+        }
+    }
+    while (count && letters[count - 1].code == ' ') {
+        count--;
+    }
+    return count;
+}
+
+// In the middle of the box, and smaller if it does not fit
+static bool AddLine(
+    const char* str, const float box[4], float y, OT_TYPE* ot) {
+    Letter letters[MAX_LETTERS];
+    const int count = GetLine(str, letters);
+    const float width = GetWidth(&info, letters, count);
+    const float size =
+        SDL_min(1, (box[2] - box[0] - NOTICE_ROOM * 2) / SDL_max(width, 1));
+
+    return AddLettersIn(box, ot, &info, letters, count,
+                        (box[0] + box[2] - width * size) / 2, y, size);
+}
+
+void MenuArt_KeepNotice(const char* str, const char* rest, int vramY, int width,
+                        const RECT* box) {
+    Notice* n = &notices[0];
+    Notice kept = {.y = vramY, .width = width, .box = *box};
+    const u8* s = (const u8*)str;
+    int line = 0, count = 0;
+
+    for (int i = 0; i < MAX_NOTICES; i++) {
+        if (notices[i].y == vramY || !notices[i].width) {
+            n = &notices[i];
+        }
+    }
+    n->width = 0;
+    while (*s || rest) {
+        int code;
+
+        if (!*s) {
+            s = (const u8*)rest;
+            rest = NULL;
+            continue;
+        }
+        if (*s == 1 && line < NOTICE_LINES - 1) { // see EntityMessageBox
+            s++;
+            line++;
+            count = 0;
+            continue;
+        }
+        code = ArtText_ReadCode(&s);
+        if (!code || count == MAX_LETTERS - 1) {
+            return; // what is there is drawn
+        }
+        kept.lines[line][count++] = code;
+    }
+    *n = kept;
+}
+
+bool MenuArt_AddNotice(
+    OT_TYPE* ot, const SPRT* s, unsigned tpage, unsigned clut) {
+    if (clut != NOTICE_PALETTE || tpage != NOTICE_PAGE || s->u0 || !IsOn()) {
+        return false;
+    }
+    for (int i = 0; i < MAX_NOTICES; i++) {
+        const Notice* n = &notices[i];
+        const float left = s->x0 + n->box.x, top = s->y0 + n->box.y;
+        const float box[4] = {left, top, left + n->box.w, top + n->box.h};
+        Letter letters[MAX_LETTERS];
+
+        if (!n->width || n->y != NOTICE_Y + s->v0) {
+            continue;
+        }
+        for (int k = 0; k < NOTICE_LINES; k++) {
+            if (n->lines[k][0] && !GetLine(n->lines[k], letters)) {
+                return false;
+            }
+        }
+        for (int k = 0; k < NOTICE_LINES && n->lines[k][0]; k++) {
+            if (!AddLine(n->lines[k], box, s->y0 + k * TEXT_HEIGHT, ot)) {
+                return false;
+            }
+        }
+        AddBorder(&frame, left, top, n->box.w, n->box.h, ot, NULL);
+        return true;
+    }
+    return false;
+}
+
+void MenuArt_KeepQuestion(
+    const Primitive* texts, const Primitive* boxes, const Primitive* lines) {
+    question.texts = texts;
+    question.boxes = boxes;
+    question.lines = lines;
+}
+
+void MenuArt_EndQuestion(void) {
+    question.texts = question.boxes = question.lines = NULL;
+}
+
+static const char* FindLine(int vramY) {
+    for (int i = 0; i < MAX_TEXTS; i++) {
+        if (texts[i].w && !texts[i].x && texts[i].y == vramY) {
+            return texts[i].letters;
+        }
+    }
+    return NULL;
+}
+
+// How many lines of text it shows, or zero if not all of it can be drawn here
+static int CountLines(const Primitive* text) {
+    Letter letters[MAX_LETTERS];
+    const int count =
+        (text->y2 - text->y0 + TEXT_HEIGHT - 1) / TEXT_HEIGHT;
+
+    for (int i = 0; i < count; i++) {
+        const char* str = FindLine(NOTICE_Y + text->v0 + i * TEXT_HEIGHT);
+
+        if (!str || !GetLine(str, letters)) {
+            return 0;
+        }
+    }
+    return count;
+}
+
+bool MenuArt_AddQuestion(
+    OT_TYPE* ot, const POLY_GT4* poly, const Primitive* text) {
+    const Primitive *own = question.texts, *box = question.boxes;
+    const int x = poly->x0 - text->x0, y = poly->y0 - text->y0;
+    int count;
+
+    if (!own || !IsOn()) {
+        return false;
+    }
+    while (own && own != text) {
+        own = own->next;
+        box = box ? box->next : NULL;
+    }
+    if (!own || !box || !(count = CountLines(text))) {
+        return false;
+    }
+    for (int i = 0; i < count; i++) {
+        const float inside[4] = {
+            box->x0 + x, box->y0 + y, box->x1 + x, box->y2 + y};
+
+        if (!AddLine(FindLine(NOTICE_Y + text->v0 + i * TEXT_HEIGHT), inside,
+                     poly->y0 + i * TEXT_HEIGHT, ot)) {
+            return false;
+        }
+    }
+    AddBorder(&frame, box->x0 + x, box->y0 + y, box->x1 - box->x0,
+              box->y2 - box->y0, ot, NULL);
+    return true;
+}
+
+bool MenuArt_HasLine(const Primitive* line) {
+    const Primitive *own = question.lines, *text = question.texts;
+
+    if (!own || !IsOn()) {
+        return false;
+    }
+    for (int i = 0; own && own != line; i++) {
+        own = own->next;
+        if (i % 4 == 3) {
+            text = text ? text->next : NULL;
+        }
+    }
+    return own && text && CountLines(text);
+}

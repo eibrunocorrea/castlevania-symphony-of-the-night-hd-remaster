@@ -39,4 +39,20 @@ bool MenuArt_AddPageButton(bool isDown, bool isPressed, int x, int y);
 // After everything else of the menu
 void MenuArt_End(void);
 
+// What a relic or a door tells. Its text is at the left end of the VRAM, in
+// that line, and takes that many points. box is relative to where it is drawn
+void MenuArt_KeepNotice(const char* str, const char* rest, int vramY, int width,
+                        const RECT* box);
+bool MenuArt_AddNotice(
+    OT_TYPE* ot, const SPRT* sprite, unsigned tpage, unsigned clut);
+
+// What the save point asks: up to three texts, the box of each and the four
+// lines around each box. It has to be told in every frame
+void MenuArt_KeepQuestion(
+    const Primitive* texts, const Primitive* boxes, const Primitive* lines);
+bool MenuArt_AddQuestion(
+    OT_TYPE* ot, const POLY_GT4* poly, const Primitive* text);
+bool MenuArt_HasLine(const Primitive* line); // it goes without this one
+void MenuArt_EndQuestion(void);
+
 #endif

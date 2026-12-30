@@ -996,6 +996,9 @@ void EntityEquipItemDrop(Entity* self) {
 
 #if REGION != REGION_JP && STAGE != STAGE_ST0
 #include "blit_char.h"
+#ifdef PLATFORM_PSYZ
+#include "../pc/menuart.h"
+#endif
 #endif
 
 #if TARGET == TARGET_PSP && STAGE != STAGE_ST0
@@ -1333,6 +1336,15 @@ void EntityRelicOrb(Entity* self) {
     }
 
     LoadTPage(chPix, 0, 0, 0, 0x100, 0x180, 0x10);
+#ifdef PLATFORM_PSYZ
+        // as the step 8 leaves it, from where the step 9 has the text
+        rect.x = msgLen - 0x60;
+        rect.y = 0xA7 - 12 - 0xA0;
+        rect.w = 0xC0;
+        rect.h = 24;
+        MenuArt_KeepNotice(g_RelicOrbTexts[0], g_api.relicDefs[relicId].name,
+                           0x100, msgLen * 2, &rect);
+#endif
 #endif
         self->ext.relicOrb.unk7E = msgLen;
         self->ext.relicOrb.unk7C = 0;
@@ -1718,6 +1730,13 @@ void EntityMessageBox(Entity* self) {
         }
         LoadTPage((u_long*)dstPix, 0, 0, VramX, VramY,
                   self->ext.messageBox.width, self->ext.messageBox.height);
+#ifdef PLATFORM_PSYZ
+        rect.x = rect.y = -4;
+        rect.w = self->ext.messageBox.width + 8;
+        rect.h = self->ext.messageBox.height + 8;
+        MenuArt_KeepNotice(self->ext.messageBox.label, NULL, VramY,
+                           self->ext.messageBox.width, &rect);
+#endif
 #elif TARGET == TARGET_PSP
         nCh = 0;
         x = VramX;
