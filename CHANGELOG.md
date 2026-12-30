@@ -46,11 +46,14 @@ of Olrox, and saves that work next to a save point and after a boss.
   the nightmare did not work either.
 - Going back to a state saved right after a boss brought the boss back, and could
   lose its Life Max Up for good. Now the boss stays beaten and the prize is there. F5
-  waits for the prize to fall before it saves, and says so. Not tried yet with
-  Richter, the Succubus, Shaft and Dracula.
+  waits for the prize to fall before it saves, and says so.
+- F5 right after beating Richter made a save in which the fight never ended. Now it
+  goes on to the talk that comes next, also with the saves already made. With Shaft
+  and Dracula, a save made in the seconds after the victory does the fight again.
 - F5 did not work in the room of the Librarian after his shop.
 - In the talks, the number of the life was drawn over the face of who speaks.
 - The shadow that the Warg leaves when it dies was white on Linux.
+- Minimized on a 60 Hz screen, the game went at almost twice its speed.
 - On Linux, the game kept about 340 MB of paintings that it had already used.
 
 ### Known problems
