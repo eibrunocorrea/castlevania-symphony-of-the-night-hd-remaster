@@ -318,6 +318,18 @@ static void LeaveBossStage(void) {
     const RoomBossTeleport* boss;
     s32 castle;
 
+    if (g_StageId == STAGE_BO6 && g_CastleFlags[SHAFT_ORB_DEFEATED]) {
+        // The talk that ends the fight with Richter only plays once, and
+        // without it he would fight forever. Go on to the next one, where the
+        // player is after the castle turns over.
+        g_StageId = STAGE_TOP;
+        g_Tilemap.left = 30;
+        g_Tilemap.top = 5;
+        s_File.x = 896;
+        s_File.y = 951;
+        s_File.data.room.count = 0;
+        return;
+    }
     for (boss = g_RoomBossTeleports; boss->x != 0x80; boss++) {
         castle = boss->stageId & STAGE_INVERTEDCASTLE_FLAG;
         if ((D_800A245C[boss->unk10].stageId ^ castle) != g_StageId ||
