@@ -9,6 +9,7 @@
 #include "../pc/spriteart.h"
 #include "../pc/effectart.h"
 #include "../pc/dialogart.h"
+#include "../pc/menuart.h"
 #include "../pc/screenart.h"
 #include "../pc/mapart.h"
 #endif
@@ -398,7 +399,10 @@ void RenderPrimitives(void) {
                     }
 #endif
 #ifdef PLATFORM_PSYZ
-                    if (!EffectArt_AddLine(
+                    if (!MenuArt_HasLine(gamePrim) &&
+                        !MenuArt_AddShopLine(
+                            &r->ot[prim->priority], r->g2, gamePrim) &&
+                        !EffectArt_AddLine(
                             &r->ot[prim->priority], r->g2,
                             (prim->drawMode & (DRAW_UNK_40 | DRAW_TPAGE2)) >> 5,
                             prim)) {
@@ -560,6 +564,10 @@ void RenderPrimitives(void) {
                             &r->ot[prim->priority], r->gt4, prim->clut) &&
                         !MapArt_Add(
                             &r->ot[prim->priority], r->gt4, prim->clut) &&
+                        !MenuArt_AddQuestion(
+                            &r->ot[prim->priority], r->gt4, gamePrim) &&
+                        !MenuArt_AddShopPoly(
+                            &r->ot[prim->priority], r->gt4, prim->clut) &&
                         !EffectArt_Add(&r->ot[prim->priority], r->gt4,
                                        prim->clut, EFFECTART_PRIMITIVE)) {
                         addPrim(&r->ot[prim->priority], r->gt4);
@@ -683,6 +691,11 @@ void RenderPrimitives(void) {
                                              prim->tpage, prim->clut) &&
                         !DialogArt_AddSprite(&r->ot[prim->priority], r->sprt,
                                              prim->tpage, prim->clut) &&
+                        !MenuArt_AddNotice(&r->ot[prim->priority], r->sprt,
+                                           prim->tpage, prim->clut) &&
+                        !MenuArt_AddShopSprite(
+                            &r->ot[prim->priority], r->sprt, prim->tpage,
+                            prim->clut) &&
                         !EffectArt_AddSprite(
                             &r->ot[prim->priority], r->sprt,
                             prim->tpage + (prim->drawMode &
@@ -766,6 +779,8 @@ void RenderPrimitives(void) {
 #ifdef PLATFORM_PSYZ
         g_cameraOffsetY = cameraY;
         DialogArt_EndSprites();
+        MenuArt_EndQuestion();
+        MenuArt_EndShop();
 #endif
     }
 }

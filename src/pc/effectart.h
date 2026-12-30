@@ -55,6 +55,10 @@ int EffectArt_Begin(void);
 bool EffectArt_AddPicture(
     struct SDL_GPUTexture* picture, const float box[4], const float uv[4],
     const float tint[3], float fade);
+// The same with its four corners, in the order of POLY_GT4
+bool EffectArt_AddQuad(
+    struct SDL_GPUTexture* picture, const float x[4], const float y[4],
+    const float uv[4], const float tint[3], float fade);
 // Returns what else can be put right after, as if it was a place of the table.
 OT_TYPE* EffectArt_End(OT_TYPE* ot, int first, bool isKept);
 // The 16 colors that the game draws now with that palette

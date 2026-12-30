@@ -745,7 +745,8 @@ CHARACTERS = {
         },
         "palette": 0x2D6,
         "palettes": (0x2D6, 0x209, 0x223),
-        "poses": numbers(1, 31),
+        "poses": numbers(1, 32),
+        "pieces": 32,  # drops of blood
     },
     "slogra": {
         "banks": ("np3:10", "nz0:13"),

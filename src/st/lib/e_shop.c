@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "lib.h"
+#ifdef PLATFORM_PSYZ
+#include "../../pc/menuart.h"
+#endif
 
 // An inventory item consists of a category, which affects
 // how the other fields are interpretted, an "unlock level",
@@ -871,6 +874,10 @@ void* func_us_801B0C40(u8* pix, const char* str, s32 x, s32 y, s32 size) {
     u8* chPix;
     u8 sp3f;
 
+#ifdef PLATFORM_PSYZ
+    const char* start;
+#endif
+
     s_6 = 0;
     ptr = pix;
     for (i = 0; i < (size * FontHeight) * 2; i++) {
@@ -878,6 +885,9 @@ void* func_us_801B0C40(u8* pix, const char* str, s32 x, s32 y, s32 size) {
     }
     while (true) {
         pos = 0;
+#ifdef PLATFORM_PSYZ
+        start = str;
+#endif
         while (*str >= 8) {
             s_8 = 0;
 #if TARGET == TARGET_PSP
@@ -971,6 +981,9 @@ void* func_us_801B0C40(u8* pix, const char* str, s32 x, s32 y, s32 size) {
         }
         LoadTPage(
             (u_long*)&pix[s_6 * FontHeight * size], 0, 0, x, y, size * 2, 0x10);
+#ifdef PLATFORM_PSYZ
+        MenuArt_KeepShopText(start, str, x, y, size * 2);
+#endif
         if (!*str) {
             break;
         }
@@ -986,6 +999,10 @@ void* func_us_801B0C40(u8* pix, const char* str, s32 x, s32 y, s32 size) {
 void func_us_801B0FBC(const char* str, u16 x, u16 y) {
     RECT rect;
     char ch;
+#ifdef PLATFORM_PSYZ
+    const char* start = str;
+    const u16 startX = x;
+#endif
 
 loop:
     ch = *str++;
@@ -1006,6 +1023,9 @@ loop:
         x += 2;
         goto loop;
     }
+#ifdef PLATFORM_PSYZ
+    MenuArt_KeepShopText(start, NULL, startX, y, 0);
+#endif
 }
 
 Primitive* func_us_801B1064(
@@ -1123,6 +1143,9 @@ void func_us_801B11A0(s16 x, s16 y, u16 w, u16 h) {
 }
 
 static void func_us_801B1200(Primitive* prim, Primitive* otherPrim) {
+#ifdef PLATFORM_PSYZ
+    MenuArt_KeepShopFrame(prim, 4);
+#endif
     prim->x0 = otherPrim->x0;
     prim->y0 = otherPrim->y0;
     prim->x1 = otherPrim->x1;
@@ -1693,6 +1716,9 @@ void func_us_801B245C(Primitive* arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4,
     s16 offset;
 
     prim = arg0;
+#ifdef PLATFORM_PSYZ
+    MenuArt_KeepShopFrame(prim, 6);
+#endif
     for (i = 0; i < 6; i++) {
         arg0 = arg0->next;
     }

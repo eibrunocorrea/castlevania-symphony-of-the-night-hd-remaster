@@ -521,7 +521,7 @@ fragment float4 spriteart_shape(
                     : abr == 1 || abr == 2 ? float4(c.rgb, 0.0)
                     : abr == 3             ? float4(c.rgb * 0.25, 0.0)
                                            : c;
-    if (stpPart < 1.0) {
+    if (draw.partly != 0) { // see spriteart.frag.glsl
         result = draw.blend != 2  ? mix(c, result, stpPart)
                  : draw.pass == 1 ? result * stpPart
                                   : c * (1.0 - stpPart);
