@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/badge/version-0.4.0-8b1e2d" alt="Version 0.4.0"></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/version-0.5.0-8b1e2d" alt="Version 0.5.0"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/changelog-what%20is%20new-3b3552" alt="Changelog"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-AGPL--3.0-3b3552" alt="Code under the AGPL-3.0"></a>
 </p>
@@ -209,9 +209,9 @@ The paintings start from the original sprites and from the official art of the g
 
 ## What is still missing
 
-Most of the rooms, and nearly all of the inverted castle. This is version 0.4.0, and it is better that you know before you build it.
+Most of the rooms, and nearly all of the inverted castle. This is version 0.5.0, and it is better that you know before you build it.
 
-| | New art in 0.4.0 |
+| | New art in 0.5.0 |
 |---|---|
 | Alucard, with his wolf, bat, mist and Axe Armor | yes |
 | Richter, with the whip and the cross | yes |
@@ -219,7 +219,7 @@ Most of the rooms, and nearly all of the inverted castle. This is version 0.4.0,
 | Young Maria, in the prologue | yes, with the four guardians that answer her |
 | The five familiars | yes |
 | Dracula in the prologue | yes, as a man and as the demon |
-| Rooms | the prologue, the whole castle entrance, the whole Alchemy Laboratory (23 rooms) and the save rooms of the normal castle |
+| Rooms | the prologue, the whole castle entrance, the whole Alchemy Laboratory (23 rooms), and the save rooms and the five teleport rooms of the normal castle. The vases, jars, busts and candelabra, in sixteen areas |
 | Other bosses | Death, Slogra and Gaibon, the Succubus (with partial nudity), the Doppelganger, the Hippogryph, the Werewolf and the Minotaur, Cerberus and Granfaloon. Scylla, except the woman. Olrox, his true form and the skeleton at the end. Shaft, without his orb |
 | Enemies, area by area | the castle entrance, the Alchemy Laboratory, the Marble Gallery, the Outer Wall, the Long Library and the Royal Chapel, with an exception here and there, such as the Hunting Girl, who only has a new sword |
 | Olrox's Quarters, the Colosseum and the Clock Tower | a part of the enemies, such as the Blade Master, the Valhalla Knight, the Hammer, the Grave Keeper, the prisoners and the Vandal Sword |

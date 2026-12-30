@@ -6,6 +6,24 @@ What changes in each version. The format is the one of
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+The teleport rooms, and a crash when Beelzebub dies.
+
+### Added
+
+- The five teleport rooms of the normal castle, with the bones on the floor that fly
+  when you travel.
+- The vases, jars, busts and candelabra that were new only in the prologue now have
+  their new art in sixteen areas of the two castles.
+
+### Fixed
+
+- The game could close by itself at the moment in which Beelzebub dies, in the
+  Necromancy Laboratory. It happened in all the versions before this one.
+- F5 on the boat that needs the Merman Statue, where it arrives: going back put you at
+  the dock that it had left from. Now you stay on land.
+
 ## [0.4.0] - 2026-12-30
 
 Windows, in beta. Also the shop of the Long Library, the Grave Keeper, the skeleton
@@ -206,7 +224,8 @@ and F10):
   controller.
 - There is no version for Windows.
 
-[Unreleased]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.1.0...v0.2.0

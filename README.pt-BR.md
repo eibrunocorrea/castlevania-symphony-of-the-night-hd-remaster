@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases"><img src="https://img.shields.io/badge/vers%C3%A3o-0.4.0-8b1e2d" alt="Versão 0.4.0"></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/vers%C3%A3o-0.5.0-8b1e2d" alt="Versão 0.5.0"></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/mudan%C3%A7as-o%20que%20entrou-3b3552" alt="Lista de mudanças"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/c%C3%B3digo-AGPL--3.0-3b3552" alt="Código sob a AGPL-3.0"></a>
 </p>
@@ -209,9 +209,9 @@ As pinturas partem dos sprites originais e da arte oficial do jogo. Foram gerada
 
 ## O que ainda falta
 
-A maior parte das salas e quase todo o castelo invertido. Esta é a versão 0.4.0, e é melhor você saber disso antes de compilar.
+A maior parte das salas e quase todo o castelo invertido. Esta é a versão 0.5.0, e é melhor você saber disso antes de compilar.
 
-| | Arte nova na 0.4.0 |
+| | Arte nova na 0.5.0 |
 |---|---|
 | Alucard, com o lobo, o morcego, a névoa e a Axe Armor | sim |
 | Richter, com o chicote e a cruz | sim |
@@ -219,7 +219,7 @@ A maior parte das salas e quase todo o castelo invertido. Esta é a versão 0.4.
 | Maria menina, no prólogo | sim, com os quatro guardiões que atendem a ela |
 | Os cinco familiares | sim |
 | Drácula no prólogo | sim, como homem e como demônio |
-| Salas | o prólogo, a entrada do castelo inteira, o Laboratório de Alquimia inteiro (23 salas) e as salas de salvar do castelo normal |
+| Salas | o prólogo, a entrada do castelo inteira, o Laboratório de Alquimia inteiro (23 salas), as salas de salvar e as cinco de teletransporte do castelo normal. Os vasos, jarros, bustos e candelabros, em dezesseis áreas |
 | Outros chefes | a Morte, Slogra e Gaibon, a Succubus (com nudez parcial), o Doppelganger, o Hippogryph, o Lobisomem e o Minotauro, Cerberus e Granfaloon. Scylla, menos a mulher. Olrox, a forma verdadeira dele e o esqueleto do fim. Shaft, sem a esfera |
 | Inimigos, área por área | a entrada do castelo, o Laboratório de Alquimia, a Galeria de Mármore, a Muralha Externa, a Biblioteca e a Capela Real, com uma exceção aqui e ali, como a Hunting Girl, que só tem a espada nova |
 | Aposentos de Olrox, Coliseu e Torre do Relógio | uma parte dos inimigos, como o Blade Master, o Valhalla Knight, o Hammer, o Grave Keeper, os prisioneiros e a Vandal Sword |
