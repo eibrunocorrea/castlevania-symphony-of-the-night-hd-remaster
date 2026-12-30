@@ -702,6 +702,9 @@ static void PrintCrash(int sig, siginfo_t* info, void* context) {
 void TestMode_Init(void) {
     const char* env;
 
+#ifdef _WIN32
+    Win_ReportCrashes(&frame); // there, nothing else tells where it was
+#endif
     shots = getenv("SOTN_SHOTS");
     env = getenv("SOTN_EXIT_FRAME");
     if (env) {
@@ -730,8 +733,6 @@ void TestMode_Init(void) {
         action.sa_flags = SA_SIGINFO;
         sigaction(SIGSEGV, &action, NULL);
         sigaction(SIGBUS, &action, NULL);
-#elif defined(_WIN32)
-        Win_ReportCrashes(&frame);
 #endif
     }
 }

@@ -90,7 +90,7 @@ static LONG WINAPI PrintCrash(EXCEPTION_POINTERS* info) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
-// frame: the counter of the test, to tell when it happened
+// frame: a counter of frames, to tell when it happened
 void Win_ReportCrashes(const int* frame) {
     s_Frame = frame;
     SetUnhandledExceptionFilter(PrintCrash);
