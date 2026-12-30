@@ -34,6 +34,77 @@ index f218b34..68dcb69 100644
      if(PSYZ_RENDERER STREQUAL "sdl3_gl")
          message(FATAL_ERROR "sdl3_gl renderer is not supported on macOS; use sdl3_gpu")
      else()
+diff --git a/psyz/cmake/module_win.cmake b/psyz/cmake/module_win.cmake
+index 945ceb5..254a810 100644
+--- a/psyz/cmake/module_win.cmake
++++ b/psyz/cmake/module_win.cmake
+@@ -1,5 +1,7 @@
+ set(PSYZ_WIN_COFF_TOOL "${CMAKE_CURRENT_LIST_DIR}/../tools/win/psyz_win_coff.py"
+     CACHE INTERNAL "PsyZ Windows COFF helper")
++set(PSYZ_WIN_EXPORTS "${CMAKE_CURRENT_LIST_DIR}/module_win.def"
++    CACHE INTERNAL "What modules must take from psyz and not from the C library")
+ 
+ # _psyz_win_export_objects(<out var> <target>)
+ #
+@@ -34,6 +36,15 @@ endfunction()
+ #
+ # Gives <host> an export table, so modules can reach <host> symbols
+ function(psyz_win_export_closure target)
++    if(NOT MSVC)
++        # __create_def of CMake forgets the variables that start at zero. All
++        # symbols does not include the ones that the C library has too, and the
++        # modules would get its rand instead of the one of the PS1.
++        set_target_properties(${target} PROPERTIES ENABLE_EXPORTS ON)
++        target_link_options(${target} PRIVATE -Wl,--export-all-symbols
++            "${PSYZ_WIN_EXPORTS}")
++        return()
++    endif()
+     _psyz_win_export_objects(_objs ${target})
+     set(_dir "${CMAKE_CURRENT_BINARY_DIR}/psyz_exports/${target}")
+     set(_list "${_dir}/$<CONFIG>/objects.txt")
+@@ -41,29 +52,17 @@ function(psyz_win_export_closure target)
+ 
+     file(GENERATE OUTPUT ${_list} CONTENT "$<JOIN:${_objs},\n>\n")
+ 
+-    if(MSVC)
+-        find_package(Python3 COMPONENTS Interpreter REQUIRED)
+-        set(_create_def ${Python3_EXECUTABLE} ${PSYZ_WIN_COFF_TOOL} def
+-            --objs-file ${_list} --output ${_def})
+-    else()
+-        set(_create_def ${CMAKE_COMMAND} -E __create_def ${_def} ${_list})
+-        if(CMAKE_NM)
+-            list(APPEND _create_def --nm=${CMAKE_NM})
+-        endif()
+-    endif()
++    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+     add_custom_command(TARGET ${target} PRE_LINK
+-        COMMAND ${_create_def}
++        COMMAND ${Python3_EXECUTABLE} ${PSYZ_WIN_COFF_TOOL} def
++            --objs-file ${_list} --output ${_def}
+         COMMENT "Collecting ${target} exports for psyz modules"
+         VERBATIM)
+ 
+     set_target_properties(${target} PROPERTIES
+         ENABLE_EXPORTS ON
+         WINDOWS_EXPORT_ALL_SYMBOLS OFF)
+-    if(MSVC)
+-        target_link_options(${target} PRIVATE "/DEF:${_def}")
+-    else()
+-        target_link_options(${target} PRIVATE "${_def}")
+-    endif()
++    target_link_options(${target} PRIVATE "/DEF:${_def}")
+ endfunction()
+ 
+ # psyz_win_module_autoimport(<target> <host> <source...>)
+diff --git a/psyz/cmake/module_win.def b/psyz/cmake/module_win.def
+new file mode 100644
+index 0000000..619d842
+--- /dev/null
++++ b/psyz/cmake/module_win.def
+@@ -0,0 +1,3 @@
++EXPORTS
++    rand
++    srand
 diff --git a/psyz/include/psyz/cd.h b/psyz/include/psyz/cd.h
 index 604e7ec..c464e93 100644
 --- a/psyz/include/psyz/cd.h
@@ -859,11 +930,28 @@ index ccfa984..a38ab7c 100644
          const SDL_Rect s = ScaleRect(canvas_rect, (int)internal_res);
          glBindFramebuffer(GL_FRAMEBUFFER, canvas_fbo[fb_index]);
 diff --git a/psyz/src/platform/sdl3_gpu.c b/psyz/src/platform/sdl3_gpu.c
-index 321fe7b..14e80d2 100644
+index 321fe7b..8e82adb 100644
 --- a/psyz/src/platform/sdl3_gpu.c
 +++ b/psyz/src/platform/sdl3_gpu.c
-@@ -29,12 +29,15 @@ static bool display_rgb24;
- #elif defined(__APPLE__)
+@@ -13,28 +13,18 @@
+ #include "rgb24.h"
+ static bool display_rgb24;
+ 
+-#if defined(_WIN32)
+-#include "shaders/psx_vert_dxil.h"
+-#include "shaders/psx_frag_dxil.h"
+-#include "shaders/clear_vert_dxil.h"
+-#include "shaders/clear_frag_dxil.h"
+-#define psx_vert psx_vert_dxil
+-#define psx_vert_len psx_vert_dxil_len
+-#define psx_frag psx_frag_dxil
+-#define psx_frag_len psx_frag_dxil_len
+-#define clear_vert clear_vert_dxil
+-#define clear_vert_len clear_vert_dxil_len
+-#define clear_frag clear_frag_dxil
+-#define clear_frag_len clear_frag_dxil_len
+-#elif defined(__APPLE__)
++#if defined(__APPLE__)
  #include "shaders/psx_vert_msl.h"
  #include "shaders/psx_frag_msl.h"
 +#include "shaders/psx_mask_frag_msl.h"
@@ -878,7 +966,7 @@ index 321fe7b..14e80d2 100644
  #define clear_vert clear_vert_msl
  #define clear_vert_len clear_vert_msl_len
  #define clear_frag clear_frag_msl
-@@ -42,12 +45,15 @@ static bool display_rgb24;
+@@ -42,12 +32,15 @@ static bool display_rgb24;
  #else
  #include "shaders/psx_vert_spv.h"
  #include "shaders/psx_frag_spv.h"
@@ -894,7 +982,7 @@ index 321fe7b..14e80d2 100644
  #define clear_vert clear_vert_spv
  #define clear_vert_len clear_vert_spv_len
  #define clear_frag clear_frag_spv
-@@ -62,21 +68,38 @@ typedef struct {
+@@ -62,21 +55,38 @@ typedef struct {
  
  static SDL_GPUDevice* device = NULL;
  static bool swapchain_ok = false;
@@ -934,7 +1022,7 @@ index 321fe7b..14e80d2 100644
  static SDL_GPUGraphicsPipeline* pipe_clear = NULL;
  static SDL_GPUCommandBuffer* pending_cmd = NULL;
  
-@@ -89,12 +112,51 @@ typedef struct {
+@@ -89,12 +99,51 @@ typedef struct {
  static Readback readbacks[MAX_PENDING_STORES];
  static int n_readbacks = 0;
  static Uint32 readback_used = 0;
@@ -987,7 +1075,7 @@ index 321fe7b..14e80d2 100644
  static Posi draw_area_start = {0, 0};
  static Posi draw_area_end = {0x10000, 0x10000};
  static SDL_Rect scissor_rect = {0, 0, VRAM_W, VRAM_H};
-@@ -139,11 +201,27 @@ static void SubmitCmd(void) {
+@@ -139,11 +188,27 @@ static void SubmitCmd(void) {
  #define MAX_FRAMES_IN_FLIGHT 2
  static SDL_GPUFence* frame_fences[MAX_FRAMES_IN_FLIGHT];
  static unsigned frame_fence_idx = 0;
@@ -1016,7 +1104,19 @@ index 321fe7b..14e80d2 100644
          SubmitCmd();
          return;
      }
-@@ -206,7 +284,7 @@ static SDL_GPUShader* CreateShader(
+@@ -184,10 +249,7 @@ static SDL_GPUShader* CreateShader(
+     const SDL_GPUShaderCreateInfo info = {
+         .code = code,
+         .code_size = code_len,
+-#if defined(_WIN32)
+-        .format = SDL_GPU_SHADERFORMAT_DXIL,
+-        .entrypoint = "main",
+-#elif defined(__APPLE__)
++#if defined(__APPLE__)
+         .format = SDL_GPU_SHADERFORMAT_MSL,
+         .entrypoint = "main0",
+ #else
+@@ -206,7 +268,7 @@ static SDL_GPUShader* CreateShader(
  }
  
  static SDL_GPUGraphicsPipeline* CreatePsxPipeline(
@@ -1025,7 +1125,7 @@ index 321fe7b..14e80d2 100644
      const SDL_GPUVertexBufferDescription vb_desc = {
          .slot = 0,
          .pitch = sizeof(Vertex),
-@@ -270,7 +348,12 @@ static SDL_GPUGraphicsPipeline* CreatePsxPipeline(
+@@ -270,7 +332,12 @@ static SDL_GPUGraphicsPipeline* CreatePsxPipeline(
      };
      const SDL_GPUColorTargetDescription target = {
          .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
@@ -1039,7 +1139,7 @@ index 321fe7b..14e80d2 100644
      };
      const SDL_GPUGraphicsPipelineCreateInfo info = {
          .vertex_shader = vs,
-@@ -360,6 +443,10 @@ static bool CreateGpuResources(void) {
+@@ -360,6 +427,10 @@ static bool CreateGpuResources(void) {
      SDL_GPUTextureCreateInfo sample_info = render_info;
      sample_info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
      vram_sample = SDL_CreateGPUTexture(device, &sample_info);
@@ -1050,7 +1150,7 @@ index 321fe7b..14e80d2 100644
      if (!vram_render || !vram_sample) {
          ERRORF("SDL_CreateGPUTexture: %s", SDL_GetError());
          return false;
-@@ -381,28 +468,22 @@ static bool CreateGpuResources(void) {
+@@ -381,28 +452,22 @@ static bool CreateGpuResources(void) {
  
      const SDL_GPUBufferCreateInfo vbuf_info = {
          .usage = SDL_GPU_BUFFERUSAGE_VERTEX,
@@ -1083,7 +1183,7 @@ index 321fe7b..14e80d2 100644
      };
      vtx_transfer = SDL_CreateGPUTransferBuffer(device, &vtx_transfer_info);
      const SDL_GPUTransferBufferCreateInfo upload_info = {
-@@ -431,9 +512,18 @@ static bool CreateGpuResources(void) {
+@@ -431,9 +496,16 @@ static bool CreateGpuResources(void) {
      bool shaders_ok = psx_vs && psx_fs && clear_vs && clear_fs;
      if (shaders_ok) {
          for (int i = 0; i < BLEND_COUNT; i++) {
@@ -1091,7 +1191,6 @@ index 321fe7b..14e80d2 100644
 +            pipe_tri[i] = CreatePsxPipeline(psx_vs, psx_fs, (BlendMode)i, false);
          }
          pipe_clear = CreateClearPipeline(clear_vs, clear_fs);
-+#if !defined(_WIN32)
 +        SDL_GPUShader* mask_fs =
 +            CreateShader(psx_mask_frag, psx_mask_frag_len,
 +                         SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
@@ -1099,11 +1198,21 @@ index 321fe7b..14e80d2 100644
 +            pipe_mask = CreatePsxPipeline(psx_vs, mask_fs, BLEND_ADD, true);
 +            SDL_ReleaseGPUShader(device, mask_fs);
 +        }
-+#endif
      }
      if (psx_vs) {
          SDL_ReleaseGPUShader(device, psx_vs);
-@@ -488,7 +578,7 @@ bool InitPlatform(void) {
+@@ -465,9 +537,7 @@ bool InitPlatform(void) {
+     }
+ 
+     device = SDL_CreateGPUDevice(
+-#if defined(_WIN32)
+-        SDL_GPU_SHADERFORMAT_DXIL,
+-#elif defined(__APPLE__)
++#if defined(__APPLE__)
+         SDL_GPU_SHADERFORMAT_MSL,
+ #else
+         SDL_GPU_SHADERFORMAT_SPIRV,
+@@ -488,7 +558,7 @@ bool InitPlatform(void) {
          SDL_WINDOW_HIGH_PIXEL_DENSITY;
  #endif
      sdl3_window = SDL_CreateWindow(
@@ -1112,7 +1221,7 @@ index 321fe7b..14e80d2 100644
      if (!sdl3_window) {
          ERRORF("SDL_CreateWindow: %s", SDL_GetError());
          return false;
-@@ -512,6 +602,11 @@ bool InitPlatform(void) {
+@@ -512,6 +582,11 @@ bool InitPlatform(void) {
      if (overlay_init_cb) {
          overlay_init_cb(sdl3_window, device);
      }
@@ -1124,7 +1233,7 @@ index 321fe7b..14e80d2 100644
      return true;
  }
  
-@@ -571,8 +666,36 @@ static void MarkVramDirty(SDL_Rect r) {
+@@ -571,8 +646,36 @@ static void MarkVramDirty(SDL_Rect r) {
  }
  static void ResetVramDirty(void) { vram_dirty = (SDL_Rect){0, 0, 0, 0}; }
  
@@ -1161,7 +1270,7 @@ index 321fe7b..14e80d2 100644
      if (internal_res <= 1 || !scaled_vram_render || w <= 0 || h <= 0) {
          return;
      }
-@@ -597,37 +720,25 @@ static void SyncNativeVramToScaled(int x, int y, int w, int h) {
+@@ -597,37 +700,25 @@ static void SyncNativeVramToScaled(int x, int y, int w, int h) {
      SDL_BlitGPUTexture(cmd, &blit);
  }
  
@@ -1212,7 +1321,7 @@ index 321fe7b..14e80d2 100644
  }
  
  static bool CreateScaledVramTarget(unsigned n) {
-@@ -682,9 +793,104 @@ static void Blit(SDL_GPUTexture* src, SDL_Rect s, SDL_GPUTexture* dst,
+@@ -682,9 +773,104 @@ static void Blit(SDL_GPUTexture* src, SDL_Rect s, SDL_GPUTexture* dst,
      SDL_BlitGPUTexture(cmd, &blit);
  }
  
@@ -1317,7 +1426,7 @@ index 321fe7b..14e80d2 100644
      SDL_GPUCommandBuffer* cmd = AcquireCmd();
      if (!cmd || area.w <= 0 || area.h <= 0) {
          return;
-@@ -706,20 +912,10 @@ static void FillRect(SDL_GPUTexture* target, PsyzSize target_size,
+@@ -706,20 +892,10 @@ static void FillRect(SDL_GPUTexture* target, PsyzSize target_size,
          quad[i].a = 0;
      }
  
@@ -1340,7 +1449,7 @@ index 321fe7b..14e80d2 100644
  
      const SDL_GPUColorTargetInfo target_info = {
          .texture = target,
-@@ -731,7 +927,6 @@ static void FillRect(SDL_GPUTexture* target, PsyzSize target_size,
+@@ -731,7 +907,6 @@ static void FillRect(SDL_GPUTexture* target, PsyzSize target_size,
      SDL_BindGPUGraphicsPipeline(pass, pipe_clear);
      const float target_ubo[2] = {(float)target_size.w, (float)target_size.h};
      SDL_PushGPUVertexUniformData(cmd, 0, target_ubo, sizeof(target_ubo));
@@ -1348,7 +1457,7 @@ index 321fe7b..14e80d2 100644
      SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
      SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
      SDL_EndGPURenderPass(pass);
-@@ -747,7 +942,7 @@ static void UploadImage(SDL_GPUTexture* tex, int x, int y, int pitch, int sx,
+@@ -747,7 +922,7 @@ static void UploadImage(SDL_GPUTexture* tex, int x, int y, int pitch, int sx,
      SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
      const SDL_GPUTextureTransferInfo src = {
          .transfer_buffer = tex_upload_transfer,
@@ -1357,7 +1466,7 @@ index 321fe7b..14e80d2 100644
          .pixels_per_row = (Uint32)pitch,
          .rows_per_layer = (Uint32)h,
      };
-@@ -768,7 +963,7 @@ static unsigned canvas_res;  // internal resolution of canvas_tex, 0 for none
+@@ -768,7 +943,7 @@ static unsigned canvas_res;  // internal resolution of canvas_tex, 0 for none
  static PsyzSize canvas_size; // native resolution of canvas_tex, in game pixels
  
  static void CopyVramToCanvas(int fb_index, SDL_Rect vram) {
@@ -1366,7 +1475,7 @@ index 321fe7b..14e80d2 100644
      const SDL_Rect fb = GetFbRect(fb_index);
      const SDL_Rect tex = {-s.x, -s.y, canvas_size.w, canvas_size.h};
      if (!SDL_GetRectIntersection(&vram, &fb, &vram) ||
-@@ -782,13 +977,15 @@ static void CopyVramToCanvas(int fb_index, SDL_Rect vram) {
+@@ -782,13 +957,15 @@ static void CopyVramToCanvas(int fb_index, SDL_Rect vram) {
  
  static void SyncCanvasToVram(int fb_index) {
      const SDL_Rect r = canvas_dirty[fb_index];
@@ -1384,7 +1493,7 @@ index 321fe7b..14e80d2 100644
      if (internal_res > 1 && scaled_vram_render) {
          Blit(canvas_tex[fb_index], c, scaled_vram_render,
               ScaleRect(r, (int)internal_res), false);
-@@ -874,7 +1071,7 @@ static bool PrepareCanvas(const VideoLayout* l, int fb_index) {
+@@ -874,7 +1051,7 @@ static bool PrepareCanvas(const VideoLayout* l, int fb_index) {
  // places the image in tex_upload_transfer on the canvas, past the VRAM edges
  static void CanvasUploadImage(
      const VideoLayout* l, int fb_index, const PS1_RECT* rect) {
@@ -1393,7 +1502,7 @@ index 321fe7b..14e80d2 100644
      const SDL_Rect img = {rect->x + s.x, rect->y + s.y, rect->w, rect->h};
      const SDL_Rect canvas = {0, 0, l->canvas.w, l->canvas.h};
      SDL_Rect dst;
-@@ -974,6 +1171,31 @@ static void ApplyPendingInternalRes(void) {
+@@ -974,6 +1151,31 @@ static void ApplyPendingInternalRes(void) {
      INFOF("internal resolution set to %dx (%dx%d)", n, VRAM_W * n, VRAM_H * n);
  }
  
@@ -1425,7 +1534,7 @@ index 321fe7b..14e80d2 100644
  static SDL_GPUTexture* PrepareRgb24(void) {
      if (rgb24_texture && !rgb24_dirty)
          return rgb24_texture;
-@@ -994,7 +1216,7 @@ static SDL_GPUTexture* PrepareRgb24(void) {
+@@ -994,7 +1196,7 @@ static SDL_GPUTexture* PrepareRgb24(void) {
          rgb24_texture = SDL_CreateGPUTexture(device, &info);
      }
      u8* map = rgb24_texture
@@ -1434,7 +1543,7 @@ index 321fe7b..14e80d2 100644
                    : NULL;
      if (!map) {
          free(rgb);
-@@ -1011,7 +1233,7 @@ static SDL_GPUTexture* PrepareRgb24(void) {
+@@ -1011,7 +1213,7 @@ static SDL_GPUTexture* PrepareRgb24(void) {
          return NULL;
      SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
      SDL_GPUTextureTransferInfo source = {
@@ -1443,7 +1552,7 @@ index 321fe7b..14e80d2 100644
      SDL_GPUTextureRegion destination = {
          .texture = rgb24_texture,
          .w = display_size.x,
-@@ -1023,16 +1245,152 @@ static SDL_GPUTexture* PrepareRgb24(void) {
+@@ -1023,16 +1225,152 @@ static SDL_GPUTexture* PrepareRgb24(void) {
      return rgb24_texture;
  }
  
@@ -1597,7 +1706,7 @@ index 321fe7b..14e80d2 100644
  
      VideoLayout layout = ResolveVideoLayout();
      const bool native_present =
-@@ -1052,13 +1410,9 @@ static void PlatformBackend_Present(void) {
+@@ -1052,13 +1390,9 @@ static void PlatformBackend_Present(void) {
      if (!cmd) {
          return;
      }
@@ -1613,7 +1722,7 @@ index 321fe7b..14e80d2 100644
          if (swapchain) {
              if (!disp_on || (native_present && fb_index < 0)) {
                  const SDL_GPUColorTargetInfo blank_target = {
-@@ -1070,17 +1424,28 @@ static void PlatformBackend_Present(void) {
+@@ -1070,17 +1404,28 @@ static void PlatformBackend_Present(void) {
                  SDL_GPURenderPass* blank_pass =
                      SDL_BeginGPURenderPass(cmd, &blank_target, 1, NULL);
                  SDL_EndGPURenderPass(blank_pass);
@@ -1648,7 +1757,7 @@ index 321fe7b..14e80d2 100644
                      .w = (Uint32)display_size.x * n,
                      .h = (Uint32)display_size.y * n,
                  };
-@@ -1145,12 +1510,13 @@ static void QuitPlatform(void) {
+@@ -1145,12 +1490,13 @@ static void QuitPlatform(void) {
      if (device) {
          SDL_WaitForGPUIdle(device);
          ReleaseFrameFences();
@@ -1666,7 +1775,7 @@ index 321fe7b..14e80d2 100644
          for (int i = 0; i < BLEND_COUNT; i++) {
              if (pipe_tri[i]) {
                  SDL_ReleaseGPUGraphicsPipeline(device, pipe_tri[i]);
-@@ -1191,10 +1557,6 @@ static void QuitPlatform(void) {
+@@ -1191,10 +1537,6 @@ static void QuitPlatform(void) {
              SDL_ReleaseGPUBuffer(device, ibuf);
              ibuf = NULL;
          }
@@ -1677,7 +1786,7 @@ index 321fe7b..14e80d2 100644
          if (vtx_transfer) {
              SDL_ReleaseGPUTransferBuffer(device, vtx_transfer);
              vtx_transfer = NULL;
-@@ -1207,6 +1569,11 @@ static void QuitPlatform(void) {
+@@ -1207,6 +1549,11 @@ static void QuitPlatform(void) {
              SDL_ReleaseGPUTransferBuffer(device, tex_download_transfer);
              tex_download_transfer = NULL;
          }
@@ -1689,7 +1798,7 @@ index 321fe7b..14e80d2 100644
          if (swapchain_ok) {
              SDL_ReleaseWindowFromGPUDevice(device, sdl3_window);
              swapchain_ok = false;
-@@ -1240,15 +1607,21 @@ static bool DownloadTextureRegion(
+@@ -1240,15 +1587,21 @@ static bool DownloadTextureRegion(
          return false;
      }
      if (size > VRAM_BYTES) {
@@ -1719,7 +1828,7 @@ index 321fe7b..14e80d2 100644
      }
      SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
      const SDL_GPUTextureRegion region = {
-@@ -1273,9 +1646,6 @@ static bool DownloadTextureRegion(
+@@ -1273,9 +1626,6 @@ static bool DownloadTextureRegion(
      } else {
          ERRORF("SDL_MapGPUTransferBuffer: %s", SDL_GetError());
      }
@@ -1729,7 +1838,7 @@ index 321fe7b..14e80d2 100644
      return map != NULL;
  }
  
-@@ -1313,6 +1683,11 @@ static unsigned char* AllocRgb888Region(
+@@ -1313,6 +1663,11 @@ static unsigned char* AllocRgb888Region(
  }
  
  unsigned char* Psyz_VideoAllocCapturedFrame(int* w, int* h) {
@@ -1741,7 +1850,7 @@ index 321fe7b..14e80d2 100644
      VideoLayout layout = ResolveVideoLayout();
      int fb_index = layout.native && !display_rgb24 && device
                         ? FindFbByOrigin(display_area.x, display_area.y)
-@@ -1326,12 +1701,37 @@ unsigned char* Psyz_VideoAllocCapturedFrame(int* w, int* h) {
+@@ -1326,12 +1681,37 @@ unsigned char* Psyz_VideoAllocCapturedFrame(int* w, int* h) {
      SyncCanvasesForRead();
      *w = display_size.x;
      *h = display_size.y;
@@ -1783,7 +1892,7 @@ index 321fe7b..14e80d2 100644
  unsigned char* Psyz_VideoAllocVramDump(int* w, int* h) {
      SyncCanvasesForRead();
      *w = VRAM_W;
-@@ -1387,13 +1787,16 @@ static void ApplyDisplayPendingChanges() {
+@@ -1387,13 +1767,16 @@ static void ApplyDisplayPendingChanges() {
              SDL_GetWindowSizeInPixels(
                  sdl3_window, &wnd_size_in_pixels.w, &wnd_size_in_pixels.h);
  #else
@@ -1802,7 +1911,7 @@ index 321fe7b..14e80d2 100644
          is_window_visible = true;
  #ifdef PLATFORM_IOS
          SDL_GetWindowSizeInPixels(
-@@ -1413,6 +1816,9 @@ void Draw_DisplayEnable(unsigned int on) {
+@@ -1413,6 +1796,9 @@ void Draw_DisplayEnable(unsigned int on) {
  }
  
  void Draw_DisplayArea(unsigned int x, unsigned int y) {
@@ -1812,7 +1921,7 @@ index 321fe7b..14e80d2 100644
      if (display_area.x != (int)x || display_area.y != (int)y)
          rgb24_dirty = true;
      display_area.x = (int)x;
-@@ -1485,11 +1891,8 @@ int Draw_ExequeSync() {
+@@ -1485,11 +1871,8 @@ int Draw_ExequeSync() {
      if (!n_readbacks) {
          return 0;
      }
@@ -1826,7 +1935,7 @@ index 321fe7b..14e80d2 100644
      const u8* map =
          SDL_MapGPUTransferBuffer(device, tex_download_transfer, false);
      if (map) {
-@@ -1799,10 +2202,48 @@ void Draw_SetOffset(int x, int y) {
+@@ -1799,10 +2182,48 @@ void Draw_SetOffset(int x, int y) {
      draw_offset.y = y;
  }
  
@@ -1875,7 +1984,7 @@ index 321fe7b..14e80d2 100644
      r = To15BitChannel(r);
      g = To15BitChannel(g);
      b = To15BitChannel(b);
-@@ -1815,6 +2256,9 @@ void Draw_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
+@@ -1815,6 +2236,9 @@ void Draw_ClearImage(PS1_RECT* rect, u_char r, u_char g, u_char b) {
          LeaveNative();
      }
      FillRect(vram_render, (PsyzSize){VRAM_W, VRAM_H}, area, r, g, b);
@@ -1885,7 +1994,7 @@ index 321fe7b..14e80d2 100644
      MarkVramDirty(area);
      SyncNativeVramToScaled(rect->x, rect->y, rect->w, rect->h);
      for (int i = 0; layout.native && i < fb_origin_count; i++) {
-@@ -1835,6 +2279,10 @@ static void UploadVramPart(const PS1_RECT* rect, SDL_Rect clip) {
+@@ -1835,6 +2259,10 @@ static void UploadVramPart(const PS1_RECT* rect, SDL_Rect clip) {
      }
      UploadImage(vram_render, part.x, part.y, rect->w, part.x - rect->x,
                  part.y - rect->y, part.w, part.h);
@@ -1896,7 +2005,7 @@ index 321fe7b..14e80d2 100644
      MarkVramDirty(part);
      SyncNativeVramToScaled(part.x, part.y, part.w, part.h);
  }
-@@ -1843,6 +2291,7 @@ void Draw_LoadImage(PS1_RECT* rect, u_long* p) {
+@@ -1843,6 +2271,7 @@ void Draw_LoadImage(PS1_RECT* rect, u_long* p) {
      if (rect->w <= 0 || rect->h <= 0) {
          return;
      }
@@ -1904,7 +2013,7 @@ index 321fe7b..14e80d2 100644
      if (rect->w * rect->h > VRAM_W * VRAM_H) {
          WARNF("rect (%d,%d %dx%d) is too large, skipping upload", rect->x,
                rect->y, rect->w, rect->h);
-@@ -1863,9 +2312,8 @@ void Draw_LoadImage(PS1_RECT* rect, u_long* p) {
+@@ -1863,9 +2292,8 @@ void Draw_LoadImage(PS1_RECT* rect, u_long* p) {
                    rect->x, rect->y, rect->w, rect->h, VRAM_W, VRAM_H);
          }
      }
@@ -1915,7 +2024,7 @@ index 321fe7b..14e80d2 100644
          return;
      }
      ConvertRgb5551ToRgba8888((const u16*)p, map, (size_t)rect->w * rect->h);
-@@ -1934,10 +2382,8 @@ void Draw_StoreImage(PS1_RECT* rect, u_long* p) {
+@@ -1934,10 +2362,8 @@ void Draw_StoreImage(PS1_RECT* rect, u_long* p) {
      SDL_DownloadFromGPUTexture(copy, &region, &transfer);
      SDL_EndGPUCopyPass(copy);
      // submit now so the GPU copies while the CPU runs the game logic
@@ -1928,7 +2037,7 @@ index 321fe7b..14e80d2 100644
      pending_cmd = NULL;
      readbacks[n_readbacks++] = (Readback){
          .offset = readback_used, .w = rect->w, .h = rect->h, .dst = p};
-@@ -1945,6 +2391,36 @@ void Draw_StoreImage(PS1_RECT* rect, u_long* p) {
+@@ -1945,6 +2371,36 @@ void Draw_StoreImage(PS1_RECT* rect, u_long* p) {
          (readback_used + bytes + READBACK_ALIGN - 1) & ~(READBACK_ALIGN - 1);
  }
  
@@ -1965,7 +2074,7 @@ index 321fe7b..14e80d2 100644
  void Draw_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
      if (rect->x == x && rect->y == y) {
          return;
-@@ -1973,6 +2449,10 @@ void Draw_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
+@@ -1973,6 +2429,10 @@ void Draw_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
          WARNF("nothing to copy");
          return;
      }
@@ -1976,7 +2085,7 @@ index 321fe7b..14e80d2 100644
      const VideoLayout layout = ResolveVideoLayout();
      if (layout.native) {
          SyncDirtyCanvases(&(SDL_Rect){src_x, src_y, copy_w, copy_h});
-@@ -1985,31 +2465,12 @@ void Draw_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
+@@ -1985,31 +2445,12 @@ void Draw_MoveImage(PS1_RECT* rect, unsigned int x, unsigned int y) {
          return;
      }
      SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
@@ -2014,7 +2123,7 @@ index 321fe7b..14e80d2 100644
      SDL_EndGPUCopyPass(copy);
      const SDL_Rect dst = {dst_x, dst_y, copy_w, copy_h};
      MarkVramDirty(dst);
-@@ -2030,108 +2491,39 @@ void Draw_ResetBuffer(void) {
+@@ -2030,108 +2471,39 @@ void Draw_ResetBuffer(void) {
      batch_has_texture = false;
  }
  
@@ -2141,7 +2250,7 @@ index 321fe7b..14e80d2 100644
          (float)target_size.h};
      SDL_PushGPUVertexUniformData(cmd, 0, offset_ubo, sizeof(offset_ubo));
  
-@@ -2169,14 +2561,163 @@ void Draw_FlushBuffer(void) {
+@@ -2169,14 +2541,163 @@ void Draw_FlushBuffer(void) {
              start = end;
          }
      }

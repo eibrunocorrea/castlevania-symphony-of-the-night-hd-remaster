@@ -302,6 +302,9 @@ set(SOURCE_FILES_PC
     src/pc/exclusivos/spear.c
     src/pc/exclusivos/world.c
 )
+if(WIN32)
+    list(APPEND SOURCE_FILES_PC src/pc/win.c src/pc/win.rc)
+endif()
 
 set(SOURCE_FILES_DRA
     src/dra/42398.c
@@ -3031,6 +3034,11 @@ set_source_files_properties(src/pc/mapart.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(src/pc/debug_menu.c PROPERTIES
     COMPILE_DEFINITIONS "CIMGUI_DEFINE_ENUMS_AND_STRUCTS=1;CIMGUI_USE_SDL3=1")
 target_link_libraries(${PROJECT_NAME} PRIVATE cimgui_backend)
+if(MINGW)
+    # with everything inside, the game opens without the tools that made it
+    set(ZLIB_USE_STATIC_LIBS ON)
+    target_link_options(${PROJECT_NAME} PRIVATE -static)
+endif()
 find_package(ZLIB REQUIRED) # the pictures of src/pc/scene.c
 target_link_libraries(${PROJECT_NAME} PRIVATE ZLIB::ZLIB)
 if (APPLE)
@@ -3073,6 +3081,10 @@ function(add_overlay name)
         target_link_options(${name} PRIVATE
             -Wl,-exported_symbol,_psyz_module_start
             -Wl,-exported_symbol,_psyz_module_stop)
+    elseif(MINGW)
+        # A DLL is always bound to itself first. The names are for scene.c.
+        target_link_options(${name} PRIVATE
+            -static -Wl,--export-all-symbols)
     elseif(NOT MSVC)
         target_link_options(${name} PRIVATE -Wl,-Bsymbolic)
     endif()

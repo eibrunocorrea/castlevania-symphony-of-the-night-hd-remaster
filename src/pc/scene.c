@@ -32,7 +32,10 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
-#ifndef _WIN32
+#ifdef _WIN32
+#include <direct.h>
+#define mkdir(path, mode) _mkdir(path)
+#else
 #include <dlfcn.h>
 #endif
 #include "pc.h"
@@ -88,7 +91,9 @@ static struct {
 
 static const char* FunctionName(PfnEntityUpdate f, bool forgets) {
     int i = ((uintptr_t)f >> 2) % LEN(names);
-#ifndef _WIN32
+#ifdef _WIN32
+    const char* name;
+#else
     Dl_info info;
 #endif
 
@@ -98,7 +103,11 @@ static const char* FunctionName(PfnEntityUpdate f, bool forgets) {
     if (names[i].f != f || forgets) {
         names[i].f = f;
         names[i].name[0] = '\0';
-#ifndef _WIN32
+#ifdef _WIN32
+        if ((name = Win_FunctionName((void*)f))) {
+            snprintf(names[i].name, sizeof(names[i].name), "%s", name);
+        }
+#else
         if (dladdr((void*)f, &info) && info.dli_sname) {
             snprintf(names[i].name, sizeof(names[i].name), "%s",
                      info.dli_sname);
@@ -666,7 +675,7 @@ static void GetFigures(OT_TYPE* ot) {
 static double Now(void) {
     struct timespec t;
 
-#ifdef CLOCK_THREAD_CPUTIME_ID
+#if defined(CLOCK_THREAD_CPUTIME_ID) && !defined(_WIN32)
     // whatever else the computer is busy with does not count, nor does waiting
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
 #else

@@ -118,6 +118,11 @@ bool Replay_DidDrift(void);
 bool Replay_DemoAborted(void);
 
 const char* DataPath(const char* filename, char* out, size_t size);
+#ifdef _WIN32
+// src/pc/win.c: what dladdr and the signals do elsewhere
+const char* Win_FunctionName(const void* address);
+void Win_ReportCrashes(const int* frame);
+#endif
 bool PcLoadStageChr(const char* path);
 
 bool FileOpenRead(

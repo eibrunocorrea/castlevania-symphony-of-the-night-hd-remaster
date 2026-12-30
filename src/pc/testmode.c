@@ -730,6 +730,8 @@ void TestMode_Init(void) {
         action.sa_flags = SA_SIGINFO;
         sigaction(SIGSEGV, &action, NULL);
         sigaction(SIGBUS, &action, NULL);
+#elif defined(_WIN32)
+        Win_ReportCrashes(&frame);
 #endif
     }
 }

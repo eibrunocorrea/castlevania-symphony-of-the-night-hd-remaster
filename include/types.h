@@ -27,10 +27,10 @@ typedef unsigned short wchar_t;
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 
-#if defined(_MSC_VER)
-// On MSC targeting x86_64, u_long is 32-bit and not 64-bit. To keep u_long
+#if defined(_WIN32)
+// On Windows targeting x86_64, u_long is 32-bit and not 64-bit. To keep u_long
 // as 64-bit, we need to explicitly define u_long before other headers
-#ifdef _M_X64
+#ifdef _WIN64
 typedef unsigned long long u_long;
 #else
 typedef unsigned long u_long;

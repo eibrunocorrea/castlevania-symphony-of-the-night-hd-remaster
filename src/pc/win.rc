@@ -1,0 +1,4 @@
+// Asks Windows for UTF-8 in every name of file, or the game would not open from
+// a folder with letters that are not in the code page of the computer.
+#include <winuser.h>
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "win.manifest"
