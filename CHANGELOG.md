@@ -50,6 +50,8 @@ of Olrox, and saves that work next to a save point and after a boss.
   Richter, the Succubus, Shaft and Dracula.
 - F5 did not work in the room of the Librarian after his shop.
 - In the talks, the number of the life was drawn over the face of who speaks.
+- On a 60 Hz screen, the game went twice as fast while its window was minimized, or
+  if the settings of the graphics driver do not let it wait for the screen.
 - The shadow that the Warg leaves when it dies was white on Linux.
 - On Linux, the game kept about 340 MB of paintings that it had already used.
 
