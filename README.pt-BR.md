@@ -219,11 +219,11 @@ A maior parte das salas e quase todo o castelo invertido. Esta é a versão 0.5.
 | Maria menina, no prólogo | sim, com os quatro guardiões que atendem a ela |
 | Os cinco familiares | sim |
 | Drácula no prólogo | sim, como homem e como demônio |
-| Salas | o prólogo, a entrada do castelo inteira, o Laboratório de Alquimia inteiro (23 salas), as salas de salvar e as cinco de teletransporte do castelo normal. Os vasos, jarros, bustos e candelabros, em dezesseis áreas |
+| Salas | o prólogo, a entrada do castelo inteira, o Laboratório de Alquimia inteiro (23 salas), as salas de salvar e as cinco de teletransporte do castelo normal. Os vasos, jarros, bustos, candelabros e as luzes que se quebram, em dezesseis áreas dos dois castelos |
 | Outros chefes | a Morte, Slogra e Gaibon, a Succubus (com nudez parcial), o Doppelganger, o Hippogryph, o Lobisomem e o Minotauro, Cerberus e Granfaloon. Scylla, menos a mulher. Olrox, a forma verdadeira dele e o esqueleto do fim. Shaft, sem a esfera |
 | Inimigos, área por área | a entrada do castelo, o Laboratório de Alquimia, a Galeria de Mármore, a Muralha Externa, a Biblioteca e a Capela Real, com uma exceção aqui e ali, como a Hunting Girl, que só tem a espada nova |
 | Aposentos de Olrox, Coliseu e Torre do Relógio | uma parte dos inimigos, como o Blade Master, o Valhalla Knight, o Hammer, o Grave Keeper, os prisioneiros e a Vandal Sword |
-| Castelo invertido | seis inimigos só dele, como o Jack O'Bones e o Cave Troll, e os que também vivem nas áreas acima. As salas e os chefes, não |
+| Castelo invertido | seis inimigos só dele, como o Jack O'Bones e o Cave Troll, e os que também vivem nas áreas acima, com Slogra e Gaibon. As salas e os chefes, não |
 | Personagens que conversam | os onze retratos. Nas salas, também o Bibliotecário, o Barqueiro e a Succubus |
 | Armas, itens e magias | uma parte: os escudos e as magias deles com a Shield Rod, as espadas de duas mãos, as clavas e varas, as armas de arremesso, as 41 comidas e todos os 272 ícones do inventário |
 | Barras de vida, caixa de conversa, menus e mapa | sim, com as telas de título, de save, de nome e de Game Over, a loja do Bibliotecário e os avisos das portas e das relíquias |

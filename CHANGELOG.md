@@ -8,7 +8,8 @@ What changes in each version. The format is the one of
 
 ## [0.5.0] - 2026-12-30
 
-The teleport rooms, and a crash when Beelzebub dies.
+The teleport rooms, the lights that you break, and two crashes in the fight with
+Beelzebub.
 
 ### Added
 
@@ -16,9 +17,14 @@ The teleport rooms, and a crash when Beelzebub dies.
   when you travel.
 - The vases, jars, busts and candelabra that were new only in the prologue now have
   their new art in sixteen areas of the two castles.
+- The lights that you break: the torches, candlesticks, braziers and lamps of sixteen
+  areas of the two castles, with their flames. The Life Max Up too.
+- Slogra and Gaibon also have their new art in the Cave of the inverted castle, where
+  they come back.
 
 ### Fixed
 
+- On Windows, the fight with Beelzebub closed the game as soon as it started.
 - The game could close by itself at the moment in which Beelzebub dies, in the
   Necromancy Laboratory. It happened in all the versions before this one.
 - F5 on the boat that needs the Merman Statue, where it arrives: going back put you at

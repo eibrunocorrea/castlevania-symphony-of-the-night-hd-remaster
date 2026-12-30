@@ -219,11 +219,11 @@ Most of the rooms, and nearly all of the inverted castle. This is version 0.5.0,
 | Young Maria, in the prologue | yes, with the four guardians that answer her |
 | The five familiars | yes |
 | Dracula in the prologue | yes, as a man and as the demon |
-| Rooms | the prologue, the whole castle entrance, the whole Alchemy Laboratory (23 rooms), and the save rooms and the five teleport rooms of the normal castle. The vases, jars, busts and candelabra, in sixteen areas |
+| Rooms | the prologue, the whole castle entrance, the whole Alchemy Laboratory (23 rooms), and the save rooms and the five teleport rooms of the normal castle. The vases, jars, busts, candelabra and the lights that you break, in sixteen areas of the two castles |
 | Other bosses | Death, Slogra and Gaibon, the Succubus (with partial nudity), the Doppelganger, the Hippogryph, the Werewolf and the Minotaur, Cerberus and Granfaloon. Scylla, except the woman. Olrox, his true form and the skeleton at the end. Shaft, without his orb |
 | Enemies, area by area | the castle entrance, the Alchemy Laboratory, the Marble Gallery, the Outer Wall, the Long Library and the Royal Chapel, with an exception here and there, such as the Hunting Girl, who only has a new sword |
 | Olrox's Quarters, the Colosseum and the Clock Tower | a part of the enemies, such as the Blade Master, the Valhalla Knight, the Hammer, the Grave Keeper, the prisoners and the Vandal Sword |
-| Inverted castle | six enemies of its own, such as the Jack O'Bones and the Cave Troll, and the ones that also live in the areas above. Not the rooms, not the bosses |
+| Inverted castle | six enemies of its own, such as the Jack O'Bones and the Cave Troll, and the ones that also live in the areas above, with Slogra and Gaibon. Not the rooms, not the bosses |
 | Talking characters | the eleven portraits. In the rooms, also the Librarian, the Ferryman and the Succubus |
 | Weapons, items and magic | a part: the shields and their Shield Rod spells, the two-handed swords, the maces and rods, the weapons you throw, the 41 foods, and all the 272 inventory icons |
 | Life bars, dialogue box, menus and map | yes, with the title, save, name and Game Over screens, the shop of the Librarian and what doors and relics tell |
