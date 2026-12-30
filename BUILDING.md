@@ -34,7 +34,7 @@ it is `play.bat` instead of `./play.sh`, and [it needs nothing before](#windows)
 * **Memory**: the game takes up to about 3 GB with the new art at the default
   resolution. `--scale 3` takes less.
 * **Space**: about 5.5 GB when everything is ready, and 8 GB while it gets there.
-  On Windows, 2 GB more for the tools.
+  On Windows, 2.5 GB more for the tools.
 
 ## What play.sh does
 
