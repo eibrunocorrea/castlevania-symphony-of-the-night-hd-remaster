@@ -32,7 +32,6 @@ rem in a single line, because --update may write this file again
 set release=2026-12-16
 set file=msys2-base-x86_64-20261216.sfx.exe
 set sum=a05733f07e50a41649316ed7d850f50ecaf1750b2a1bfba3fd31f9d9dfe41024
-set "log=%SOTN_MSYS2%\log.txt"
 echo First, the tools that build the game. It is a download of 0.5 GB, and they
 echo take 2 GB in %SOTN_MSYS2%
 echo.
@@ -56,17 +55,18 @@ if errorlevel 1 (
     exit /b 1
 )
 echo 2 of 3: unpacking it, which takes a minute or two...
-"%SOTN_MSYS2%\%file%" -y "-o%SOTN_MSYS2%" >"%log%" 2>&1
+"%SOTN_MSYS2%\%file%" -y "-o%SOTN_MSYS2%" >nul
 if errorlevel 1 goto toolsfailed
-"%bash%" -lc "exit 0" >>"%log%" 2>&1
+rem the first time it opens, it writes a lot about the keys of its packages
+"%bash%" -lc "exit 0" >"%SOTN_MSYS2%\log.txt" 2>&1
 if errorlevel 1 goto toolsfailed
 echo done>"%SOTN_MSYS2%\msys64\sotn-base.txt"
 del "%SOTN_MSYS2%\%file%"
 :packages
 echo 3 of 3: getting the compilers...
 rem the first time it may update itself, and then it closes before the end
-"%bash%" -l "%here%scripts/windows-tools.sh" update >>"%log%" 2>&1
-"%bash%" -l "%here%scripts/windows-tools.sh" update >>"%log%" 2>&1
+"%bash%" -l "%here%scripts/windows-tools.sh" update
+"%bash%" -l "%here%scripts/windows-tools.sh" update
 if errorlevel 1 goto toolsfailed
 "%bash%" -l "%here%scripts/windows-tools.sh" install
 if errorlevel 1 goto toolsfailed
@@ -75,7 +75,7 @@ exit /b 0
 
 :toolsfailed
 echo.
-echo It did not work. What it said is in %log%
+echo It did not work. What is written above says why.
 exit /b 1
 
 :stopped
