@@ -1,3 +1,4 @@
+diffutils
 git
 make
 unzip

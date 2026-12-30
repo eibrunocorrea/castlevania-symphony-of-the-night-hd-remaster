@@ -133,7 +133,7 @@ check_tools() {
             "Install Homebrew from https://brew.sh and then run:" "brew install$missing"
     fi
     if [ "$system" = Windows ]; then
-        for tool in git make cmake ninja clang cargo curl unzip uv; do
+        for tool in git cmp make cmake ninja clang cargo curl unzip uv; do
             works $tool --version || works $tool -v || missing="$missing $tool"
         done
         works go version || missing="$missing go"
