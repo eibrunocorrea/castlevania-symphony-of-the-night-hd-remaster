@@ -487,9 +487,10 @@ void main() {
     } else {
         result = c;
     }
-    if (stpPart < 1.0) {
+    if (stpPart < 1.0 || (mode == 6 && partly != 0)) {
         // the pass that subtracts has only the part that is transparent, and
-        // then the other one has the rest
+        // then the other one has the rest, even if that is nothing: what comes
+        // from the screen would add up all that was just taken away
         result = blend != 2  ? mix(c, result, stpPart)
                  : pass == 1 ? result * stpPart
                              : c * (1.0 - stpPart);
