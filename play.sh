@@ -37,6 +37,10 @@ full() { # the full path of a file that the user wrote
     esac
 }
 
+shown() { # a path as the system of the user writes it
+    if [ "$system" = Windows ]; then cygpath -w "$1"; else printf '%s\n' "$1"; fi
+}
+
 system=$(uname -s) machine=$(uname -m) me=./play.sh
 case $system in *_NT-*) system=Windows me=play.bat ;; esac
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -64,8 +68,9 @@ done
 cd "$here" || exit 1
 work=$here/build/play log=$here/build/play/log.txt
 mkdir -p "$work" disks || exit 1
-export PATH="$HOME/.cargo/bin:$PATH:/opt/homebrew/bin:/usr/local/bin"
-if [ "$system" = Windows ]; then
+if [ "$system" != Windows ]; then
+    export PATH="$HOME/.cargo/bin:$PATH:/opt/homebrew/bin:/usr/local/bin"
+else
     # all that the tools keep goes in the folder of MSYS2 too
     tools=$(cygpath -m /home)
     export CARGO_HOME=$tools/cargo GOPATH=$tools/go GOCACHE=$tools/go-build
@@ -87,7 +92,7 @@ run() {
     tail -n +"$((since + 1))" "$log" >"$work/failed.txt"
     grep -aE -A 4 '(^| )(error|fatal|panic): ' "$work/failed.txt" | head -n 20 >&2
     tail -n 5 "$work/failed.txt" >&2
-    fail "this step did not work: $what" "The whole log is in $log" \
+    fail "this step did not work: $what" "The whole log is in $(shown "$log")" \
         "Run $me again to go on from here. If it fails again, open an" \
         "issue and attach the log."
 }
@@ -135,7 +140,7 @@ check_tools() {
         [ -z "$missing" ] && return
         fail "some tools are missing:$missing" \
             "Open play.bat again. If they are still missing, delete the folder" \
-            "$(cygpath -w /) and open it once more."
+            "$(shown /) and open it once more."
     fi
 
     for tool in git make cmake clang cargo curl unzip python3 pkg-config; do
@@ -405,7 +410,7 @@ make_light() {
         [ -x "$python" ] || python3 -m venv "$work/python"
         "$python" -m pip install -q pillow numpy opencv-python-headless
         "$python" tools/port/weapon_light.py "$1"
-    } >>"$log" 2>&1 || say "It did not work, and the blades keep their original light. The reason is in $log"
+    } >>"$log" 2>&1 || say "It did not work, and the blades keep their original light. The reason is in $(shown "$log")"
 }
 
 # ------------------------------------------------------------------------------
@@ -445,7 +450,7 @@ if [ "$system" = Windows ]; then
     # in a file, because a click on this window would stop who is writing in it
     build/pc/sotn --scale 6 "$@" >"$work/game.txt" 2>&1 && exit
     tail -n 5 "$work/game.txt" >&2
-    fail "the game closed by itself." "What it said is in $(cygpath -w "$work/game.txt")" \
+    fail "the game closed by itself." "What it said is in $(shown "$work/game.txt")" \
         "If that is about a GPU device, install the newest driver of the graphics card."
 fi
 exec build/pc/sotn --scale 6 "$@"
