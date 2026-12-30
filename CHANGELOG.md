@@ -24,8 +24,8 @@ Beelzebub.
 
 ### Fixed
 
-- With the new art, the game could close when you opened the map right after entering
-  a room for the first time. It happened now and then, on Linux too.
+- With the new art, the game could close when you opened the map right after you went
+  into a new room, or at the start of an area. It happened now and then, on Linux too.
 - On Windows, the game closed when you went into the room of Beelzebub. This update
   builds the whole game again there, so it takes a few minutes.
 - The game could close by itself at the moment in which Beelzebub dies, in the
@@ -111,6 +111,9 @@ of Olrox, and saves that work next to a save point and after a boss.
 
 - On Windows, the game closes when you go into the room of Beelzebub, in the
   Necromancy Laboratory of the inverted castle.
+- Once in a while, the game closes when you open the map right after you go into a
+  new room or another area. We saw it on Linux, and Windows and macOS have the same
+  code. Until the next version, wait two seconds before you open the map.
 - Still as in 1997: most of the rooms, nearly all of the inverted castle with its
   bosses, the woman of Scylla, the orb of Shaft, the Hunting Girl except her sword,
   and many other enemies.
