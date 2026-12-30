@@ -139,10 +139,10 @@ static bool IsMakingPicture(void) {
 
     for (i = 0; i < MAX_PRIM_COUNT; i++) {
         const Primitive* prim = &g_PrimBuf[i];
-        const DR_ENV* env = prim->type == PRIM_ENV &&
-                                    !(prim->drawMode & DRAW_HIDE)
-                                ? *(DR_ENV**)&prim->r1
-                                : NULL;
+        const DR_ENV* env =
+            prim->type == PRIM_ENV && !(prim->drawMode & DRAW_HIDE)
+                ? *(DR_ENV**)&prim->r1
+                : NULL;
 
         // its first word is the corner of the area, and the two screens end at
         // (512,240)
@@ -768,10 +768,11 @@ static void Look(bool all) {
             if (open && from < 0) {
                 from = y;
             } else if (!open && from >= 0) {
-                printf("  way out %s y %d to %d, to map cell %d,%d\n",
-                       i ? "right" : "left", from * 16, y * 16 - 1,
-                       i ? g_Tilemap.left + g_Tilemap.hSize : g_Tilemap.left - 1,
-                       g_Tilemap.top + (from + y - 1) / 32);
+                printf(
+                    "  way out %s y %d to %d, to map cell %d,%d\n",
+                    i ? "right" : "left", from * 16, y * 16 - 1,
+                    i ? g_Tilemap.left + g_Tilemap.hSize : g_Tilemap.left - 1,
+                    g_Tilemap.top + (from + y - 1) / 32);
                 from = -1;
             }
         }
@@ -821,8 +822,8 @@ static void ViewRoom(void) {
             rows[y][x] = '@';
         } else if (IsAlive(e)) {
             rows[y][x] = 'E';
-        } else if (e->entityId == 0xA || e->entityId == 0xB ||
-                   e->entityId == 3) {
+        } else if (
+            e->entityId == 0xA || e->entityId == 0xB || e->entityId == 3) {
             rows[y][x] = '$';
         }
     }
@@ -861,9 +862,9 @@ static int moveCount, move;
 static bool ReadKeys(const char* s) {
     static const char NAMES[] = "UDLRSCXT1234se.";
     static const u16 KEYS[] = {
-        PAD_UP,       PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SQUARE,
-        PAD_CIRCLE,   PAD_CROSS, PAD_TRIANGLE, PAD_L1, PAD_R1,
-        PAD_L2,       PAD_R2,   PAD_START, PAD_SELECT, 0};
+        PAD_UP,     PAD_DOWN,  PAD_LEFT,     PAD_RIGHT,  PAD_SQUARE,
+        PAD_CIRCLE, PAD_CROSS, PAD_TRIANGLE, PAD_L1,     PAD_R1,
+        PAD_L2,     PAD_R2,    PAD_START,    PAD_SELECT, 0};
     char group[16];
     const char *c, *k;
     int len, frames;
@@ -945,8 +946,8 @@ static bool Instant(void) {
     } else if (sscanf(line, "equip %d %d", &a, &b) == 2) {
         // what the menu does: only what is in the inventory, and one for other
         u8* bag = a < 2 ? g_Status.equipHandCount : g_Status.equipBodyCount;
-        s32* slot = a < 2 ? &g_Status.equipment[a]
-                          : &g_Status.wornEquipment[a - 2];
+        s32* slot =
+            a < 2 ? &g_Status.equipment[a] : &g_Status.wornEquipment[a - 2];
         if (!bag[b]) {
             LOG("not in the inventory: %d", b);
             return true;

@@ -55,8 +55,9 @@
 #define FONT_COLOR 6 // the brightest of the letters, in all of its palettes
 #define ARROW_PALETTE 0x17F
 #define SIGN_PEAK 0xEB // a small triangle, that the shop has upside down too
-#define SHOP_LAST_ASIDE 0x12 // up to there in the table, the shop draws out of
-                             // the screen what a window shows later
+// up to there in the table, the shop draws out of the screen what a window
+// shows later
+#define SHOP_LAST_ASIDE 0x12
 #define SHOP_RISE 0.7f // or the windows cut the lower ends of their last line
 #define MAX_SHOP_LETTERS 400
 #define MAX_SHOP_TEXTS 16
@@ -96,7 +97,7 @@ static struct {
 } question;
 typedef struct {
     int x, y, width; // in points. The width is zero if there is none
-    int room; // for a line of a long text, or zero for a short one
+    int room;        // for a line of a long text, or zero for a short one
     char letters[MAX_LETTERS];
 } ShopText;
 static ShopText shopTexts[MAX_SHOP_TEXTS];
@@ -221,9 +222,9 @@ static float GetWidth(const ArtFont* f, const Letter* letters, int count) {
 
 // Without a shadow under them if it is out of the screen, where what is drawn
 // is no longer transparent
-static bool AddLettersIn(const ArtStyle* all, OT_TYPE* ot, const ArtFont* f,
-                         const Letter* letters, int count, float x, float y,
-                         bool hasShadow) {
+static bool AddLettersIn(
+    const ArtStyle* all, OT_TYPE* ot, const ArtFont* f, const Letter* letters,
+    int count, float x, float y, bool hasShadow) {
     const float size = all->size ? all->size : 1;
     int first;
     bool isAdded = true;
@@ -465,8 +466,7 @@ void MenuArt_OnWrite(int x, int y, int w, int h) {
             continue;
         }
         if (t->width && t->x < (x + w) * 4 && t->x + t->width > x * 4 &&
-            t->y < y + h &&
-            t->y + (t->room ? TEXT_HEIGHT : LETTER_SIZE) > y) {
+            t->y < y + h && t->y + (t->room ? TEXT_HEIGHT : LETTER_SIZE) > y) {
             t->width = 0;
         }
     }
@@ -553,15 +553,14 @@ bool MenuArt_AddFrame(int x, int y, int w, int h, int order) {
     // some windows start where the screen does, and it would be cut
     const int inset = SDL_max(FRAME_LEFT - x, 0);
 
-    return AddBorder(&frame, x + inset, y, w - inset, h,
-                     &g_CurrentBuffer->ot[order], NULL);
+    return AddBorder(
+        &frame, x + inset, y, w - inset, h, &g_CurrentBuffer->ot[order], NULL);
 }
 
 bool MenuArt_AddSelection(int x, int y, int w, int h, int order, int light) {
     const float tint[3] = {light / 255.0f, light / 255.0f, light / 255.0f};
 
-    return AddBorder(
-        &selection, x, y, w, h, &g_CurrentBuffer->ot[order], tint);
+    return AddBorder(&selection, x, y, w, h, &g_CurrentBuffer->ot[order], tint);
 }
 
 bool MenuArt_AddPageButton(bool isDown, bool isPressed, int x, int y) {
@@ -605,21 +604,20 @@ static int GetLine(const char* str, Letter letters[MAX_LETTERS]) {
 }
 
 // In the middle of the box, and smaller if it does not fit
-static bool AddLine(
-    const char* str, const float box[4], float y, OT_TYPE* ot) {
+static bool AddLine(const char* str, const float box[4], float y, OT_TYPE* ot) {
     Letter letters[MAX_LETTERS];
     const int count = GetLine(str, letters);
     const float width = GetWidth(&info, letters, count);
     const float size =
         SDL_min(1, (box[2] - box[0] - NOTICE_ROOM * 2) / SDL_max(width, 1));
 
-    return AddLettersIn(&(ArtStyle){.clip = box, .size = size}, ot, &info,
-                        letters, count, (box[0] + box[2] - width * size) / 2, y,
-                        true);
+    return AddLettersIn(
+        &(ArtStyle){.clip = box, .size = size}, ot, &info, letters, count,
+        (box[0] + box[2] - width * size) / 2, y, true);
 }
 
-void MenuArt_KeepNotice(const char* str, const char* rest, int vramY, int width,
-                        const RECT* box) {
+void MenuArt_KeepNotice(
+    const char* str, const char* rest, int vramY, int width, const RECT* box) {
     Notice* n = &notices[0];
     Notice kept = {.y = vramY, .width = width, .box = *box};
     const u8* s = (const u8*)str;
@@ -707,8 +705,7 @@ static const char* FindLine(int vramY) {
 // How many lines of text it shows, or zero if not all of it can be drawn here
 static int CountLines(const Primitive* text) {
     Letter letters[MAX_LETTERS];
-    const int count =
-        (text->y2 - text->y0 + TEXT_HEIGHT - 1) / TEXT_HEIGHT;
+    const int count = (text->y2 - text->y0 + TEXT_HEIGHT - 1) / TEXT_HEIGHT;
 
     for (int i = 0; i < count; i++) {
         const char* str = FindLine(NOTICE_Y + text->v0 + i * TEXT_HEIGHT);
@@ -787,8 +784,8 @@ void MenuArt_KeepShopText(
         kept.width += code == ' ' ? LETTER_SIZE / 2 : LETTER_SIZE;
     }
     // see MenuArt_KeepText
-    MenuArt_OnWrite(vramX, vramY, kept.width / 4 + 1,
-                    room ? TEXT_HEIGHT : LETTER_SIZE);
+    MenuArt_OnWrite(
+        vramX, vramY, kept.width / 4 + 1, room ? TEXT_HEIGHT : LETTER_SIZE);
     for (int i = 0; i < MAX_SHOP_TEXTS && t->width; i++) {
         t = &shopTexts[i];
     }
@@ -814,13 +811,13 @@ static float GetDistance(const Primitive* line) {
 
 // The part from left to right of a frame of that size, between two lines that
 // are its upper side and the lower one
-static bool AddSides(OT_TYPE* ot, const Primitive* top, const Primitive* bottom,
-                     const float move[2], const float size[2], float left,
-                     float right) {
+static bool AddSides(
+    OT_TYPE* ot, const Primitive* top, const Primitive* bottom,
+    const float move[2], const float size[2], float left, float right) {
     const float inside[4] = {0, 0, size[0], size[1]};
-    const float clip[4] = {left ? left : -LETTER_SIZE, -LETTER_SIZE,
-                           right < size[0] ? right : size[0] + LETTER_SIZE,
-                           size[1] + LETTER_SIZE};
+    const float clip[4] = {
+        left ? left : -LETTER_SIZE, -LETTER_SIZE,
+        right < size[0] ? right : size[0] + LETTER_SIZE, size[1] + LETTER_SIZE};
     const ArtPlace place = {
         .from = {left, 0, right, size[1]},
         .x = {top->x0 + move[0], top->x1 + move[0], bottom->x0 + move[0],
@@ -870,16 +867,17 @@ bool MenuArt_AddShopLine(
         return false;
     }
     if (f->count == 4) {
-        const Primitive side = {.x0 = own[0]->x0, .y0 = own[0]->y0,
-                                .x1 = own[3]->x0, .y1 = own[3]->y0};
+        const Primitive side = {.x0 = own[0]->x0,
+                                .y0 = own[0]->y0,
+                                .x1 = own[3]->x0,
+                                .y1 = own[3]->y0};
         const float size[2] = {GetDistance(own[0]), GetDistance(&side)};
 
         isAdded = AddSides(ot, own[0], own[3], move, size, 0, size[0]);
     } else {
         // both turn on the side that they share, in the middle
         const float half = SDL_max(own[1]->x1 - own[1]->x0, 1);
-        const float size[2] = {
-            half * 2, SDL_max(own[2]->y1 - own[1]->y1, 1)};
+        const float size[2] = {half * 2, SDL_max(own[2]->y1 - own[1]->y1, 1)};
 
         isAdded = AddSides(ot, own[1], own[2], move, size, 0, half) &&
                   AddSides(ot, own[4], own[5], move, size, half, size[0]);
@@ -944,10 +942,10 @@ static bool IsAside(const OT_TYPE* ot) {
 bool MenuArt_AddShopPoly(OT_TYPE* ot, const POLY_GT4* p, unsigned clut) {
     static const float gold[3] = {1.05f, 0.85f, 0.45f};
     const unsigned page = p->tpage & 0x19F;
-    ArtPlace place = {.from = {p->u0, NOTICE_Y + p->v0, p->u1,
-                               NOTICE_Y + p->v2},
-                      .x = {p->x0, p->x1, p->x2, p->x3},
-                      .y = {p->y0, p->y1, p->y2, p->y3}};
+    ArtPlace place = {
+        .from = {p->u0, NOTICE_Y + p->v0, p->u1, NOTICE_Y + p->v2},
+        .x = {p->x0, p->x1, p->x2, p->x3},
+        .y = {p->y0, p->y1, p->y2, p->y3}};
 
     if (!IsShop()) {
         return false;
@@ -973,11 +971,10 @@ bool MenuArt_AddShopSprite(
     }
     if (tpage == NOTICE_PAGE && clut == NOTICE_PALETTE) {
         const float right = s->x0 + s->w, bottom = s->y0 + s->h;
-        const ArtPlace place = {
-            .from = {s->u0, NOTICE_Y + s->v0, s->u0 + s->w,
-                     NOTICE_Y + s->v0 + s->h},
-            .x = {s->x0, right, s->x0, right},
-            .y = {s->y0, s->y0, bottom, bottom}};
+        const ArtPlace place = {.from = {s->u0, NOTICE_Y + s->v0, s->u0 + s->w,
+                                         NOTICE_Y + s->v0 + s->h},
+                                .x = {s->x0, right, s->x0, right},
+                                .y = {s->y0, s->y0, bottom, bottom}};
 
         return AddShopText(ot, &place, !IsAside(ot));
     }
@@ -989,8 +986,8 @@ bool MenuArt_AddShopSprite(
         return AddSign(code - 0x20, s->x0, s->y0, NULL, ot, NULL);
     }
     // from the top and from left to right
-    for (; i && (l[i - 1].y > s->y0 ||
-                 (l[i - 1].y == s->y0 && l[i - 1].x > s->x0));
+    for (; i &&
+           (l[i - 1].y > s->y0 || (l[i - 1].y == s->y0 && l[i - 1].x > s->x0));
          i--) {
         l[i] = l[i - 1];
     }
@@ -1058,8 +1055,8 @@ void MenuArt_EndShop(void) {
     for (int i = 0, count; i < shopLetterCount; i += count) {
         const ShopLetter* l = &shopLetters[i];
 
-        for (count = 1; i + count < shopLetterCount &&
-                        CountSpaces(&l[count - 1]) >= 0;
+        for (count = 1;
+             i + count < shopLetterCount && CountSpaces(&l[count - 1]) >= 0;
              count++) {
         }
         if (AddWords(l, count)) {

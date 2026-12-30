@@ -278,10 +278,10 @@ bool ArtText_AddPicture(SDL_GPUTexture* picture, const float box[4],
         float x[4], y[4];
 
         for (int i = 0; i < 4; i++) {
-            const float a = (cut[i & 1 ? 2 : 0] - p->from[0]) /
-                            (p->from[2] - p->from[0]);
-            const float b = (cut[i >> 1 ? 3 : 1] - p->from[1]) /
-                            (p->from[3] - p->from[1]);
+            const float a =
+                (cut[i & 1 ? 2 : 0] - p->from[0]) / (p->from[2] - p->from[0]);
+            const float b =
+                (cut[i >> 1 ? 3 : 1] - p->from[1]) / (p->from[3] - p->from[1]);
 
             x[i] = (p->x[0] * (1 - a) + p->x[1] * a) * (1 - b) +
                    (p->x[2] * (1 - a) + p->x[3] * a) * b;

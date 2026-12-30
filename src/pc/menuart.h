@@ -41,8 +41,8 @@ void MenuArt_End(void);
 
 // What a relic or a door tells. Its text is at the left end of the VRAM, in
 // that line, and takes that many points. box is relative to where it is drawn
-void MenuArt_KeepNotice(const char* str, const char* rest, int vramY, int width,
-                        const RECT* box);
+void MenuArt_KeepNotice(
+    const char* str, const char* rest, int vramY, int width, const RECT* box);
 bool MenuArt_AddNotice(
     OT_TYPE* ot, const SPRT* sprite, unsigned tpage, unsigned clut);
 

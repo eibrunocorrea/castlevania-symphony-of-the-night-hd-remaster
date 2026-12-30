@@ -92,8 +92,7 @@ static bool IsPlaying(void) {
 bool QuickSave_IsTalking(void) {
     // the talk with the librarian goes on for as long as the player is in the
     // room, to open the shop again, and the menu can be used in between
-    return g_CutsceneHasControl &&
-           !(g_StageId == STAGE_LIB && g_PauseAllowed);
+    return g_CutsceneHasControl && !(g_StageId == STAGE_LIB && g_PauseAllowed);
 }
 
 static bool CanSave(void) {
@@ -108,11 +107,12 @@ static bool CanSave(void) {
 // for some seconds the player is still there. Whoever came back to that moment
 // would only find the fight again, so it is no time to say that it was saved.
 static bool IsFightOver(void) {
-    const u16 boss = g_StageId == STAGE_DRE    ? ENEMY_SUCCUBUS
-                     : g_StageId == STAGE_RCEN ? ENEMY_SHAFT
-                     : g_StageId == STAGE_RBO6 ? ENEMY_DRACULA_LV98
-                     : g_StageId == STAGE_BO6  ? ENEMY_RICHTER
-                                               : 0;
+    const u16 boss =
+        g_StageId == STAGE_DRE    ? ENEMY_SUCCUBUS
+        : g_StageId == STAGE_RCEN ? ENEMY_SHAFT
+        : g_StageId == STAGE_RBO6 ? ENEMY_DRACULA_LV98
+        : g_StageId == STAGE_BO6  ? ENEMY_RICHTER
+                                  : 0;
     const Entity* e;
 
     for (e = &g_Entities[STAGE_ENTITY_START];
@@ -167,8 +167,7 @@ static void WaitForVessel(void) {
                 1 << TIMEATTACK_EVENT_DARKWING_BAT_DEFEAT |
                 1 << TIMEATTACK_EVENT_SUCCUBUS_DEFEAT |
                 1 << TIMEATTACK_EVENT_SAVE_RICHTER);
-    if (g_StageId != stage || g_Tilemap.left != left ||
-        g_Tilemap.top != top) {
+    if (g_StageId != stage || g_Tilemap.left != left || g_Tilemap.top != top) {
         s_WaitVessel = 0;
     } else if (FindVessel()) {
         s_WaitVessel = g_CutsceneHasControl; // until the end of the talk
@@ -264,7 +263,7 @@ void QuickSave_OnRoomEntities(s32 layoutId) {
 
 // When the room starts over, the boats of the Underground Caverns are back at
 // the dock, and whoever was on one would fall into the river.
-#define E_BOAT 0x2D // only in STAGE_NO4
+#define E_BOAT 0x2D   // only in STAGE_NO4
 #define BOAT_DECK 147 // where the player stands on it
 
 // where the boat of the room stops, at the left and at the right
@@ -310,9 +309,9 @@ static void ReturnToDock(void) {
             y < -128 || y > 0) {
             continue;
         }
-        // The step in which it waits at the other dock. The boat that comes with
-        // the Merman Statue has no waterfall to go through. And facingLeft is
-        // the opposite for it.
+        // The step in which it waits at the other dock. The boat that comes
+        // with the Merman Statue has no waterfall to go through. And facingLeft
+        // is the opposite for it.
         if (e->step != (e->params ? 14 : 5)) {
             StandOnBoat(docks, e->facingLeft);
         } else {
@@ -478,8 +477,7 @@ static void RestoreTalks(void) {
         g_CastleFlags[MET_MARIA_AFTER_HIPPOGRYPH] = 1;
         g_CastleFlags[MET_MARIA_IN_NZ0] = 1;
     }
-    if (records[TIMEATTACK_EVENT_HYPPOGRYPH_DEFEAT] &&
-        g_StageId != STAGE_BO5) {
+    if (records[TIMEATTACK_EVENT_HYPPOGRYPH_DEFEAT] && g_StageId != STAGE_BO5) {
         g_CastleFlags[MET_MARIA_AFTER_HIPPOGRYPH] = 1;
     }
 }
