@@ -150,9 +150,15 @@ static void SpawnPoint_PlacePlayerNow(void) {
         !(D_8003C708.flags & (FLAG_UNK_20 | FLAG_UNK_40))) {
         PlaySfx(currentMusicId);
     }
-    if (!strcmp(s_Spawn->name, "save-room")) {
-        // a pending load would leave the coffin already spent
+    if (D_8003C708.flags & FLAG_UNK_20) {
+        // The room of a save point. A pending load is for who has just left the
+        // coffin, that would be already spent: no saving and no healing until
+        // leaving the room. So is standing right at the middle of the one of
+        // the Nightmare, which is where the player wakes up.
         D_8003C730 = 0;
+        if (g_StageId == STAGE_NO4 && PLAYER.posX.i.hi == 0x80) {
+            PLAYER.posX.i.hi--;
+        }
     }
 }
 

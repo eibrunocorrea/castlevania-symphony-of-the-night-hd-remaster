@@ -2,9 +2,11 @@
 // Save state: F5 keeps the current progress and the exact spot in the room,
 // F9 goes back to it. It is built on what the retail game does around an
 // attract demo, which stores the run with StoreSaveData and later resumes it
-// with ApplySaveData, so the room itself starts over: enemies and bosses are
-// back, while map, items, castle flags and time are the saved ones.
+// with ApplySaveData, so the room itself starts over: enemies and the bosses
+// that were alive are back, while map, items, castle flags and time are the
+// saved ones.
 #include <game.h>
+#include <items.h>
 #include <stage.h>
 #include <stdio.h>
 #include <string.h>
@@ -30,6 +32,10 @@ typedef struct {
     u32 magic; // zero in files that do not have the list
     s32 count;
     u16 index[128]; // in the horizontal layout of the room
+    // the life vessel that a boss has left and is still to be taken
+    s32 hasVessel;
+    s16 vesselX;
+    s16 vesselY;
 } RoomEntities;
 
 typedef struct {
@@ -44,6 +50,8 @@ typedef struct {
         u8 block[0x2000];
     } data;
 } QuickSaveFile;
+// The size is in the file, and one with another size is refused
+STATIC_ASSERT(sizeof(RoomEntities) <= 0x2000, "old saves would be lost");
 
 void StoreSaveData(SaveData* save, s32 block, s32 cardIcon);
 s32 ApplySaveData(SaveData* save);
@@ -55,12 +63,26 @@ static QuickSaveFile s_File;
 // frames for the game to be back in control
 #define PATIENCE 300
 static s32 s_WantSave, s_WantLoad;
+s32 g_QuickSaveLoads; // how many times it went back, for the automated tests
 static bool s_RestoreEntities;
 extern PfnEntityUpdate* PfnEntityUpdates;
 extern LayoutEntity** g_pStObjLayoutHorizontal;
+extern RoomTeleport D_800A245C[];
+extern RoomBossTeleport g_RoomBossTeleports[];
+
+// The life vessel of a boss falls up to 17 seconds after the victory, and it
+// would be lost for good if the room started over in the meantime. So whoever
+// wants to save has to wait for it, but no longer than this. The relics that
+// other bosses leave are always in the room of the castle until taken.
+#define VESSEL_PATIENCE 1800
+#define E_PRIZE_DROP 0x03 // the same in every stage
+#define VESSEL_FIRST_ENTITY 160
+#define VESSEL_LAST_ENTITY 191
+static s32 s_WaitVessel;
 
 void QuickSave_RequestSave(void) { s_WantSave = PATIENCE; }
 void QuickSave_RequestLoad(void) { s_WantLoad = PATIENCE; }
+bool QuickSave_IsWaiting(void) { return s_WantSave; }
 
 static bool IsPlaying(void) {
     return g_GameState == Game_Play && g_GameStep == Play_Default &&
@@ -71,7 +93,7 @@ static bool CanSave(void) {
     // in some rooms, like the ones of the Nightmare, the game always goes to
     // another stage instead of loading them
     return IsPlaying() && !g_CutsceneHasControl && g_Status.hp > 0 &&
-           g_StageId != STAGE_ST0 &&
+           g_StageId != STAGE_ST0 && !s_WaitVessel &&
            !FindBossTeleport(g_Tilemap.left, g_Tilemap.top);
 }
 
@@ -84,6 +106,58 @@ static Entity* GetLayoutSlot(const LayoutEntity* obj) {
     return &g_Entities[STAGE_ENTITY_START + (obj->entityRoomIndex & 0xFF)];
 }
 
+static Entity* FindVessel(void) {
+    Entity* e;
+
+    for (e = &g_Entities[VESSEL_FIRST_ENTITY];
+         e <= &g_Entities[VESSEL_LAST_ENTITY]; e++) {
+        // from the step 5 on it was taken
+        if (e->entityId == E_PRIZE_DROP && e->step < 5 &&
+            (e->params & 0x7FFF) == ITEMDROP_LIFE_VESSEL) {
+            return e;
+        }
+    }
+    return NULL;
+}
+
+static void WaitForVessel(void) {
+    static s32 stage, left, top;
+    static u32 wasBeaten;
+    u32 beaten = 0;
+    s32 i;
+
+    for (i = TIMEATTACK_EVENT_OLROX_DEFEAT;
+         i <= TIMEATTACK_EVENT_GALAMOTH_DEFEAT; i++) {
+        if (g_Settings.timeAttackRecords[i]) {
+            beaten |= 1 << i;
+        }
+    }
+    // these leave a relic, or take the player to another stage
+    beaten &= ~(1 << TIMEATTACK_EVENT_DEATH_DEFEAT |
+                1 << TIMEATTACK_EVENT_MEDUSA_DEFEAT |
+                1 << TIMEATTACK_EVENT_THE_CREATURE_DEFEAT |
+                1 << TIMEATTACK_EVENT_AKMODAN_II_DEFEAT |
+                1 << TIMEATTACK_EVENT_DARKWING_BAT_DEFEAT |
+                1 << TIMEATTACK_EVENT_SUCCUBUS_DEFEAT |
+                1 << TIMEATTACK_EVENT_SAVE_RICHTER);
+    if (g_StageId != stage || g_Tilemap.left != left ||
+        g_Tilemap.top != top) {
+        s_WaitVessel = 0;
+    } else if (FindVessel()) {
+        s_WaitVessel = g_CutsceneHasControl; // until the end of the talk
+    } else if (IsPlaying() && !g_CutsceneHasControl) {
+        if (beaten & ~wasBeaten) {
+            s_WaitVessel = VESSEL_PATIENCE;
+        } else if (s_WaitVessel) {
+            s_WaitVessel--;
+        }
+    }
+    stage = g_StageId;
+    left = g_Tilemap.left;
+    top = g_Tilemap.top;
+    wasBeaten = beaten;
+}
+
 static void StoreRoomEntities(RoomEntities* dst) {
     const RoomHeader* room;
     const LayoutEntity* obj;
@@ -91,6 +165,12 @@ static void StoreRoomEntities(RoomEntities* dst) {
     s32 i;
 
     dst->magic = ROOM_ENTITIES_MAGIC;
+    e = FindVessel();
+    if (e) {
+        dst->hasVessel = true;
+        dst->vesselX = e->posX.i.hi + g_Tilemap.scrollX.i.hi;
+        dst->vesselY = e->posY.i.hi + g_Tilemap.scrollY.i.hi;
+    }
     for (room = g_api.o.rooms; room->left != 0x40; room++) {
         if (room->left == g_Tilemap.left && room->top == g_Tilemap.top) {
             break;
@@ -141,6 +221,17 @@ void QuickSave_OnRoomEntities(s32 layoutId) {
         e->params = obj->params;
         e->entityRoomIndex = obj->entityRoomIndex >> 8;
         e->unk68 = (obj->entityId >> 0xA) & 7;
+    }
+    if (src->hasVessel) {
+        // same as the end of EntityLifeUpSpawn
+        e = &g_Entities[VESSEL_FIRST_ENTITY];
+        DestroyEntity(e);
+        e->entityId = E_PRIZE_DROP;
+        e->pfnUpdate = PfnEntityUpdates[e->entityId - 1];
+        e->posX.i.hi = src->vesselX - g_Tilemap.scrollX.i.hi;
+        e->posY.i.hi = src->vesselY - g_Tilemap.scrollY.i.hi;
+        e->params = ITEMDROP_LIFE_VESSEL | 0x8000; // it never disappears
+        e->unk6D[0] = 0x10;
     }
 }
 
@@ -214,6 +305,26 @@ static void RestartShaft(void) {
     room->count = 1;
 }
 
+// The stage of a boss only knows how to start the fight. Once it is over, go
+// back to the same room of the castle, as the game does with who returns there.
+static void LeaveBossStage(void) {
+    const RoomBossTeleport* boss;
+    s32 castle;
+
+    for (boss = g_RoomBossTeleports; boss->x != 0x80; boss++) {
+        castle = boss->stageId & STAGE_INVERTEDCASTLE_FLAG;
+        if ((D_800A245C[boss->unk10].stageId ^ castle) != g_StageId ||
+            boss->eventId >= NUM_TIMEATTACK_EVENTS ||
+            boss->eventId == TIMEATTACK_EVENT_SAVE_RICHTER ||
+            !g_Settings.timeAttackRecords[boss->eventId]) {
+            continue;
+        }
+        g_StageId = boss->stageId;
+        s_File.data.room.count = 0; // they are of the other stage
+        return;
+    }
+}
+
 static void Load(void) {
     FILE* f;
     bool ok;
@@ -242,17 +353,24 @@ static void Load(void) {
     INFOF("quicksave: back to stage %X room %d,%d at %d,%d", g_StageId,
           g_Tilemap.left, g_Tilemap.top, s_File.x, s_File.y);
     RestartShaft();
+    LeaveBossStage();
+    s_WaitVessel = 0;
     s_RestoreEntities = true;
     GoTo(g_StageId, g_Tilemap.left, g_Tilemap.top, s_File.x, s_File.y,
          s_File.facingLeft);
+    g_QuickSaveLoads++;
     DebugMenu_Notify("Save state loaded");
 }
 
 void QuickSave_OnFrame(void) {
+    WaitForVessel();
     if (s_WantSave) {
         if (CanSave()) {
             s_WantSave = 0;
             Save();
+        } else if (s_WaitVessel) {
+            // again in every frame, so that it stays until it is saved
+            DebugMenu_Notify("Not saved yet: wait for the prize of the boss");
         } else if (!--s_WantSave) {
             DebugMenu_Notify("Cannot save here");
         }

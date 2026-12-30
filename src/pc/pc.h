@@ -102,6 +102,7 @@ int Wide_Shift(void);
 void QuickSave_OnFrame(void);
 void QuickSave_RequestSave(void);
 void QuickSave_RequestLoad(void);
+bool QuickSave_IsWaiting(void); // to save
 void QuickSave_Teleport(s32 stageId, s32 left, s32 top, s32 x, s32 y);
 void QuickSave_OnRoomEntities(s32 layoutId);
 void DebugMenu_Notify(const char* message);
