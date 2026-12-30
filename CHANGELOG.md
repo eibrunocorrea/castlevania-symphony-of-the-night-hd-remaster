@@ -77,6 +77,9 @@ of Olrox, and saves that work next to a save point and after a boss.
 
 - On Windows, the game closes when you go into the room of Beelzebub, in the
   Necromancy Laboratory of the inverted castle.
+- Once in a while, the game closes when you open the map right after you go into
+  another area. We saw it on Linux, and Windows and macOS have the same code. Until
+  the next version, wait two seconds before you open the map.
 - Still as in 1997: most of the rooms, nearly all of the inverted castle with its
   bosses, the woman of Scylla, the orb of Shaft, the Hunting Girl except her sword,
   and many other enemies.

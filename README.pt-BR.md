@@ -57,6 +57,8 @@ Para jogar com o Alucard, comece um New Game com qualquer nome. O nome `RICHTER`
 
 **Problema conhecido da versão 0.4.0, só no Windows:** o jogo fecha quando você entra na sala do Belzebu, no Laboratório de Necromancia do castelo invertido. A próxima versão corrige. Até lá, deixe essa sala para depois.
 
+**Problema conhecido da versão 0.4.0:** de vez em quando, o jogo fecha quando você abre o mapa logo depois de entrar em outra área. Vimos no Linux, e o Windows e o macOS têm o mesmo código. A próxima versão corrige. Até lá, espere dois segundos antes de abrir o mapa.
+
 **Nesta página:** [os heróis](#três-heróis-alucard-richter-e-maria) · [o castelo](#o-castelo) · [os chefes](#os-chefes) · [a galeria](#a-galeria) · [como a arte é feita](#do-sprite-à-pintura) · [o que falta](#o-que-ainda-falta) · [próximos passos](#próximos-passos) · [créditos](#créditos-e-direitos)
 
 ## Antes e depois
