@@ -19,14 +19,14 @@
   </picture>
 </p>
 
-*Castlevania: Symphony of the Night* (SOTN, PlayStation, 1997) rodando nativo no Mac e no Linux (beta), com os heróis, muitos chefes e inimigos e as duas primeiras áreas repintados em HD. Não tem emulador: é o código do jogo original, reconstruído em C e compilado para o seu computador. Uma tecla leva você de volta a 1997, até no meio de uma luta.
+*Castlevania: Symphony of the Night* (SOTN, PlayStation, 1997) rodando nativo no Mac, e no Windows e no Linux em beta, com os heróis, muitos chefes e inimigos e as duas primeiras áreas repintados em HD. Não tem emulador: é o código do jogo original, reconstruído em C e compilado para o seu computador. Uma tecla leva você de volta a 1997, até no meio de uma luta.
 
 > [!IMPORTANT]
 > **Tudo aqui se apoia no [sotn-decomp](https://github.com/Xeeynamo/sotn-decomp).** Xeeynamo e dezenas de colaboradores passaram anos transformando o jogo de volta em código-fonte. Sem eles não existe port nem remaster. Ele roda graças ao [psyz](https://github.com/Xeeynamo/psyz), também do Xeeynamo. Todos os nomes estão em [CREDITS.md](CREDITS.md). Nenhum dos dois projetos participou deste, e nenhum o endossa.
 
 ## Como jogar
 
-Você precisa de duas coisas: um **Mac com Apple Silicon** (ou Linux, em beta) e **o seu próprio disco do jogo**, a versão americana de PlayStation (`SLUS-00067`), em um arquivo `.cue` com os `.bin` ao lado. Não há nenhum arquivo do jogo neste repositório.
+Você precisa de duas coisas: um **Mac com Apple Silicon** (ou Windows ou Linux, em beta) e **o seu próprio disco do jogo**, a versão americana de PlayStation (`SLUS-00067`), em um arquivo `.cue` com os `.bin` ao lado. Não há nenhum arquivo do jogo neste repositório.
 
 No Mac, as ferramentas vêm com `xcode-select --install` e `brew install cmake go rust`. No Linux, o script diz o que instalar com apt, dnf ou pacman. Depois:
 
@@ -35,6 +35,8 @@ git clone https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-
 cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh "/caminho/do/seu/jogo.cue"
 ```
+
+**No Windows 10 ou 11** não há nada para instalar antes: [baixe o arquivo ZIP](../../archive/refs/heads/main.zip), descompacte em uma pasta de nome curto, como `C:\sotn`, e abra o `play.bat` com dois cliques. Ele traz as ferramentas, pergunta onde está o seu `.cue` e faz o resto. Onde esta página diz `./play.sh`, escreva `play.bat`. [Mais sobre o Windows (em inglês)](BUILDING.md#windows).
 
 **A arte nova vem num pacote à parte** (uns 2,4 GB, em dois arquivos), e o script baixa sozinho, da [release](../../releases). O jogo é a parte que você precisa ter.
 
@@ -49,7 +51,7 @@ Para jogar com o Alucard, comece um New Game com qualquer nome. O nome `RICHTER`
 | macOS em Apple Silicon | o sistema principal, onde o port é feito |
 | Linux x86-64 | beta, testado sem placa de vídeo. Conte como foi |
 | Steam Deck, WSL | deve funcionar, sem teste |
-| Windows | planejado |
+| Windows 10 e 11, x86-64 | beta, testado no Wine e ainda não em um Windows de verdade. Precisa de placa de vídeo com Vulkan. [Conte como foi](../../issues/new/choose) |
 
 **Nesta página:** [os heróis](#três-heróis-alucard-richter-e-maria) · [o castelo](#o-castelo) · [os chefes](#os-chefes) · [a galeria](#a-galeria) · [como a arte é feita](#do-sprite-à-pintura) · [o que falta](#o-que-ainda-falta) · [próximos passos](#próximos-passos) · [créditos](#créditos-e-direitos)
 

@@ -19,14 +19,14 @@
   </picture>
 </p>
 
-*Castlevania: Symphony of the Night* (SOTN, PlayStation, 1997), running natively on Mac and Linux (beta), with its heroes, many of its bosses and enemies, and its first two areas repainted in HD. There is no emulator: it is the original game code, rebuilt in C and compiled for your computer. One key takes you back to 1997, even in the middle of a fight.
+*Castlevania: Symphony of the Night* (SOTN, PlayStation, 1997), running natively on Mac, and on Windows and Linux in beta, with its heroes, many of its bosses and enemies, and its first two areas repainted in HD. There is no emulator: it is the original game code, rebuilt in C and compiled for your computer. One key takes you back to 1997, even in the middle of a fight.
 
 > [!IMPORTANT]
 > **It stands on [sotn-decomp](https://github.com/Xeeynamo/sotn-decomp).** Xeeynamo and dozens of contributors spent years turning the game back into source code. Without them there is no port and no remaster. It runs thanks to [psyz](https://github.com/Xeeynamo/psyz), also by Xeeynamo. All the names are in [CREDITS.md](CREDITS.md). Neither project took part in this one, and neither endorses it.
 
 ## Get started
 
-You need two things: a **Mac with Apple Silicon** (or Linux, in beta) and **your own disc of the game**, the United States version for PlayStation (`SLUS-00067`), as a `.cue` file with its `.bin` files beside it. There are no game files in this repository.
+You need two things: a **Mac with Apple Silicon** (or Windows or Linux, in beta) and **your own disc of the game**, the United States version for PlayStation (`SLUS-00067`), as a `.cue` file with its `.bin` files beside it. There are no game files in this repository.
 
 On a Mac, the tools come with `xcode-select --install` and `brew install cmake go rust`. On Linux, the script tells you what to install with apt, dnf or pacman. Then:
 
@@ -35,6 +35,8 @@ git clone https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-
 cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh "/path/to/your/game.cue"
 ```
+
+**On Windows 10 or 11** there is nothing to install before: [download the ZIP file](../../archive/refs/heads/main.zip), unpack it in a folder with a short name, such as `C:\sotn`, and open `play.bat` with two clicks. It gets the tools, asks for your `.cue` file and does the rest. Where this page says `./play.sh`, write `play.bat`. [More about Windows](BUILDING.md#windows).
 
 **The new art is a separate pack** (about 2.4 GB, in two files), and the script downloads it by itself, from the [release](../../releases). The game is the part that you must have.
 
@@ -49,7 +51,7 @@ To play as Alucard, start a New Game with any name. The name `RICHTER` plays as 
 | macOS on Apple Silicon | the main system, where it is made |
 | Linux x86-64 | beta, tested without a graphics card. Tell us how it goes |
 | Steam Deck, WSL | should work, not tested |
-| Windows | planned |
+| Windows 10 and 11, x86-64 | beta, tested under Wine and not yet on a real Windows. It needs a graphics card with Vulkan. [Tell us how it goes](../../issues/new/choose) |
 
 **On this page:** [the heroes](#three-heroes-alucard-richter-and-maria) · [the castle](#the-castle) · [the bosses](#the-bosses) · [the gallery](#the-gallery) · [how the art is made](#from-sprite-to-painting) · [what is missing](#what-is-still-missing) · [roadmap](#roadmap) · [credits](#credits-and-rights)
 

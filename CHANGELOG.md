@@ -6,6 +6,14 @@ What changes in each version. The format is the one of
 
 ## [Unreleased]
 
+### Added
+
+- Windows 10 and 11, as a beta. `play.bat` gets the tools by itself, asks for your
+  `.cue` file, builds the game and opens it. It draws with Vulkan, and gives the
+  same pictures as Linux, frame by frame. That was tried under Wine: not yet on a
+  real Windows, with a graphics card or with somebody at the controller.
+- The ZIP file of GitHub works too, without `git clone`.
+
 ## [0.3.0] - 2026-12-28
 
 The Succubus, and the books of the Long Library.

@@ -18,7 +18,7 @@
    ```
 
    The other files of the art, if there are more, are taken from the same folder.
-   Do it on macOS and on Linux. See the title, the first corridor with the new
+   Do it on macOS, on Linux and on Windows, there with `play.bat`. See the title, the first corridor with the new
    art, and the prologue.
 6. **Look for what must not be there**: `git diff` since the last release
    without paths, names of computers, addresses, keys or files of the disc.

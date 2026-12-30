@@ -1,5 +1,5 @@
 name: It runs on my system
-description: Tell us about a computer where the game works, or almost works. Most useful on Linux
+description: Tell us about a computer where the game works, or almost works. Most useful on Windows and Linux
 labels: [it runs]
 body:
   - type: input
@@ -13,7 +13,7 @@ body:
     id: gpu
     attributes:
       label: Graphics card and driver
-      description: On Linux, `vulkaninfo --summary` says both
+      description: On Linux and Windows, `vulkaninfo --summary` says both
       placeholder: Radeon RX 6600, Mesa 25.0 (RADV)
     validations:
       required: true
@@ -22,7 +22,7 @@ body:
     attributes:
       label: What works
       options:
-        - label: "`./play.sh` built it without help"
+        - label: "`./play.sh` or `play.bat` built it without help"
         - label: The window opens and the picture is right
         - label: It runs at a steady speed
         - label: Music and sound effects

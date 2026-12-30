@@ -13,4 +13,9 @@ from where its authors publish it.
 | [Shinonome](http://openlab.ring.gr.jp/efont/shinonome/), the letters of the item descriptions, inside psyz | Yasuyuki Furukawa and the /efont/ project | public domain |
 | [EB Garamond](https://github.com/octaviopardo/EBGaramond12), the letters of the dialogs, as pictures in the new art | Georg Duffner and Octavio Pardo | SIL Open Font License 1.1 |
 
+On Windows, `play.bat` also downloads [MSYS2](https://www.msys2.org), whose packages
+have their own licenses. The game takes in from it zlib (zlib license), the runtime of
+mingw-w64 (public domain, MIT and others) and the one of LLVM (Apache 2.0 with LLVM
+exceptions).
+
 The tools of sotn-decomp have their own licenses, in their folders.

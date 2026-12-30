@@ -6,14 +6,15 @@ cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh "/path/to/your/game.cue"
 ```
 
-That is all, the first time. From then on, `./play.sh` opens the game.
+That is all, the first time. From then on, `./play.sh` opens the game. On Windows
+it is `play.bat` instead of `./play.sh`, and [it needs nothing before](#windows).
 
 | System | State |
 |---|---|
 | macOS (Apple Silicon) | played daily |
 | Linux x86-64 | beta: runs on Ubuntu 24.04 and Fedora 43, tested without a graphics card. [Tell us how it goes](../../issues/new/choose) |
 | Steam Deck, WSL | should work, not tested |
-| Windows | planned |
+| Windows 10 and 11, x86-64 | beta: runs under Wine, where it draws the same pictures as on Linux. Not tested yet on a real Windows. [Tell us how it goes](../../issues/new/choose) |
 
 ## What you need
 
@@ -29,10 +30,11 @@ That is all, the first time. From then on, `./play.sh` opens the game.
   brew install cmake go rust
   ```
 
-  On Linux, playing also needs a graphics card with a Vulkan driver.
+  On Linux and Windows, playing also needs a graphics card with a Vulkan driver.
 * **Memory**: the game takes up to about 3 GB with the new art at the default
   resolution. `--scale 3` takes less.
 * **Space**: about 5.5 GB when everything is ready, and 8 GB while it gets there.
+  On Windows, 2 GB more for the tools.
 
 ## What play.sh does
 
@@ -59,6 +61,30 @@ says why; run it again and it goes on from there. The whole log is in
 Anything after those goes to the game. `./play.sh --scale 4` draws at four times
 the original resolution (the default here is 6), `--wide` starts in widescreen,
 and `build/pc/sotn --help` lists the rest.
+
+## Windows
+
+1. Get the code, with `git clone` or as the
+   [ZIP file](../../archive/refs/heads/main.zip) of GitHub, in a folder with a
+   short path, such as `C:\sotn`. The limit is 120 letters.
+2. Open `play.bat` with two clicks. If Windows says that it protected your
+   computer, that is because the file came from the internet: *More info*, *Run
+   anyway*. It is text, and you can read it first.
+3. The first time it gets the tools (0.5 GB). Then a window asks for your `.cue`
+   file. From a terminal, `play.bat "D:\path\to\your\game.cue"` does the same.
+
+What is different there:
+
+* The tools are [MSYS2](https://www.msys2.org), with clang, CMake, Go and Rust, all
+  in `C:\sotn-msys2`. Nothing else is installed, nor anything as an administrator.
+  To take them away, delete that folder. `SOTN_MSYS2` says another place for it,
+  with a short name and without spaces or accents.
+* Your disc gets a second name in `disks/`, which takes no space. If it is in
+  another disk, it is copied (0.6 GB).
+* The graphics go through Vulkan, as on Linux. The drivers of NVIDIA, AMD and
+  Intel have it. Virtual machines and the basic driver of Microsoft do not.
+* The black window has to stay open while you play. What the game says goes to
+  `build/play/game.txt`.
 
 ## Playing
 
@@ -113,6 +139,7 @@ cmake --build build/pc
 build/pc/sotn --help
 ```
 
+On Windows, that goes in the CLANG64 terminal of MSYS2: `C:\sotn-msys2\msys64\clang64.exe`.
 On Linux, add `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++` to the first
 `cmake`. The messages about `tools/mipsmatch` do not matter.
 

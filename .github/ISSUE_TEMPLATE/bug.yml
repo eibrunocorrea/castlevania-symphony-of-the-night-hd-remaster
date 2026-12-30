@@ -30,7 +30,7 @@ body:
     id: machine
     attributes:
       label: Your computer and system
-      placeholder: MacBook Air M2, macOS 26.1; or Ubuntu 24.04, Radeon RX 6600, Mesa 25.0
+      placeholder: MacBook Air M2, macOS 26.1; or Windows 11, GeForce RTX 3060; or Ubuntu 24.04, Radeon RX 6600, Mesa 25.0
     validations:
       required: true
   - type: input
