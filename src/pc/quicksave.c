@@ -389,7 +389,8 @@ void QuickSave_OnFrame(void) {
             Save();
         } else if (s_WaitVessel) {
             // again in every frame, so that it stays until it is saved
-            DebugMenu_Notify("Not saved yet: wait for the prize of the boss");
+            DebugMenu_Notify("Not saved yet: it saves by itself when the scene "
+                             "ends");
         } else if (!--s_WantSave) {
             DebugMenu_Notify("Cannot save here");
         }
