@@ -726,6 +726,14 @@ void func_us_80193C2C(Entity* self) {
         if (parent->flags & FLAG_DEAD) {
             parent = self->ext.beelzebub.parent = parent->ext.beelzebub.parent;
         }
+#ifdef FIX_UB
+        // The body itself has died, and there is nobody else to follow. They
+        // all leave anyway, see below.
+        if (!parent) {
+            self->step = 3;
+            break;
+        }
+#endif
         x = parent->posX.i.hi;
         y = parent->posY.i.hi;
         angle = ratan2(y - self->posY.i.hi, x - self->posX.i.hi);
