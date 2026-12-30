@@ -19,6 +19,8 @@ The teleport rooms, and a crash when Beelzebub dies.
 
 ### Fixed
 
+- On Windows the game closed when you entered the room of Beelzebub. This update builds
+  the whole game again there, so it takes a few minutes.
 - The game could close by itself at the moment in which Beelzebub dies, in the
   Necromancy Laboratory. It happened in all the versions before this one.
 - F5 on the boat that needs the Merman Statue, where it arrives: going back put you at
