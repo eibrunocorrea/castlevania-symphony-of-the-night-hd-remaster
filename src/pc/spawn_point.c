@@ -160,6 +160,14 @@ static void SpawnPoint_PlacePlayerNow(void) {
             PLAYER.posX.i.hi--;
         }
     }
+    if (g_StageId == STAGE_LIB && g_Tilemap.left == 49 && g_Tilemap.top == 20 &&
+        g_PlayerY < 0x100 && g_CastleFlags[MET_LIBRARIAN]) {
+        // The shop only opens for who comes in through the door, that also keeps
+        // the camera in the upper half, or with a library card, that leaves the
+        // player in the middle of the room
+        D_8003C730 = 2;
+        g_Tilemap.height = 0x100;
+    }
 }
 
 static void SpawnPoint_InitRoomEntities(s32 layoutId) {

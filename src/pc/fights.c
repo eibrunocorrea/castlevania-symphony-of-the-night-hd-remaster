@@ -374,7 +374,7 @@ extern s32 g_QuickSaveLoads;
 static s32 loads;
 static bool HasControl(void) {
     return g_GameState == Game_Play && g_GameStep == Play_Default &&
-           g_GameEngineStep == Engine_Normal && !g_CutsceneHasControl &&
+           g_GameEngineStep == Engine_Normal && !QuickSave_IsTalking() &&
            !g_IsUsingCd && !g_Player.demo_timer;
 }
 
@@ -1005,10 +1005,13 @@ static bool Instant(void) {
             fclose(card);
         }
         LOG("card mark %u, clear flag %d", mark, g_GameClearFlag);
-    } else if (g_GameState != Game_Play &&
+    } else if ((g_GameState != Game_Play || g_GameStep != Play_Default ||
+                g_GameEngineStep == Engine_Init) &&
                (!strcmp(verb, "map") || !strcmp(verb, "layout") ||
                 !strcmp(verb, "view") || !strcmp(verb, "look"))) {
-        LOG("there is no room to look at, only state %d", g_GameState);
+        // while a stage loads, its tiles are not there yet
+        LOG("there is no room to look at, only state %d.%d", g_GameState,
+            g_GameStep);
     } else if (!strcmp(verb, "map")) {
         PrintRoom();
     } else if (!strcmp(verb, "layout")) {

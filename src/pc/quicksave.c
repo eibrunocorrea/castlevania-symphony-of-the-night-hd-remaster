@@ -89,10 +89,17 @@ static bool IsPlaying(void) {
            g_GameEngineStep == Engine_Normal && g_DemoMode == Demo_None;
 }
 
+bool QuickSave_IsTalking(void) {
+    // the talk with the librarian goes on for as long as the player is in the
+    // room, to open the shop again, and the menu can be used in between
+    return g_CutsceneHasControl &&
+           !(g_StageId == STAGE_LIB && g_PauseAllowed);
+}
+
 static bool CanSave(void) {
     // in some rooms, like the ones of the Nightmare, the game always goes to
     // another stage instead of loading them
-    return IsPlaying() && !g_CutsceneHasControl && g_Status.hp > 0 &&
+    return IsPlaying() && !QuickSave_IsTalking() && g_Status.hp > 0 &&
            g_StageId != STAGE_ST0 && !s_WaitVessel &&
            !FindBossTeleport(g_Tilemap.left, g_Tilemap.top);
 }
