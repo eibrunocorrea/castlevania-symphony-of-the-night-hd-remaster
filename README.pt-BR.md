@@ -55,7 +55,7 @@ Para jogar com o Alucard, comece um New Game com qualquer nome. O nome `RICHTER`
 | Steam Deck, WSL | deve funcionar, sem teste |
 | Windows 10 e 11, x86-64 | beta, testado em dois computadores com Windows 11 (GeForce RTX 3080 e RTX 4070 Ti), com o jogo jogando sozinho e ninguém no controle. Precisa de placa de vídeo com Vulkan. [Conte como foi](../../issues/new/choose) |
 
-**Problema conhecido da versão 0.4.0, só no Windows:** o jogo fecha quando você entra na sala do Belzebu, no Laboratório de Necromancia do castelo invertido. A próxima versão corrige. Até lá, deixe essa sala para depois: tudo o que vem antes pode ser jogado.
+**Problema conhecido da versão 0.4.0, só no Windows:** o jogo fecha quando você entra na sala do Belzebu, no Laboratório de Necromancia do castelo invertido. A próxima versão corrige. Até lá, deixe essa sala para depois.
 
 **Nesta página:** [os heróis](#três-heróis-alucard-richter-e-maria) · [o castelo](#o-castelo) · [os chefes](#os-chefes) · [a galeria](#a-galeria) · [como a arte é feita](#do-sprite-à-pintura) · [o que falta](#o-que-ainda-falta) · [próximos passos](#próximos-passos) · [créditos](#créditos-e-direitos)
 
