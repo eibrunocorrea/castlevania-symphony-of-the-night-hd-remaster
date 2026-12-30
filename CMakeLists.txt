@@ -125,9 +125,16 @@ else()
 
     # The game reads locals it never set, and on hardware gets away with it
     include(CheckCCompilerFlag)
-    check_c_compiler_flag(-ftrivial-auto-var-init=zero HAS_AUTO_VAR_INIT)
-    if(HAS_AUTO_VAR_INIT)
+    # Before version 19, clang does not know one of the -Wno- above. It only says
+    # so, but the check would take that for a refusal of the option in question.
+    set(CMAKE_REQUIRED_FLAGS -Wno-unknown-warning-option)
+    check_c_compiler_flag(-ftrivial-auto-var-init=zero CAN_ZERO_LOCALS)
+    unset(CMAKE_REQUIRED_FLAGS)
+    if(CAN_ZERO_LOCALS)
         add_compile_options($<$<COMPILE_LANGUAGE:C>:-ftrivial-auto-var-init=zero>)
+    else()
+        message(WARNING "The compiler does not set the locals to zero: parts of "
+            "the game will read what was left in the memory")
     endif()
 endif()
 

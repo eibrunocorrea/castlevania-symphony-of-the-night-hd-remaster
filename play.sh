@@ -334,6 +334,10 @@ build() {
     fi
     run "5 of 5: building the game, with $jobs processors..." cmake -B build/pc \
         -DCMAKE_C_FLAGS_DEBUG=-g0 -DCMAKE_CXX_FLAGS_DEBUG=-g0 ${flags[@]+"${flags[@]}"}
+    # without that, the game goes wrong in small things, and nothing else says so
+    grep -q '^CAN_ZERO_LOCALS:INTERNAL=1$' build/pc/CMakeCache.txt ||
+        say "       Your compiler is too old for the game to be all right. It will open," \
+            "but get clang 16 or newer if you can."
     run "       this is the long part..." cmake --build build/pc -j "$jobs"
     version >"$work/built"
 }
