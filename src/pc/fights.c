@@ -127,8 +127,9 @@ static bool Psyz_VideoBlind;
 
 // The game puts some pictures together out of the screens, to draw them from
 // there later, and may do it only once: the chain of the elevator in NO1, at
-// (0,256) of the VRAM. If that frame is skipped, what somebody else left there
-// shows instead. Others are made in every frame, such as the trail of Alucard,
+// (0,256) of the VRAM, or the room that breaks when Dracula transforms, at
+// (768,0). If that frame is skipped, what somebody else left there shows
+// instead. Others are made in every frame, such as the trail of Alucard,
 // and only the first ones count
 #define MAKING_FRAMES 4
 static bool IsMakingPicture(void) {
@@ -143,8 +144,10 @@ static bool IsMakingPicture(void) {
                                 ? *(DR_ENV**)&prim->r1
                                 : NULL;
 
-        // its first word is the corner of the area, and the screens end at 240
-        if (!env || ((env->code[0] >> 10) & 0x3FF) < 0x100) {
+        // its first word is the corner of the area, and the two screens end at
+        // (512,240)
+        if (!env || ((env->code[0] & 0x3FF) < 0x200 &&
+                     ((env->code[0] >> 10) & 0x3FF) < 0x100)) {
             ages[i] = 0;
         } else if (ages[i] < MAKING_FRAMES) {
             ages[i]++;
