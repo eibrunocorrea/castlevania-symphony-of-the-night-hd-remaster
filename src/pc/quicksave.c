@@ -262,6 +262,65 @@ void QuickSave_OnRoomEntities(s32 layoutId) {
     }
 }
 
+// When the room starts over, the boats of the Underground Caverns are back at
+// the dock, and whoever was on one would fall into the river.
+#define E_BOAT 0x2D // only in STAGE_NO4
+#define E_BOAT_ARRIVED 14
+#define BOAT_DECK 147 // where the player stands on it
+
+// where the boat of the room stops, at the left and at the right
+static const s32* GetDocks(void) {
+    static const s32 docks[][2] = {{328, 1952}, {176, 3136}};
+
+    if (g_StageId == STAGE_NO4) {
+        if (g_Tilemap.left == 9 && g_Tilemap.top == 42) {
+            return docks[0];
+        }
+        if (g_Tilemap.left == 40 && g_Tilemap.top == 41) {
+            return docks[1];
+        }
+    }
+    return NULL;
+}
+
+static void StandOnBoat(const s32* docks, bool goesRight) {
+    // it goes away from the side of the player
+    s_File.x = goesRight ? docks[0] - 8 : docks[1] + 8;
+    s_File.y = BOAT_DECK;
+    s_File.facingLeft = !goesRight;
+}
+
+static void StepAshore(const s32* docks, bool isRight) {
+    s_File.x = isRight ? docks[1] + 48 : docks[0] - 76;
+    s_File.y = BOAT_DECK - 35; // falls to the ground
+    s_File.facingLeft = !isRight;
+}
+
+// Keep the dock that the boat left, or the ground next to it on the arrival
+static void ReturnToDock(void) {
+    const s32* docks = GetDocks();
+    const Entity* e;
+    s32 x, y;
+
+    for (e = &g_Entities[STAGE_ENTITY_START];
+         docks && e < &g_Entities[TOTAL_ENTITY_COUNT]; e++) {
+        x = PLAYER.posX.i.hi - e->posX.i.hi;
+        y = PLAYER.posY.i.hi - e->posY.i.hi;
+        // on it, even in the middle of a jump
+        if (e->entityId != E_BOAT || e->step < 2 || x < -48 || x > 48 ||
+            y < -128 || y > 0) {
+            continue;
+        }
+        // facingLeft is the opposite for it
+        if (e->step < E_BOAT_ARRIVED) {
+            StandOnBoat(docks, e->facingLeft);
+        } else {
+            StepAshore(docks, e->facingLeft);
+        }
+        return;
+    }
+}
+
 static void Save(void) {
     FILE* f;
     bool ok;
@@ -272,6 +331,7 @@ static void Save(void) {
     s_File.x = g_Tilemap.scrollX.i.hi + PLAYER.posX.i.hi;
     s_File.y = g_Tilemap.scrollY.i.hi + PLAYER.posY.i.hi;
     s_File.facingLeft = PLAYER.facingLeft;
+    ReturnToDock();
     StoreSaveData(&s_File.data.save, 0, 0);
     StoreRoomEntities(&s_File.data.room);
     if (Exclusivos_StoreSpot(&s_File.data.save, &s_File.x, &s_File.y)) {
@@ -330,6 +390,33 @@ static void RestartShaft(void) {
     room->magic = ROOM_ENTITIES_MAGIC;
     room->index[0] = TALK;
     room->count = 1;
+}
+
+// The same for who saved on the boat before ReturnToDock
+static void LeaveRiver(void) {
+    const s32* docks = GetDocks();
+
+    if (!docks) {
+        return;
+    }
+    if (s_File.y >= BOAT_DECK - 2 && s_File.y <= BOAT_DECK + 2) {
+        // it would go to the wrong side, and take the player into the wall
+        if (s_File.x > docks[0] && s_File.x < docks[0] + 64) {
+            StepAshore(docks, false);
+            return;
+        }
+        if (s_File.x < docks[1] && s_File.x > docks[1] - 64) {
+            StepAshore(docks, true);
+            return;
+        }
+    }
+    // there is no way out of this part without any of these relics
+    if (g_Tilemap.left == 9 && s_File.x >= 344 && s_File.x < 1168 &&
+        !g_Status.relics[RELIC_LEAP_STONE] &&
+        !g_Status.relics[RELIC_GRAVITY_BOOTS] &&
+        !g_Status.relics[RELIC_SOUL_OF_BAT]) {
+        StandOnBoat(docks, true);
+    }
 }
 
 // The stage of a boss only knows how to start the fight. Once it is over, go
@@ -424,6 +511,7 @@ static void Load(void) {
     INFOF("quicksave: back to stage %X room %d,%d at %d,%d", g_StageId,
           g_Tilemap.left, g_Tilemap.top, s_File.x, s_File.y);
     RestartShaft();
+    LeaveRiver();
     LeaveBossStage();
     RestoreTalks();
     s_WaitVessel = 0;
