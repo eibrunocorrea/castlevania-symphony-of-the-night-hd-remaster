@@ -6,6 +6,8 @@ What changes in each version. The format is the one of
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 Windows, in beta. Also the shop of the Long Library, the Grave Keeper, the skeleton
 of Olrox, and saves that work next to a save point and after a boss.
 
@@ -199,7 +201,8 @@ and F10):
   controller.
 - There is no version for Windows.
 
-[Unreleased]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/releases/tag/v0.1.0
