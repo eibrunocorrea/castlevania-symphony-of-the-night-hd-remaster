@@ -38,6 +38,8 @@ cd castlevania-symphony-of-the-night-hd-remaster
 
 **On Windows 10 or 11** there is nothing to install before: [download the ZIP file](../../archive/refs/heads/main.zip), unpack it in a folder with a short name, such as `C:\sotn`, and open `play.bat` with two clicks. It gets the tools, asks for your `.cue` file and does the rest. The tools stay in `C:\sotn-msys2`, 3 GB: to take them away, delete that folder. Where this page says `./play.sh`, write `play.bat`. [More about Windows](BUILDING.md#windows).
 
+<img src="docs/media/windows.jpg" width="560" alt="The game in a window of Windows 11: Alucard strikes in the entrance corridor, with zombies coming up behind him.">
+
 **The new art is a separate pack** (about 2.4 GB, in two files), and the script downloads it by itself, from the [release](../../releases). The game is the part that you must have.
 
 The first time, the script also checks your tools and your disc, takes the game out of the disc and builds it. Then the title screen opens. It took about 2 minutes on a Mac mini M4, plus the download, and it uses about 5.5 GB of disk. After that, `./play.sh` just opens the game.

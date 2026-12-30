@@ -40,6 +40,11 @@ of Olrox, and saves that work next to a save point and after a boss.
   and her hand was open.
 - The spines of the books that attack in the Long Library look like the ones of
   books.
+- In the Alchemy Laboratory, the panels around the lightning lost a gray veil, and the
+  crossed beams lost their seams. The shield in the passages between two areas has its
+  two halves together.
+- The Blade Soldier has blue stars of four points around his sword, as in 1997, and
+  not small squares.
 
 ### Fixed
 
