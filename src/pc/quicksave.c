@@ -265,7 +265,6 @@ void QuickSave_OnRoomEntities(s32 layoutId) {
 // When the room starts over, the boats of the Underground Caverns are back at
 // the dock, and whoever was on one would fall into the river.
 #define E_BOAT 0x2D // only in STAGE_NO4
-#define E_BOAT_ARRIVED 14
 #define BOAT_DECK 147 // where the player stands on it
 
 // where the boat of the room stops, at the left and at the right
@@ -311,8 +310,10 @@ static void ReturnToDock(void) {
             y < -128 || y > 0) {
             continue;
         }
-        // facingLeft is the opposite for it
-        if (e->step < E_BOAT_ARRIVED) {
+        // The step in which it waits at the other dock. The boat that comes with
+        // the Merman Statue has no waterfall to go through. And facingLeft is
+        // the opposite for it.
+        if (e->step != (e->params ? 14 : 5)) {
             StandOnBoat(docks, e->facingLeft);
         } else {
             StepAshore(docks, e->facingLeft);
