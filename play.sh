@@ -41,8 +41,8 @@ shown() { # a path as the system of the user writes it
     if [ "$system" = Windows ]; then cygpath -w "$1"; else printf '%s\n' "$1"; fi
 }
 
-system=$(uname -s) machine=$(uname -m) me=./play.sh
-case $system in *_NT-*) system=Windows me=play.bat ;; esac
+system=$(uname -s) machine=$(uname -m) me=./play.sh example=/path/to/your/game.cue
+case $system in *_NT-*) system=Windows me=play.bat example='D:\path\to\your\game.cue' ;; esac
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 disc='' psp='' pack=${SOTN_ART_PACK:-} art=yes update=no open=yes
 while [ $# -gt 0 ]; do
@@ -60,7 +60,7 @@ while [ $# -gt 0 ]; do
     *)
         [ -e "$(full "$1")" ] || fail "there is no file at $1" \
             "Write the path of your .cue file between quotes, like this:" \
-            "$me \"/path/to/your/game.cue\""
+            "$me \"$example\""
         disc=$(full "$1") ;;
     esac
     shift
@@ -107,7 +107,7 @@ check_system() {
     Linux) [ "$machine" = x86_64 ] || say "Note: nobody has tried this on Linux with a $machine processor yet." ;;
     Windows)
         [ "${MSYSTEM:-}" = CLANG64 ] || fail "on Windows the game opens with play.bat." \
-            "Two clicks on it, or from a terminal:" "play.bat \"D:\\path\\to\\your\\game.cue\""
+            "Two clicks on it, or from a terminal:" "$me \"$example\""
         # some of the names in here are 125 letters long, and Windows takes 260
         [ "$(cygpath -m "$here" | wc -m)" -le 120 ] || fail "the path of this folder is too long for Windows." \
             "Move it to a shorter one, such as C:\\sotn, and try again."
@@ -284,7 +284,7 @@ check_disc() {
         fi
         [ -n "$disc" ] || fail "the game needs a copy of your own disc, and there is none yet." \
             "PlayStation, version of the United States (SLUS-00067), as a .cue file and its .bin files." \
-            "Say where it is:" "$me \"/path/to/your/game.cue\""
+            "Say where it is:" "$me \"$example\""
     fi
     if [ -n "$disc" ]; then
         use_disc
@@ -293,7 +293,7 @@ check_disc() {
     while IFS= read -r name; do
         [ -f "disks/$name" ] || fail "your disc is not where it was: $name" \
             "The game reads the music from it. Say where it is now:" \
-            "$me \"/path/to/your/game.cue\""
+            "$me \"$example\""
     done < <(tracks disks/sotn.us.cue)
     [ -d disks/us ] || { disc=$here/disks/sotn.us.cue && use_disc; }
 }
