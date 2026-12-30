@@ -36,7 +36,7 @@ cd castlevania-symphony-of-the-night-hd-remaster
 ./play.sh "/caminho/do/seu/jogo.cue"
 ```
 
-**No Windows 10 ou 11** não há nada para instalar antes: [baixe o arquivo ZIP](../../archive/refs/heads/main.zip), descompacte em uma pasta de nome curto, como `C:\sotn`, e abra o `play.bat` com dois cliques. Ele traz as ferramentas, pergunta onde está o seu `.cue` e faz o resto. Onde esta página diz `./play.sh`, escreva `play.bat`. [Mais sobre o Windows (em inglês)](BUILDING.md#windows).
+**No Windows 10 ou 11** não há nada para instalar antes: [baixe o arquivo ZIP](../../archive/refs/heads/main.zip), descompacte em uma pasta de nome curto, como `C:\sotn`, e abra o `play.bat` com dois cliques. Ele traz as ferramentas, pergunta onde está o seu `.cue` e faz o resto. As ferramentas ficam em `C:\sotn-msys2`, 2,5 GB: para tirá-las, apague essa pasta. Onde esta página diz `./play.sh`, escreva `play.bat`. [Mais sobre o Windows (em inglês)](BUILDING.md#windows).
 
 **A arte nova vem num pacote à parte** (uns 2,4 GB, em dois arquivos), e o script baixa sozinho, da [release](../../releases). O jogo é a parte que você precisa ter.
 
