@@ -24,6 +24,8 @@ Beelzebub.
 
 ### Fixed
 
+- With the new art, the game could close when you opened the map right after entering
+  a room for the first time. It happened now and then, on Linux too.
 - On Windows, the game closed when you went into the room of Beelzebub. This update
   builds the whole game again there, so it takes a few minutes.
 - The game could close by itself at the moment in which Beelzebub dies, in the
