@@ -1,0 +1,5 @@
+# The files stay as they are in every system. Git for Windows would change the
+# ends of the lines, and neither the scripts nor the patches work after that.
+* -text
+# what the ZIP file of GitHub is made of, for play.sh
+scripts/commit.txt export-subst

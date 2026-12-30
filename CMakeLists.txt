@@ -2929,8 +2929,9 @@ if(USE_PLAYER_MARIA)
     endforeach()
     if(MARIA_MISSING)
         message(STATUS "Generating the assets of playable Maria")
+        find_program(BASH_BIN bash REQUIRED)
         execute_process(
-            COMMAND "${CMAKE_SOURCE_DIR}/tools/port/maria-assets.sh"
+            COMMAND "${BASH_BIN}" "${CMAKE_SOURCE_DIR}/tools/port/maria-assets.sh"
             RESULT_VARIABLE MARIA_RESULT)
         if(NOT MARIA_RESULT EQUAL 0)
             message(WARNING "tools/port/maria-assets.sh failed: "

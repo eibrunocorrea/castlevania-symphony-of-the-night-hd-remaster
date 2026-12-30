@@ -3,6 +3,8 @@
 # play.sh runs it. It can run again at any time, also after git pull.
 set -eu
 cd "$(dirname "$0")/.."
+# with other ends of lines, as Git for Windows likes them, no patch applies
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
 root=$(pwd)
 psyz=tools/psyz
 sdl=tools/psyz/external/SDL

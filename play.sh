@@ -13,9 +13,11 @@
 #   --help            show this text
 #
 # Anything else goes to the game: ./play.sh --scale 4, or ./play.sh --wide
+# On Windows, write play.bat instead of ./play.sh
 set -u
 
-RELEASE=https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster/releases/latest/download
+REPOSITORY=https://github.com/eibrunocorrea/castlevania-symphony-of-the-night-hd-remaster
+RELEASE=$REPOSITORY/releases/latest/download
 PACK=sotn-hd-art.zip
 SERIAL=SLUS_000.67
 
@@ -27,6 +29,7 @@ fail() {
     exit 1
 }
 full() { # the full path of a file that the user wrote
+    [ "$system" != Windows ] || { cygpath -ua "$1" && return; }
     case $1 in
     /*) printf '%s\n' "$1" ;;
     "~/"*) printf '%s\n' "$HOME/${1#"~/"}" ;;
@@ -34,6 +37,8 @@ full() { # the full path of a file that the user wrote
     esac
 }
 
+system=$(uname -s) machine=$(uname -m) me=./play.sh
+case $system in *_NT-*) system=Windows me=play.bat ;; esac
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 disc='' psp='' pack=${SOTN_ART_PACK:-} art=yes update=no open=yes
 while [ $# -gt 0 ]; do
@@ -51,7 +56,7 @@ while [ $# -gt 0 ]; do
     *)
         [ -e "$(full "$1")" ] || fail "there is no file at $1" \
             "Write the path of your .cue file between quotes, like this:" \
-            "./play.sh \"/path/to/your/game.cue\""
+            "$me \"/path/to/your/game.cue\""
         disc=$(full "$1") ;;
     esac
     shift
@@ -59,8 +64,16 @@ done
 cd "$here" || exit 1
 work=$here/build/play log=$here/build/play/log.txt
 mkdir -p "$work" disks || exit 1
-system=$(uname -s) machine=$(uname -m)
 export PATH="$HOME/.cargo/bin:$PATH:/opt/homebrew/bin:/usr/local/bin"
+if [ "$system" = Windows ]; then
+    # all that the tools keep goes in the folder of MSYS2 too
+    tools=$(cygpath -m /home)
+    export CARGO_HOME=$tools/cargo GOPATH=$tools/go GOCACHE=$tools/go-build
+    export GOFLAGS=-buildvcs=false
+    export UV_CACHE_DIR=$tools/uv UV_PYTHON_INSTALL_DIR=$tools/python
+    # the Python of MSYS2 has no OpenCV of a reasonable size
+    python3() { uv run --quiet --no-project --managed-python --python 3.13 python "$@"; }
+fi
 
 # run <what it is> <command>...: quietly, and with the end of the log if it fails
 run() {
@@ -75,7 +88,7 @@ run() {
     grep -aE -A 4 '(^| )(error|fatal|panic): ' "$work/failed.txt" | head -n 20 >&2
     tail -n 5 "$work/failed.txt" >&2
     fail "this step did not work: $what" "The whole log is in $log" \
-        "Run ./play.sh again to go on from here. If it fails again, open an" \
+        "Run $me again to go on from here. If it fails again, open an" \
         "issue and attach the log."
 }
 
@@ -87,8 +100,15 @@ check_system() {
     case $system in
     Darwin) [ "$machine" = arm64 ] || say "Note: nobody has tried this on a Mac with an Intel processor yet." ;;
     Linux) [ "$machine" = x86_64 ] || say "Note: nobody has tried this on Linux with a $machine processor yet." ;;
-    *) fail "this system is not supported yet: $system" \
-        "It works on macOS and on Linux. A version for Windows is planned." ;;
+    Windows)
+        [ "${MSYSTEM:-}" = CLANG64 ] || fail "on Windows the game opens with play.bat." \
+            "Two clicks on it, or from a terminal:" "play.bat \"D:\\path\\to\\your\\game.cue\""
+        # some of the names in here are 125 letters long, and Windows takes 260
+        [ "$(cygpath -m "$here" | wc -m)" -le 120 ] || fail "the path of this folder is too long for Windows." \
+            "Move it to a shorter one, such as C:\\sotn, and try again."
+        [ $open = no ] || [ -f "$(cygpath -S)/vulkan-1.dll" ] || fail "the graphics driver of this computer does not have Vulkan, which the game needs." \
+            "Install the newest driver from the site of NVIDIA, AMD or Intel, and try again." ;;
+    *) fail "this system is not supported: $system" "It works on macOS, Linux and Windows." ;;
     esac
 }
 
@@ -106,6 +126,16 @@ check_tools() {
             "Run this and try again:" "brew install$missing"
         fail "some tools are missing:$missing" \
             "Install Homebrew from https://brew.sh and then run:" "brew install$missing"
+    fi
+    if [ "$system" = Windows ]; then
+        for tool in git make cmake ninja clang cargo curl unzip uv; do
+            works $tool --version || works $tool -v || missing="$missing $tool"
+        done
+        works go version || missing="$missing go"
+        [ -z "$missing" ] && return
+        fail "some tools are missing:$missing" \
+            "Open play.bat again. If they are still missing, delete the folder" \
+            "$(cygpath -w /) and open it once more."
     fi
 
     for tool in git make cmake clang cargo curl unzip python3 pkg-config; do
@@ -140,9 +170,21 @@ check_space() { # <GB>
 }
 
 check_copy() {
-    [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] ||
-        fail "this folder was not made by git." \
-            "The ZIP file of GitHub does not have everything. Get the code with git clone."
+    local commit
+    [ "$(git rev-parse --show-toplevel 2>/dev/null)" -ef . ] && works git rev-parse --verify HEAD && return
+    commit=$(cat scripts/commit.txt 2>/dev/null)
+    [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "this folder was not made by git." \
+        "Get the code with git clone, or with the ZIP file of GitHub."
+    run "Getting what the ZIP file of GitHub does not have..." from_zip "$commit"
+}
+# The ZIP has the files and not where psyz comes from, nor how to update
+from_zip() {
+    git init -q -b main . || return
+    git config remote.origin.url $REPOSITORY.git
+    git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+    git config branch.main.remote origin
+    git config branch.main.merge refs/heads/main
+    git fetch -q --depth 1 origin "$1" && git checkout -q "$1" -- scripts/commit.txt && git reset -q "$1"
 }
 
 # ---- your disc ---------------------------------------------------------------
@@ -197,19 +239,46 @@ use_disc() {
     [ "$folder" = "$here/disks" ] || while IFS= read -r name; do
         file=$folder/$name
         [ -f "$file" ] || file=$(find "$folder" -maxdepth 1 -iname "$name" | head -n 1)
-        ln -sfn "$file" "disks/$name"
+        link "$file" "disks/$name"
     done < <(tracks "$disc")
     [ "$disc" = "$here/disks/sotn.us.cue" ] || tr -d '\r' <"$disc" >disks/sotn.us.cue
     say "Your disc is the right one."
+}
+
+# Windows only lets administrators make a link like the ones of other systems.
+# This one is the same file with two names, or a copy when it is in another disk
+link() {
+    [ "$system" = Windows ] || { ln -sfn "$1" "$2" && return; }
+    [ ! "$1" -ef "$2" ] || return 0
+    ln -f "$1" "$2" 2>/dev/null && return
+    say "Copying $(basename "$1")..."
+    check_space 1
+    cp "$1" "$2" || fail "it was not possible to copy $1"
+}
+
+ask_disc() { # who opens play.bat with two clicks has nowhere to write a path
+    MSYS2_ARG_CONV_EXCL='*' powershell.exe -NoProfile -STA -Command "
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        Add-Type -AssemblyName System.Windows.Forms
+        \$window = New-Object System.Windows.Forms.OpenFileDialog
+        \$window.Title = 'Your copy of the disc, SLUS-00067'
+        \$window.Filter = 'Disc (*.cue)|*.cue'
+        \$front = New-Object System.Windows.Forms.Form -Property @{TopMost = \$true}
+        if (\$window.ShowDialog(\$front) -eq 'OK') { \$window.FileName }" </dev/null 2>>"$log" | tr -d '\r'
 }
 
 check_disc() {
     local name file
     if [ -z "$disc" ] && [ ! -f disks/sotn.us.cue ]; then
         for file in disks/*.cue disks/*.CUE; do [ -f "$file" ] && disc=$here/$file && break; done
+        if [ -z "$disc" ] && [ "$system" = Windows ] && [ -t 0 ]; then
+            say "Choose the .cue file of your disc in the window that is opening."
+            file=$(ask_disc)
+            [ ! -f "$file" ] || disc=$(full "$file")
+        fi
         [ -n "$disc" ] || fail "the game needs a copy of your own disc, and there is none yet." \
             "PlayStation, version of the United States (SLUS-00067), as a .cue file and its .bin files." \
-            "Say where it is:" "./play.sh \"/path/to/your/game.cue\""
+            "Say where it is:" "$me \"/path/to/your/game.cue\""
     fi
     if [ -n "$disc" ]; then
         use_disc
@@ -218,7 +287,7 @@ check_disc() {
     while IFS= read -r name; do
         [ -f "disks/$name" ] || fail "your disc is not where it was: $name" \
             "The game reads the music from it. Say where it is now:" \
-            "./play.sh \"/path/to/your/game.cue\""
+            "$me \"/path/to/your/game.cue\""
     done < <(tracks disks/sotn.us.cue)
     [ -d disks/us ] || { disc=$here/disks/sotn.us.cue && use_disc; }
 }
@@ -254,6 +323,8 @@ build() {
     if [ "$system" = Linux ]; then
         flags=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++)
         # a computer without a desktop has no window system, and that is fine
+    elif [ "$system" = Windows ]; then
+        flags=(-G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++)
     fi
     run "5 of 5: building the game, with $jobs processors..." cmake -B build/pc \
         -DCMAKE_C_FLAGS_DEBUG=-g0 -DCMAKE_CXX_FLAGS_DEBUG=-g0 ${flags[@]+"${flags[@]}"}
@@ -266,7 +337,7 @@ build() {
 sum_of() { if works sha256sum --version; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -c 1-64; }
 no_art() {
     say "The new art is not there: $1"
-    say "The game opens with what it has. Run ./play.sh --update to try again."
+    say "The game opens with what it has. Run $me --update to try again."
 }
 
 # The .sha256 of a release has a line for each file that the art comes in
@@ -327,11 +398,13 @@ get_art() {
 
 # The light of the blades is not in the pack: it is made out of your disc
 make_light() {
+    local python=$work/python/bin/python
+    [ "$system" != Windows ] || python=$work/python/Scripts/python.exe
     say "Making the light of the blades out of your disc..."
     {
-        [ -x "$work/python/bin/python" ] || python3 -m venv "$work/python"
-        "$work/python/bin/python" -m pip install -q pillow numpy opencv-python-headless
-        "$work/python/bin/python" tools/port/weapon_light.py "$1"
+        [ -x "$python" ] || python3 -m venv "$work/python"
+        "$python" -m pip install -q pillow numpy opencv-python-headless
+        "$python" tools/port/weapon_light.py "$1"
     } >>"$log" 2>&1 || say "It did not work, and the blades keep their original light. The reason is in $log"
 }
 
@@ -357,7 +430,7 @@ check_disc
 [ -z "$psp" ] || use_psp
 [ -x build/pc/sotn ] && [ "$(cat "$work/built" 2>/dev/null)" = "$(version)" ] || build
 [ $art = no ] || get_art
-[ $open = yes ] || { say "Everything is ready. ./play.sh opens the game."; exit 0; }
+[ $open = yes ] || { say "Everything is ready. $me opens the game."; exit 0; }
 
 if [ $art = yes ] && [ -d art ]; then
     export SOTN_ART="${SOTN_ART-art}" SOTN_SPRITES="${SOTN_SPRITES-art/sprites/alucard}"
@@ -368,4 +441,11 @@ export SOTN_CLEARED="${SOTN_CLEARED-1}"
 # the game runs at the rhythm of the screen
 export PSYZ_FOLLOW_DISPLAY="${PSYZ_FOLLOW_DISPLAY-1}" PSYZ_REALTIME="${PSYZ_REALTIME-1}"
 say "Opening the game."
+if [ "$system" = Windows ]; then
+    # in a file, because a click on this window would stop who is writing in it
+    build/pc/sotn --scale 6 "$@" >"$work/game.txt" 2>&1 && exit
+    tail -n 5 "$work/game.txt" >&2
+    fail "the game closed by itself." "What it said is in $(cygpath -w "$work/game.txt")" \
+        "If that is about a GPU device, install the newest driver of the graphics card."
+fi
 exec build/pc/sotn --scale 6 "$@"

@@ -1,0 +1,12 @@
+git
+make
+unzip
+vim
+mingw-w64-clang-x86_64-clang
+mingw-w64-clang-x86_64-cmake
+mingw-w64-clang-x86_64-go
+mingw-w64-clang-x86_64-lld
+mingw-w64-clang-x86_64-ninja
+mingw-w64-clang-x86_64-rust
+mingw-w64-clang-x86_64-uv
+mingw-w64-clang-x86_64-zlib
