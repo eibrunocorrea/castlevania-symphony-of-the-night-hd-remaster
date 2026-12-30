@@ -34,6 +34,12 @@ typedef struct {
     float slice[4]; // of each side, what is not stretched
 } ArtFrame;
 
+// Where a rectangle (left, top, right and bottom) goes when it is turned: the
+// corners that it has there, in the order of POLY_GT4
+typedef struct {
+    float from[4], x[4], y[4];
+} ArtPlace;
+
 // How to draw it: a color for the letters, how much of them is gone and what
 // can be drawn on (left, top, right and bottom), or NULL
 typedef struct {
@@ -41,6 +47,7 @@ typedef struct {
     float fade;
     const float* clip;
     float size; // how many times as big the letters are, or zero for one
+    const ArtPlace* place; // or NULL. The clip is before that
 } ArtStyle;
 
 // "stages":["no3","np3"], as the folders of the rooms are called: what has it is

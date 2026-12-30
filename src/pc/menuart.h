@@ -55,4 +55,20 @@ bool MenuArt_AddQuestion(
 bool MenuArt_HasLine(const Primitive* line); // it goes without this one
 void MenuArt_EndQuestion(void);
 
+// The shop of the library, that draws all of its windows by itself. The first
+// two are for its code: a line that it writes in the VRAM, up to end or all of
+// it with NULL, that can take that many points if it is of a long text, or
+// zero. And what goes around a window: 4 lines, or 6 if it opens like two doors
+void MenuArt_KeepShopText(
+    const char* str, const char* end, int vramX, int vramY, int room);
+void MenuArt_KeepShopFrame(const Primitive* lines, int count);
+bool MenuArt_AddShopLine(
+    OT_TYPE* ot, const LINE_G2* line, const Primitive* prim);
+bool MenuArt_AddShopPoly(OT_TYPE* ot, const POLY_GT4* poly, unsigned clut);
+// The letters that come one by one are only taken note of, and it is false
+bool MenuArt_AddShopSprite(
+    OT_TYPE* ot, SPRT* sprite, unsigned tpage, unsigned clut);
+// After all the sprites of a frame: the words take the place of the letters
+void MenuArt_EndShop(void);
+
 #endif

@@ -3055,6 +3055,20 @@ bool EffectArt_AddPicture(SDL_GPUTexture* picture, const float box[4],
     return look >= 0 && AddBox(f, look, box, uv, tint, fade);
 }
 
+bool EffectArt_AddQuad(
+    SDL_GPUTexture* picture, const float x[4], const float y[4],
+    const float uv[4], const float tint[3], float fade) {
+    const float box[4] = {x[0], y[0], x[3], y[3]};
+    Frame* f = GetFrame();
+
+    if (!EffectArt_AddPicture(picture, box, uv, tint, fade)) {
+        return false;
+    }
+    memcpy(f->pieces[f->pieceCount - 1].x, x, 4 * sizeof(float));
+    memcpy(f->pieces[f->pieceCount - 1].y, y, 4 * sizeof(float));
+    return true;
+}
+
 OT_TYPE* EffectArt_End(OT_TYPE* ot, int first, bool isKept) {
     Frame* f = GetFrame();
 
