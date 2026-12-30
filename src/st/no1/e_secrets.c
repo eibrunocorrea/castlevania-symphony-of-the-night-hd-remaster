@@ -20,6 +20,10 @@ static u16 D_us_80181604[][8] = {
 
 static s32 D_us_80181664 = 0;
 
+#ifdef PLATFORM_PSYZ
+extern s32 g_QuickSaveLoads; // how many state saves were loaded
+#endif
+
 static s16 D_us_80181668[] = {0, 0, 0, 4, 0, -4, 0, 0};
 
 static s32 D_us_80181678[][2] = {
@@ -385,6 +389,19 @@ void func_us_801BF3F4(Entity* self) {
         self->blendMode = BLEND_TRANSP | BLEND_ADD;
         self->zPriority = 0x6A;
         if (self->params) {
+#ifdef PLATFORM_PSYZ
+            // Only the Mist leaves this room without the elevator, and a state
+            // save does not know that it had come down
+            if (g_QuickSaveLoads) {
+                D_us_80181664 = 1;
+                // still on the way, above the lid of the shaft
+                if (!collision && player->posY.i.hi < 0x30 &&
+                    GetDistanceToPlayerX() < 16) {
+                    self->posY.i.hi = player->posY.i.hi + 0x1F;
+                    collision = 4;
+                }
+            }
+#endif
             if (collision) {
                 self->step = 3;
                 tilePos = 0x31;

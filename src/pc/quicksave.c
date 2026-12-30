@@ -63,7 +63,7 @@ static QuickSaveFile s_File;
 // frames for the game to be back in control
 #define PATIENCE 300
 static s32 s_WantSave, s_WantLoad;
-s32 g_QuickSaveLoads; // how many times it went back, for the automated tests
+s32 g_QuickSaveLoads; // how many times it went back
 static bool s_RestoreEntities;
 extern PfnEntityUpdate* PfnEntityUpdates;
 extern LayoutEntity** g_pStObjLayoutHorizontal;
