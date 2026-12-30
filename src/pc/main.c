@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 static const char* allowed_players[] = {"alu", "ric", "mar"};
 static const char* allowed_tests[] = {"sndlib"};
@@ -223,4 +226,12 @@ int Main(int argc, char* argv[]) {
     return 0;
 }
 
-int main(int argc, char* argv[]) { return Main(argc, argv); }
+int main(int argc, char* argv[]) {
+#ifdef __GLIBC__
+    // The paintings are read into large blocks by several threads. After the
+    // first ones, glibc no longer asks the system for blocks of that size: it
+    // keeps them, hundreds of MB after some rooms. A fixed limit stops that
+    mallopt(M_MMAP_THRESHOLD, 1 << 20);
+#endif
+    return Main(argc, argv);
+}
