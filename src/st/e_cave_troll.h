@@ -89,7 +89,11 @@ void func_us_801D5E90(Entity* self) {
     s8* frameParts;
 
     s32 primIndex;
+#ifdef _WIN32 // where a pointer does not fit in a long
+    intptr_t genericInt;
+#else
     long genericInt;
+#endif
     s32 posX;
     s32 posY;
     s32 radius;
@@ -479,7 +483,11 @@ void func_us_801D5E90(Entity* self) {
         // to cast a pointer to s32 first and then to Primitve* later
         // But seeing as genericInt is an all-purpose variable anyways,
         // it might just be true
+#ifdef _WIN32
+        genericInt = (intptr_t)prim->next;
+#else
         genericInt = (long)prim->next;
+#endif
         if (!genericInt) {
             prim->x0 = 0;
             prim->y0 = 0;
